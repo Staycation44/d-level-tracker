@@ -7,3 +7,10 @@ __pycache__/
 .vscode/
 .DS_Store
 Thumbs.db
+*.pyc
+*.xlsx
+*.xlsx#
+*.csv#
+*.csv
+*json
+*.pkl
