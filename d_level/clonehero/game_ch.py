@@ -7,21 +7,20 @@ Report generation reads that through the game's view to get specifics (differenc
 Clone Hero specifics:
     key, key_alt       md5, md5_alt (the notes file's hash)
     note_count         note_count
-    base_score         clonehero_base_score (1x), so a score / base is an average multiplier
-    score_3 .. 7       clonehero_score_3 .. 7 (1 and 2: unknown)
+    base_score         clonehero_base_score (1x through every note/sustain)
+    score_3-7          clonehero_score_3-7, star levels
     fc_no_sp           clonehero_fc_no_sp
     fc_no_sp_stars     clonehero_fc_no_sp_stars
-    solo_bonus_max     clonehero_solo_bonus_max (taken off a score before comparing)
+    solo_bonus_max     clonehero_solo_bonus_max (subtracted from score before comparing)
 
-The unanalyzed table gets the same key columns
+The unanalyzed table gets the same MD5 keys
 
 SNAPSHOTS: compressed copies of CH's score file (scoredata.bin), per session
-Named by the score file's modified time (not the time the report ran) so a run with no new plays writes nothing. 
+Named by the score file's modified time, so a run with no new plays writes nothing
 
-List and load are shared in d_level/score_model.py
+List and load are shared with YARG in score_model.py
 
-A score file that can't be read (a changed format, a file cut short) is still snapshotted
-then reported as a message rather than a traceback and is left out of the history
+A score file that can't be read is still snapshotted, reported as an error, and left out of the history
 """
 
 import datetime
@@ -71,11 +70,10 @@ def plays_and_seconds(score_file, _info, length):
 def profiles(_settings, _score_path, _paths):
     return [None]
 
-# no profiles, so one reader for every run: this module (games.CH.snapshot_reader)
 def snapshot_reader(_profile=None):
     return sys.modules[__name__]
 
-# ch scores with fallbacks (score_path when no snapshot, else scoredata.bin, else the newest snapshot)
+# ch scores with fallbacks
 def read_scores(score_path, settings, paths, _reader):
     folder = paths.snapshots_ch
     score_file, note, warning = read_current(score_path, settings.SCOREDATA_PATH, folder)
@@ -100,14 +98,14 @@ def stamp(_snap):
 def parse(snap):
     return scores_ch.parse_bytes(snap.read_bytes())
 
-# a snapshot holds these bytes (False for one that can't be opened)
+# a snapshot holds these bytes (False for a broken .bin)
 def _holds(snap, digest):
     try:
         return snap.sha256() == digest
     except score_model.READ_ERRORS:
         return False
 
-# the newest snapshot that can be read -> (snapshot, its score file), or (None, None)
+
 def newest_readable(folder):
     for snap in reversed(score_model.list_snapshots(folder, sys.modules[__name__])):
         try:
@@ -115,6 +113,7 @@ def newest_readable(folder):
         except score_model.READ_ERRORS:
             continue
     return None, None
+
 
 def save(data, mtime, folder):
     folder = pathlib.Path(folder)
@@ -144,7 +143,6 @@ def _write_gz(path, data, inner_name, mtime):
     tmp.replace(path)
     os.utime(path, (mtime, mtime))
 
-
 # read stable live file, snapshot it, then parse that copy
 def save_file(score_path, folder):
     data, mtime = scores_ch.read_stable(score_path)
@@ -152,7 +150,7 @@ def save_file(score_path, folder):
     return scores_ch.parse_bytes(data), snap, written
 
 # read the current scores, either from a live file or the newest snapshot
-# a score file that can't be read is a message (LevelError), not a traceback
+# a score file that can't be read is a LevelError
 def read_current(score_path, configured, folder):
     try:
         return _read_current(score_path, configured, folder)

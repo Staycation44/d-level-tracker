@@ -77,7 +77,7 @@ def parse_bytes(data):
     if header != KNOWN_HEADER:
         raise ScoreFormatError(
             f"unknown header {header.hex(' ')} (known: {KNOWN_HEADER.hex(' ')}); "
-            "the score file format may have changed in a Clone Hero update - nothing was read")
+            "the score file format may have changed - nothing was read")
 
     pos, songs = _HEAD.size, []
     for i in range(count):

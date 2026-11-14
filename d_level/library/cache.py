@@ -12,12 +12,13 @@ working/state.json records each cache, and is what decides whether to rebuild:
 
     {"libraries": {"main": {"sha256", "built_at", "search_path", "cache_version", "fingerprint"}, ...}}
 
-    sha256          loading a pickle can run code, so it's only opened when its SHA-256 matches state
-    cache_version   CACHE_VERSION when it was built, any other version is rebuilt once
+    sha256          pkl only opened when its SHA-256 matches state.json
+    cache_version   version when built, any other version triggers a rebuild
     fingerprint     the relative path, size and modified time of every song.ini, notes.chart, notes.mid, and .sng
                     taken just before the build, a different fingerprint means the library changed
 
-    Step 1 of each update (update.py), when the library changed; python -m d_level clonehero --rebuild forces it
+    Step 1 of each update (update.py), when the library changes
+    running python -m d_level clonehero --rebuild forces a rebuild of the cache
 """
 
 import contextlib

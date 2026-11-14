@@ -4,12 +4,13 @@ SCORING_CH: Clone Hero's scoring rules applied to a cached lead guitar chart
 Rules, from the Clone Hero wiki and checked against recorded scores:
     sources      the CH wiki How to Play page: https://wiki.clonehero.net/books/clone-hero-manual/page/how-to-play
                  and Dictionary: https://wiki.clonehero.net/books/general-info/page/dictionary
+    
     notes        50 points per gem, times the combo multiplier
     multiplier   1x for combo 1-9, 2x from 10, 3x from 20, 4x from 30, SP doubles while active
-    sustains     points in steps of resolution/25 chart ticks times multiplier
+    sustains     points in steps of resolution/25 chart ticks (times multiplier)
     cutoff       a sustain at or under the cutoff scores nothing
-    stars        score / base score (every note and sustain at 1x): 3 stars 1.0x, 4 stars 2.0x,
-                 5 stars 2.8x, 6 stars 3.6x, 7 stars 4.4x base score, solo bonuses don't count
+    stars        score / base score (every note and sustain at 1x): (solo bonuses don't count)
+                 3 stars 1.0x, 4 stars 2.0x, 5 stars 2.8x, 6 stars 3.6x, 7 stars 4.4x base score
     solos        100 points per solo note at 100% of the solo hit, nothing at 50% or below
                  the stored score includes them, so stars are worked out from the score minus the solo bonus
                  scoredata.bin doesn't record the solos' own %, so that bonus is estimated using the scored %
@@ -17,7 +18,7 @@ Rules, from the Clone Hero wiki and checked against recorded scores:
 
 Not modeled:
 Star Power gains (CH_Opt style)
-extended sustain edge cases: 
+Extended sustain edge cases: 
 - the multiplier rising during a sustain that outlasts later notes
 - how a chord whose lanes differ in length scores (longest currently)
 """

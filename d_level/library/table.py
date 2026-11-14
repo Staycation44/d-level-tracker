@@ -186,7 +186,7 @@ def unanalyzed(built, analyzed_paths):
 def analyze(built, cache_entry, n_workers=1):
     parts = chart_parts(built["songs"], n_workers)
     rows, flags = [], []
-    seen_md5 = {}            # (md5, level) -> first song_path
+    seen_md5 = {}
 
     for song_path, song in sorted(built["songs"].items()):
         md5, md5_alt = md5_pair(song)
@@ -250,7 +250,7 @@ def _write(path, columns, rows):
     with open(tmp, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(columns)
-        for row in rows:   # dicts keyed by column, or tuples in column order
+        for row in rows:
             writer.writerow([row.get(c) for c in columns] if isinstance(row, dict) else list(row))
     tmp.replace(path)
 

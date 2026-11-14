@@ -4,39 +4,61 @@ Tracks 5-Fret Lead Guitar progress in **Clone Hero** and **YARG** at every level
 
 The Tracker reads your song library using a modified version of fretwork, your game's score files using custom parsers, and writes an Excel spreadsheet per game to summarize the results.
 
-This tool isn't affiliated with Clone Hero, YARG or their developers.
+This tool isn't affiliated with Clone Hero, YARG or their developers. Chart, Midi, SNG files are supported, yargsong & rb3con are excluded from the cache to avoid breaking encryption.
 
 ## 1. Setup
 
 1. Install **Python** and the libraries in `requirements.txt` (`pip install -r requirements.txt`)
 2. Open `settings.py` and set `LIBRARY_PATH` to your song folder: `LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"`
 
+Score files should be located automatically on Windows, Mac, and Linux. Set `SCOREDATA_PATH` (Clone Hero) or `YARG_SCORES_PATH` (YARG) if they are stored somewhere other than the defaults.
 
-Score files should be located automatically on Windows, Mac, and Linux. Set `SCOREDATA_PATH` (Clone Hero) or `YARG_SCORES_PATH` (YARG) if they are stored somewhere other than the defaults
+This entire pipeline uses fretwork's D scores & CalcTier for song tiering. Fretwork contains the code to overwrite your library diff tags to display CalcTier in-game, which definitely makes using this tracker easier, but it isn't required. Don't worry, it doesn't break leaderboards in CH (they use an MD5 hash of the notes file to confirm charts for validity, not song.ini).
 
 ## 2. Running The Tracker
 
-Clone Hero and YARG are separate runs, each with their own spreadsheets & score data snapshots:
+Clone Hero and YARG are separate, each with their own spreadsheets & score data snapshots:
 
 | Game | Command | On Windows run | Report output |
 | --- | --- | --- | --- |
 | Clone Hero | `python -m d_level clonehero` | `update_ch.bat` | `reports/clonehero_report.xlsx` |
 | YARG | `python -m d_level yarg` | `update_yarg.bat` | `reports/yarg_<profile>_report.xlsx` (one file per profile) |
 
-Run it after each session and check the report for your progress.
+Run it after each session and check the report for your progress. The .bats are the easiest method, but otherwise run the commands in your preferred terminal.
 
- The first run builds the fretwork song cache of your library, which takes ~1 min per 3,000 songs. After that a run takes few seconds. The cache is rebuilt automatically during a run after songs are added, deleted, or changed.
+ The first run builds the fretwork song cache of your library, which takes ~1 min per 3,000 songs. After that a run takes few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
 
-| Args | What it does |
+| Args | Use to |
 | --- | --- |
 | `--rebuild` | Rebuild the song cache manually |
 | `--scores FILE` | Report a specific score file: Clone Hero's `scoredata.bin`, or YARG's `scores.db` (no snapshot) |
 | `--level LEVEL` | Report a specific EMHX level instead of the automatic level (`easy`, `medium`, `hard` or `expert`) |
-| `-v` | Show the full detail of every step |
+| `-v` | Show the full detail of the pipeline |
 
-**On a schedule (Windows Task Scheduler):** create a task that runs `python` with the arguments `-m d_level clonehero` or `-m d_level yarg`, and set *Start in* to the script folder.
+**Windows Task Scheduler:** you can create a task that runs `python` with the arguments `-m d_level clonehero` or `-m d_level yarg` with *Start in* set to the script folder to run it on a regular cadence.
 
-## 3. Settings
+## 3. The Report
+
+The spreadsheet produced per game that tracks your progress and D Level history
+
+| Tab | What it shows |
+| --- | --- |
+| Summary | Headline numbers reflecting your library/play history: Songs, FCs, plays/playtime, and D Level, as well as some tables tracking how much of the library is played and how well (stars/note%) |
+| Charts | Same header as summary, but with graphs describing D level change over time, as well as library performance/completion |
+| Session | What changed in the most recent snapshot song by song & through D level, if below Expert will also let you know when you're ready to move up a level |
+| Targets (at Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using modeled scoring to sort. |
+| Target (below Expert) | **Step up to [next level]**, 15 charts just beyond your D level to push your skill and prepare you to move from Easy to Medium to Hard and on to Expert |
+| Playlists |  **Next up**: 25 unplayed charts around your D level. **Below expected**: 25 played charts furthest below Expected %, replay targets to improve D level |
+| EMHX Detail | One tab per active level containing the complete library in song rows sorted by D |
+
+**A few terms:**
+
+- **D**: fretwork's difficulty score for a chart, detailed explaination of how it works in [Methodology.md](https://github.com/Staycation44/fretwork/blob/main/Methodology.md)
+- **CalcTier**: the uncapped, log scale tier of D, (~one tier per 20% more D). 0-6 is roughly comparable to official charts. Below Expert, charts use the song's Expert CalcTier.
+- **D level**: your typical level: the D score of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
+- **Expected**: the accuracy result your D level says you might/should get on a chart (applied to both played and unplayed songs).
+
+## 4. Settings
 
 Only `LIBRARY_PATH` is required. Everything else has a default.
 
@@ -54,46 +76,28 @@ Only `LIBRARY_PATH` is required. Everything else has a default.
 
 Settings that older versions had (`HEADER`, `GAME`, `TRACKED`, `WORKERS`, `YOUR_D_*` and the old target and Practice settings) are ignored if your `settings.py` still has them.
 
-## 4. The Report
-
-| Tab | What it shows |
-| --- | --- |
-| Summary | Headline numbers reflecting your library/play history: Songs, FCs, plays/playtime, and D Level, as well as some tables tracking how much of the library is played and how well (stars/note%) |
-| Charts | Same header as summary, but with graphs describing D level change over time, as well as library performance/completion |
-| Session | What changed in the most recent snapshot song by song & through D level, if below Expert will also let you know when you're ready to move up a level |
-| Targets (at Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using modeled scoring to sort. |
-| Target (below Expert) | **Step up to [next level]**, 15 charts just beyond your D level to push your skill and prepare you to move from Easy to Medium to Hard and on to Expert |
-| Playlists |  **Next up**: 25 unplayed charts around your D level. **Below expected**: 25 played charts furthest below Expected %, replay targets to improve D level |
-| EMHX Detail | One tab per active level containing the complete library in song rows sorted by D |
-
-**A few terms:**
-
-- **D**: fretwork's difficulty score for a chart; higher is harder.
-- **CalcTier**: the tier of that D, about one tier per 20% more D. 0-6 is roughly comparable to official charts, but it's open-ended. Below Expert, charts are labelled with their song's Expert CalcTier (a lower-level chart's own tier is nearly always 0 until Hard).
-- **D level**: your typical level, in D: the D of chart you score 98% or better on half the time. It's one number across levels, fitted to every chart you've played at full speed at any level, each on its own D. Charts far below your level fade out, so an old Easy or Medium result stops counting as you climb. It's shown to three decimals so each session's change is visible.
-- **Expected** (Detail and the target tabs): the result your D level says you'd usually get on a chart, played or not ("<50%" on charts far beyond your level). It's a median: about half your results land below it.
-
 ## 5. Folders
+
+These are created during the first run and maintain files used to make future runs. Everything except snapshots can be recreated during a run.
 
 | Folder | Kind | What's in it |
 | --- | --- | --- |
-| `settings.py` | input | the only file that needs editing, where you input your library path |
-| `snapshots/` | input, kept | A compressed copy of your score file from each session, : `clonehero/`, and  `yarg_nightly/` and/or `yarg_release/`. **Back this folder up**: it's the only thing that can't be rebuilt |
+| `snapshots/` | input, critical | A compressed copy of your score files from each session: `clonehero/`, and  `yarg_nightly/` and/or `yarg_release/`. **Back this folder up**: YARG can maintain history due to the structure of its scores, but if you delete the CH data you will lose your history. |
 | `working/` | working | The data behind the spreadsheet: `library.csv`, `unanalyzed.csv`, `flags.csv`, and `state.json` |
 | `caches/` | working | The song cache and any parsing errors |
-| `reports/` | output | The spreadsheets, open them up and review! |
+| `reports/` | output | The spreadsheets, open them up and review your progress |
 
 ## 6. Third-party credits
 
 | Work | License | Notes |
 | --- | --- | --- |
 | The [Clone Hero wiki](https://wiki.clonehero.net): the manual's [How to Play](https://wiki.clonehero.net/books/clone-hero-manual/page/how-to-play) and the [Dictionary](https://wiki.clonehero.net/books/general-info/page/dictionary) | Not stated | The star rating multipliers and solo bonus rules behind `d_level/clonehero/scoring_ch.py` |
-| coolcarp's [clonehero-score-exporter](https://github.com/coolcarp/clonehero-score-exporter) | GPL-3.0 | Describes an older shape of Clone Hero's `scoredata.bin`. No code from it, this project's score parser was written for the current file format and use case. |
+| coolcarp's [clonehero-score-exporter](https://github.com/coolcarp/clonehero-score-exporter) | GPL-3.0 | Describes an older shape of Clone Hero's `scoredata.bin`. No direct code is include, this project's score parser was written for the current file format and use case. |
 | [TheNathannator/GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats) | CC0 1.0 | The `.chart`, `.mid` and `song.ini` format reference behind fretwork's parsers |
 | [mdsitton/SngFileFormat](https://github.com/mdsitton/SngFileFormat) | MIT | The `.sng` container spec behind `sng_parser.py` |
-| [YARC-Official/YARG](https://github.com/YARC-Official/YARG) and [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring and star rules and how it handles BREs. No code from either is included: everything here adapted from reading the source / documentation |
+| [YARC-Official/YARG](https://github.com/YARC-Official/YARG) & [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring & star rules, and how it handles BREs. No code from either is included: everything here adapted from reading the source / documentation |
 
-## Python libraries
+## 7. Python libraries
 
 Installed with pip from `requirements.txt`
 
@@ -104,3 +108,7 @@ Installed with pip from `requirements.txt`
 | openpyxl| Writing the spreadsheets |
 | mido | Reading `.mid` files |
 | tqdm |  Progress bars |
+
+## 8. License
+
+GPL 3.0 or later, see LICENSE file/github details
