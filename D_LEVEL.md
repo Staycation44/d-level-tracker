@@ -3,14 +3,14 @@
 **D level is a single skill number for 5 Fret Guitar**
 
 A metric like this requires 3 parts:
-1 - **A unified difficulty system** used for all charts
-2 - **Score data** from the player
-3 - **A fixed model** to rate player performance against the difficulty system
+- **A unified difficulty system** used for all charts
+- **Score data** from the player
+- **A fixed model** to rate player performance against the difficulty system
 
 D Level uses:
-1 - **Unified Difficulty:** [fretwork](https://github.com/Staycation44/fretwork)'s D for Lead Guitar
-2 - **Score Data:** CH's scoredata.bin *or* YARG's scores.db to provide accuracy scores
-3 - **Fixed Model:** Log-space miss rate compared to D, fitted to score history
+- **Unified Difficulty:** [fretwork](https://github.com/Staycation44/fretwork)'s D for Lead Guitar
+- **Score Data:** CH's scoredata.bin *or* YARG's scores.db to provide accuracy scores
+- **Fixed Model:** Log-space miss rate compared to D, fitted to score history
 
 **Combined:** Your D level is the best fit D score of a chart where you'd score 98%+ about half the time, based on your best accuracy results from played songs in your library.
 
@@ -94,7 +94,7 @@ If you've played **osu!**, you'll be familiar with **performance points (PP)**. 
 
 ## Limitations
 
-### D scoring as a representation of difficulty
+### D score as a representation of difficulty
 
 D level assumes the same simple shape for every player and every chart. Fretwork's D is a decent measure of difficulty (I'm biased), but it doesn't track everything. When a result is far from Expected, it's worth looking at the chart. Complex patterns, very high level CH tapping shapes, and big spikes in difficulty away from the average are typically the things that confuse D.
 
@@ -103,5 +103,6 @@ D level assumes the same simple shape for every player and every chart. Fretwork
 D level suffers from selection bias due to the songs selected for your library, and the songs you play. Two players' D levels are only comparable if their libraries and played songs are similar in terms of D, and comparing across games brings in engine & scoring differences along with the CH whole % vs YARG precise fit problem. Use it to track yourself over time, not to rank people.
 
 ### Scoring & FC skills
-- Score skills like star power optimization, squeezes, etc are out of the scope of D level and are distinct skills. Luckily standard leaderboard scoring is pretty good at measuring those on a chart by chart basis.
-- FC ability is also somewhat excluded from D level. Because 100% results act as a floor, as you FC more and more of your library D level actually becomes less predictive unless you start playing harder and harder charts. While a high D level will usually mean you're able to FC easier charts, this model doesn't predict when you can FC a song.
+Score skills like star power optimization, squeezes, etc are out of the scope of D level. Luckily standard leaderboard scoring is pretty good at measuring those on a chart by chart basis.
+
+FC ability is also somewhat excluded from D level. Because 100% results act as a floor, as you FC more and more of your library D level actually becomes less predictive unless you start playing harder and harder charts. While a high D level will usually mean you're able to FC easier charts, this model doesn't predict when you can FC a song.
