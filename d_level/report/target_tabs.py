@@ -1,0 +1,111 @@
+"""
+TARGET TABS: one tab per target
+
+progress by CalcTier as a chart and table, then every chart still short of it (nearest first)
+"""
+
+from openpyxl.utils import get_column_letter
+
+from d_level.progress.playlists import LIST_FORMATS
+from d_level.report.summary_tab import share
+from d_level.report.charts_tab import place_chart, tier_bar
+from d_level.report.theme import (CALCTIER, D_FORMAT, GROUP_COLORS, LINE_FONT, NOTE_FONT, PAGE_TITLE_FONT, WARN_FONT,
+                                  paint_canvas, put_label, write_table)
+
+TARGET_LIST_COLUMNS = ['Title', 'Artist', 'Charter', 'D', CALCTIER, 'Now', 'Needs']
+TARGET_WIDTHS = {'Title': 40, 'Artist': 24, 'Charter': 18,
+                 'D': 9, CALCTIER: 10, 'Now': 16, 'Needs': 40}
+TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
+
+
+def sheet_name(name, taken):
+    clean = ''.join(ch for ch in name if ch not in '[]:*?/\\').strip() or 'Target'
+    base = clean[:31]
+    candidate, k = base, 2
+    while candidate.lower() in {t.lower() for t in taken}:
+        suffix = f" ({k})"
+        candidate, k = base[:31 - len(suffix)] + suffix, k + 1
+    return candidate
+
+
+LIST_WIDTHS = {**TARGET_WIDTHS, 'Song tier': 10, 'Expected': 10, 'Next step': 12,
+               'Gain at Expected': 17, 'D level gain': 13, 'Easy result': 16, 'Medium result': 16, 'Hard result': 16}
+
+GROUP_NAMES = {'Met': 'Complete', 'Short': 'Incomplete'}
+
+TARGET_ROWS = 50
+
+
+def _is_d(name):
+    return name == 'D' or name.endswith(' D')
+
+
+def write_list_tab(worksheet, r, suffix=''):
+    first = next((df for _t, df, _n in r.sections if len(df.columns)), None)
+    columns = list(first.columns) if first is not None else ['Title']
+    paint_canvas(worksheet, {get_column_letter(i): LIST_WIDTHS.get(name, 9 if _is_d(name) else 11)
+                             for i, name in enumerate(columns, start=1)}, 11)
+    put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
+    row = 2
+    for k, line in enumerate(r.lines or []):
+        put_label(worksheet, row, 1, line, LINE_FONT if k == 0 else NOTE_FONT)
+        row += 1
+    if r.note:
+        put_label(worksheet, row, 1, r.note, WARN_FONT)
+        row += 1
+    row += 1
+    last = None
+    for title, df, note in r.sections:
+        if df.empty:
+            put_label(worksheet, row, 1, title, NOTE_FONT)
+            put_label(worksheet, row + 1, 1, 'None right now', NOTE_FONT)
+            row += 3
+            continue
+        g = write_table(worksheet, df.rename(columns={'Song tier': CALCTIER}), row, 1, title, (), note,
+                        formats={**{k: '0.00' for k in df if _is_d(k)},
+                                 **{k: v for k, v in LIST_FORMATS.items() if k in df}},
+                        align=TEXT_COLUMNS, default_align='center')
+        last = g
+        row = g['bottom'] + 3
+    if last is not None and len(r.sections) == 1:
+        worksheet.auto_filter.ref = (f"A{last['header_row']}:{get_column_letter(last['last_col'])}"
+                                     f"{last['last_row']}")
+    worksheet.freeze_panes = 'A2'
+
+# chart and table by tier at the top, the charts still short of the target underneath
+def write_target_tab(worksheet, r, suffix=''):
+    if r.sections is not None:
+        return write_list_tab(worksheet, r, suffix)
+    cols = [c for c in TARGET_LIST_COLUMNS if c in r.remaining]
+    remaining = r.remaining[cols]
+    paint_canvas(worksheet, {get_column_letter(i): TARGET_WIDTHS.get(name, 11)
+                             for i, name in enumerate(remaining.columns, start=1)}, 11)
+
+    put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
+    since = f"   |   {r.since_last:+d} this session" if r.since_last else ""
+    put_label(worksheet, 2, 1, f"{r.scope[:1].upper()}{r.scope[1:]}: {r.met:,} of {r.total:,} complete "
+                               f"({share(r.met, r.total):.0%}){since}", LINE_FONT)
+    if r.note:
+        put_label(worksheet, 3, 1, r.note, WARN_FONT)
+    if not r.total or r.by_group is None or r.by_group.empty:
+        put_label(worksheet, 5, 1, f'No {r.scope} yet', NOTE_FONT)
+        return
+    by_group = r.by_group.iloc[::-1].reset_index(drop=True).rename(columns=GROUP_NAMES)   # highest first
+    g = write_table(worksheet, by_group, 5, 1, f"By {r.axis}", default_align='center')
+    colors = [GROUP_COLORS[col] for col in by_group.columns[1:]]
+    chart = tier_bar(worksheet, g, 1, len(by_group.columns) - 1, 'stacked', colors, f"{r.name} by {r.axis}",
+                     'Charts')
+    table_cm = sum(worksheet.column_dimensions[get_column_letter(c)].width for c in range(1, g['last_col'] + 1)) * 0.2
+    place_chart(worksheet, chart, table_cm + 1.0, 1.6, 17.0, 9.0)
+
+    start = max(g['bottom'] + 3, 24)
+    if remaining.empty:
+        put_label(worksheet, start, 1, f'Nothing left: every one of your {r.scope} meets it', LINE_FONT)
+        return
+    title = (f"Remaining: {TARGET_ROWS} closest of {len(remaining):,}" if len(remaining) > TARGET_ROWS
+             else f"Remaining: {len(remaining):,} charts, closest first")
+    remaining = remaining.head(TARGET_ROWS)
+    g = write_table(worksheet, remaining, start, 1, title,
+                    formats={'D': D_FORMAT}, align={**TEXT_COLUMNS, 'Needs': ('left', 1)}, default_align='center')
+    worksheet.auto_filter.ref = f"A{g['header_row']}:{get_column_letter(g['last_col'])}{g['last_row']}"
+    worksheet.freeze_panes = 'A3'
