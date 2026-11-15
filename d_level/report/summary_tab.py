@@ -57,11 +57,10 @@ SUMMARY_TABLES = {
 # Chart data only
 MIX_TABLES = ('star_mix', 'accuracy_mix')
 
-# Step up message update when ready
+# Step up message
 READY_TAG = ': Ready!'
 
 
-# Step up's row label
 def step_up_label(r, short=True):
     base = 'Step up' if short else r.name
     return f"{base}{READY_TAG}" if r.ready else base
@@ -75,10 +74,9 @@ def summary_label(r):
     return step_up_label(r) if r.kind == targets.STEP_UP else r.name
 
 
-# Step up's row measures how close you are to the threshold, not charts: D level less its margin of error against
-# the threshold (three decimals), or FCs against the 10 needed on an all-FC record. Remaining is blank once ready
-STEP_UP_FORMATS = {'D level': {'Complete': YOUR_D_DECIMALS, 'Of': YOUR_D_DECIMALS, 'Remaining': YOUR_D_DECIMALS,
-                               'This session': YOUR_D_CHANGE}}
+# Step up's row measures how close you are to the threshold
+STEP_UP_FORMATS = {'D level': {'Complete': YOUR_D_DECIMALS, 'Of': YOUR_D_DECIMALS,
+                                'Remaining': YOUR_D_DECIMALS, 'This session': YOUR_D_CHANGE}}
 
 
 def target_values(r):
@@ -97,17 +95,6 @@ def format_target_rows(worksheet, g, table, results):
         for name, fmt in STEP_UP_FORMATS.get(r.unit, {}).items():
             if name in columns:
                 worksheet.cell(row=g['first_row'] + i, column=g['col'] + columns.index(name)).number_format = fmt
-
-
-# the line under the targets table saying what Step up's numbers are
-def step_up_note(results):
-    for r in results:
-        nxt = r.name.split()[-1]
-        if r.unit == 'D level':
-            return f"Step up: your D level less its margin of error, against the {nxt} threshold"
-        if r.unit == 'FCs':
-            return f"Step up: every result is a full combo, so it counts FCs ({r.total} needed for {nxt})"
-    return None
 
 
 def target_label(r):
@@ -160,7 +147,7 @@ def your_d_headline(yd):
     return [('D level', v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
             ('D delta', yd.change, YOUR_D_CHANGE, 'level')]
 
-# headline writer
+# summary/charts header with KPIs
 def write_headline(worksheet, page_title, kpis, caption, warning):
     paint_canvas(worksheet, {'A': 14}, 12)
     put_label(worksheet, 1, 1, page_title, PAGE_TITLE_FONT)
@@ -228,8 +215,7 @@ def write_summary_targets(worksheet, geometry, results, band):
     table = pd.DataFrame([{'Target': summary_label(r), **target_values(r),
                            'Complete %': share(r.met, r.total) if r.met is not None and r.total else None}
                           for r in results])[['Target', 'Complete', 'Of', 'Complete %', 'Remaining']]
-    g = write_table(worksheet, table, row + 1, 1, None, ('Complete %',), note=step_up_note(results),
-                    default_align='center', font=ready_font)
+    g = write_table(worksheet, table, row + 1, 1, None, ('Complete %',), default_align='center', font=ready_font)
     format_target_rows(worksheet, g, table, results)
     return g
 

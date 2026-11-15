@@ -102,7 +102,6 @@ D level assumes the same simple shape for every player and every chart. Fretwork
 
 D level suffers from selection bias due to the songs selected for your library, and the songs you play. Two players' D levels are only comparable if their libraries and played songs are similar in terms of D, and comparing across games brings in engine & scoring differences along with the CH whole % vs YARG precise fit problem. Use it to track yourself over time, not to rank people.
 
-### Scoring & FC skills
-Score skills like star power optimization, squeezes, etc are out of the scope of D level. Luckily standard leaderboard scoring is pretty good at measuring those on a chart by chart basis.
+### Score skills
+High score skills like star power optimization, squeezes, etc are out of the scope of D level. Luckily standard leaderboard scoring is pretty good at measuring those on a chart by chart basis, but it is a distinct skillset that D Level cannot account for.
 
-FC ability is also somewhat excluded from D level. Because 100% results act as a floor, as you FC more and more of your library D level actually becomes less predictive unless you start playing harder and harder charts. While a high D level will usually mean you're able to FC easier charts, this model doesn't predict when you can FC a song.

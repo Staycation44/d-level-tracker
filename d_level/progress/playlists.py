@@ -2,11 +2,12 @@
 PLAYLISTS: the chart lists built around D level
 
     pre-Expert   Step up, Below expected
-    Expert       Next up, Below expected
+    Expert       Next up, Below expected   (after 5★ / 6★ / 7★ / FC)
 
 
     Step up             Charts you are expected to be able to hit ~95%, just around and beyond your level
-                        only songs charted at your current EMH level are listed
+                        only songs charted at your current EMH level are listed, disappears once expert is reached
+                        an all-FC record (no D level shown) is read from its floor, the hardest FC's D
     Below expected      Fully weighted played charts (0.7x D level+) whose result are furthest below Expected
     Next up             Unplayed charts nearest your D level (Expected ~97-98%), easiest first
 """
@@ -25,12 +26,8 @@ TOP = 25                        # Below expected and Next up count
 READY_AT = official.READY_AT
 TIER = "Song tier"
 GAIN = "Gain at Expected"       # the D level a result raised to its Expected % adds (Below expected)
-
 LIST_FORMATS = {GAIN: "+0.000;-0.000;0.000"}
 
-
-def _ready(e):
-    return e is not None and (e.fc or e.pct >= READY_AT)
 
 # D Level expected threshold
 def _ready_line(level):
@@ -56,7 +53,8 @@ def _no_level_line(yd):
     return "No D level yet... play a few more songs!"
 
 
-# each result at this level below its Expected % + D gains
+# each result at this level below its Expected %: the D level raising it to Expected adds (d_model.gains_to_expected,
+# fitted to every level's results, as D level is), by song path
 def _to_expected(yd, level):
     table = yd.table
     if table is None or not len(table) or math.isnan(yd.value):
@@ -71,14 +69,10 @@ def _to_expected(yd, level):
 # Step up
 # --------
 
-# Step up fires when D level minus std error clears the threshold
+# the tab's one headline line
 def _step_up_lines(up, yd, nxt, level):
     if up is not None and up.ready and up.all_fc:
-        if math.isnan(level):
-            return [f"Ready for {nxt}: every result is a full combo"]
-        return [f"Ready for {nxt}: every result is a full combo",
-                f"No D level on an all-FC record: counts and Expected below are read from your hardest FC "
-                f"(D level ≥ {level:.3f}), so they're lower bounds"]
+        return [f"Ready for {nxt}: every result is a full combo"]
     if math.isnan(level):
         return [_no_level_line(yd)]
     basis = up.basis if up is not None else float("nan")
@@ -122,11 +116,9 @@ def step_up_target(score_file, main, joins, yd, game):
         return targets.TargetResult(title, f"{nxt.title()} charts", remaining=pd.DataFrame(
             columns=targets.REMAINING_COLUMNS), lines=lines, sections=[], ready=ready, kind=targets.STEP_UP,
             **progress)
-    rows, covers = [], 0
+    rows = []
     for c in upper:
         e = _expected(c, level)
-        if _ready(e):
-            covers += 1
         if c["current"] is not None or e is None:
             continue
         mine = here.get(c["song_path"])
@@ -138,10 +130,6 @@ def step_up_target(score_file, main, joins, yd, game):
     line = _ready_line(level)
     rows = sorted(rows, key=lambda r: abs(math.log(r[next_d] / line)))[:LIST_SIZE]   # nearest the 95% line
     rows = sorted(rows, key=lambda r: r[next_d])                                     # shown easiest first
-    # coverage is context for the tab only: a forecast over the whole library, not progress toward the threshold
-    at_least = "at least " if up is not None and up.all_fc else ""
-    lines = lines + [f"Your D level expects {READY_AT}%+ on {at_least}{covers:,} of the {len(upper):,} "
-                     f"{nxt.title()} charts in your library"]
     sections = [(f"{len(rows)} {nxt.title()} charts to play next", _frame(rows, columns), None)]
     return targets.TargetResult(title, f"{nxt.title()} charts", remaining=pd.DataFrame(
         columns=targets.REMAINING_COLUMNS), lines=lines, sections=sections, ready=ready, kind=targets.STEP_UP,
@@ -220,6 +208,7 @@ def next_up(charts, yd, game):
                                 lines=lines, sections=[(f"{len(rows)} unplayed charts nearest your D level",
                                                         _frame(rows, columns), None)], in_summary=False,
                                 kind=targets.PLAYLIST)
+
 
 # D Level tab data for the report in tab order
 def all_goals(score_file, main, joins, charts, yd, game):
