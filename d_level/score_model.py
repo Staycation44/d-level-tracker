@@ -32,6 +32,11 @@ import zlib
 # lead guitar
 LEAD = 0
 
+# US date/time
+def us_stamp(t):
+    return f"{t.month}/{t.day}/{t.year} {t.strftime('%I').lstrip('0')}:{t:%M %p}"
+
+
 @dataclasses.dataclass(frozen=True)
 class ScoreEntry:
     code: int               # instrument code (LEAD: lead guitar)

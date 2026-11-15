@@ -189,7 +189,9 @@ def _write_tabs(data, out_path, details):
         kpis = (summary_tab.headline(data.joined.completed, data.joined.counts, data.passed)
                 + summary_tab.playtime_headline(data.playtime)
                 + summary_tab.your_d_headline(data.your_d))
-        caption = f"{data.caption}   |   {summary_tab.library_line(data.joined.counts, data.level)}"
+        # header caption
+        caption = "   |   ".join(p for p in (summary_tab.library_line(data.joined.counts, data.level), data.caption)
+                                 if p)
         geometry = summary_tab.write_summary(summary_sheet, data.page_title, kpis, caption, data.warning, data.tables)
         band = summary_tab.band_width(kpis, data.tables)     # Progress, Targets and D level bands all this wide
         geometry['targets'] = summary_tab.write_summary_targets(summary_sheet, geometry, progress.results, band)

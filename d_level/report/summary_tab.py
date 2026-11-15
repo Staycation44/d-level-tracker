@@ -113,8 +113,9 @@ def short_stamp(text):
     return f"{t:%b} {t.day} {t:%H:%M}"
 
 
-def library_line(counts, level):
-    return f"{counts['folders']:,} song folders, {counts['no_part']:,} with no {level.title()} guitar chart"
+# header caption's first part (library data)
+def library_line(counts, _level):
+    return f"Library {counts['folders']:,} songs"
 
 
 def headline(completed, counts, passed=None):

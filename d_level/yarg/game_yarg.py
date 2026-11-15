@@ -84,7 +84,7 @@ def history_days(info, score_file):
         return ()
     return days
 
-# yarg build/profile/engine preset for the report's caption
+# yarg build/profile/engine for the report's caption
 def caption(info, level):
     db, player = info['db'], info['player']
     name = (scores_yarg.player_name(db, player) or 'unnamed') if player else 'no plays yet'
@@ -94,7 +94,7 @@ def caption(info, level):
     parts = ([f"{info['build']} build"] if info['build'] else []) + [f"profile {name}"]
     if used:
         main, n = next(iter(used.items()))
-        parts.append(f"engine preset {scores_yarg.preset_name(main)} ({n:,} of {total:,} plays)")
+        parts.append(f"engine {scores_yarg.preset_name(main)} ({n:,} of {total:,} plays)")
     return "   |   ".join(parts)
 
 # play time
@@ -316,8 +316,6 @@ def save_snapshot(path, folder, reader):
     return db, score_model.Snapshot(dest, reader.taken(dest.name), reader), True
 
 
-_TAKEN = set()
-
 SCORE_ERRORS = (scores_yarg.YargFormatError, OSError, sqlite3.Error)
 
 
@@ -353,6 +351,7 @@ def current_database(score_path=None, settings=None, snapshot_root=None):
         raise LevelError(f"YARG scores: {exc}")
 
 
+# -> (score file, the header's Snapshot part, warning, info)
 def read_current(score_path=None, settings=None, snapshot_root=None, reader=Backups()):
     profile = reader.profile
     try:
@@ -360,8 +359,8 @@ def read_current(score_path=None, settings=None, snapshot_root=None, reader=Back
             path = pathlib.Path(score_path)
             db = live_database(path)
             player = db.player_ids(profile)
-            when = f", newest play {db.last_played:%Y-%m-%d %H:%M}" if db.last_played else ""
-            return (scores_yarg.score_file(db, player), f"scores from {path.name}{when}", "",
+            when = f", newest play {score_model.us_stamp(db.last_played)}" if db.last_played else ""
+            return (scores_yarg.score_file(db, player), f"Scores from {path.name}{when}", "",
                     {"db": db, "player": player, "build": db.build, "snapshot_dir": None, "reader": None})
         configured = settings.YARG_SCORES_PATH
         if configured:
@@ -371,17 +370,14 @@ def read_current(score_path=None, settings=None, snapshot_root=None, reader=Back
             path, build = scores_yarg.default_db_path(settings.YARG_BUILD)
         folder = snapshot_folder(snapshot_root or PATHS.snapshots, build)
         if path.is_file():
-            db, snap, written = save_snapshot(path, folder, reader)
-            if written:
-                _TAKEN.add(snap.path)
-            note = "new snapshot" if written or snap.path in _TAKEN else "unchanged since last snapshot"
+            db, snap, _written = save_snapshot(path, folder, reader)
             warning = ""
         else:
             snap, db = _newest_database(path, folder)
-            note, warning = "newest snapshot", f"YARG score database not found at {path} - reporting the newest snapshot"
+            warning = f"YARG score database not found at {path} - reporting the newest snapshot"
         player = db.player_ids(profile)
-        scores_at = f"scores {snap.taken:%Y-%m-%d %H:%M}" if db.last_played else "no plays yet"
-        return (scores_yarg.score_file(db, player), f"{scores_at} ({note})", warning,
+        scores_at = f"Snapshot {score_model.us_stamp(snap.taken)}" if db.last_played else "no plays yet"
+        return (scores_yarg.score_file(db, player), scores_at, warning,
                 {"db": db, "player": player, "build": build, "snapshot_dir": folder,
                  "reader": dataclasses.replace(reader, ids=player) if player else reader})
     except SCORE_ERRORS as exc:

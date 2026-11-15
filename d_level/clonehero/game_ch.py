@@ -34,7 +34,7 @@ from d_level import score_model
 from d_level.clonehero import scores_ch
 from d_level.errors import LevelError, MissingInputError
 from d_level.progress import join
-from d_level.score_model import Snapshot
+from d_level.score_model import Snapshot, us_stamp
 
 # read library and unanalyzed tables, copy CH columns into the view, return both as keyed dfs
 def library_view(library, unanalyzed):
@@ -158,22 +158,22 @@ def read_current(score_path, configured, folder):
         raise LevelError(f"Clone Hero scores: {exc}")
 
 
+# -> (score file, the header's Snapshot part, warning)
 def _read_current(score_path, configured, folder):
     if score_path:
         path = pathlib.Path(score_path)
         sf = scores_ch.parse_file(path)
         modified = datetime.datetime.fromtimestamp(path.stat().st_mtime)
-        return sf, f"scores from {path.name}, {modified:%Y-%m-%d %H:%M}", ""
+        return sf, f"Scores from {path.name} {us_stamp(modified)}", ""
     path = pathlib.Path(configured) if configured else scores_ch.default_scoredata_path()
     if path.is_file():
-        sf, snap, written = save_file(path, folder)
-        note = "new snapshot" if written else "unchanged since last snapshot"
-        return sf, f"scores {snap.taken:%Y-%m-%d %H:%M} ({note})", ""
+        sf, snap, _written = save_file(path, folder)
+        return sf, f"Snapshot {us_stamp(snap.taken)}", ""
     if newest(folder) is None:
         raise MissingInputError(f"No score file at {path} and no snapshots yet - set SCOREDATA_PATH in settings.py "
                                 f"(Clone Hero writes scoredata.bin once you finish a song)")
     snap, sf = newest_readable(folder)
     if snap is None:
         raise LevelError(f"No score file at {path}, and none of the snapshots in {folder} can be read")
-    return (sf, f"scores {snap.taken:%Y-%m-%d %H:%M} (newest snapshot)",
+    return (sf, f"Snapshot {us_stamp(snap.taken)}",
             f"score file not found at {path} - reporting the newest snapshot")

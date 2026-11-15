@@ -33,6 +33,7 @@ from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.levels import LEVELS
 from d_level.library import cache, table
 from d_level.progress import session
+from d_level.score_model import us_stamp
 
 
 def _elapsed(began):
@@ -123,11 +124,10 @@ def print_details(result):
         print(f"  target  {r.name[:30]:<30} {fmt(r.met):>5} / {fmt(r.total):<5}{since}"
               + (f"  {r.note}" if r.note else ""))
 
-# summary caption subheader
+# summary/charts caption
 def caption_for(game, scores, level, now=None):
     now = now or datetime.datetime.now()
-    parts = [f"Generated {now:%Y-%m-%d %H:%M}", game.hooks.caption(scores.info, level),
-             scores.note]
+    parts = [game.hooks.caption(scores.info, level), f"Report {us_stamp(now)}", scores.note]
     return "   |   ".join(p for p in parts if p)
 
 # the report for one game (and YARG profile): library table + scores -> reports/<game>_report.xlsx
