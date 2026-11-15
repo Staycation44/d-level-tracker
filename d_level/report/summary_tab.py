@@ -150,7 +150,7 @@ def your_d_headline(yd):
 
 # summary/charts header with KPIs
 def write_headline(worksheet, page_title, kpis, caption, warning):
-    paint_canvas(worksheet, {'A': 14}, 12)
+    paint_canvas(worksheet, {'A': 17}, 12)
     put_label(worksheet, 1, 1, page_title, PAGE_TITLE_FONT)
     put_label(worksheet, 2, 1, caption, NOTE_FONT)
     if warning:
