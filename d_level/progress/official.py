@@ -1,17 +1,18 @@
 """
 OFFICIAL: what the official charts say about difficulty using CalcTier and Step up's thresholds
 
-CalcTier: fretwork's tier of a D, about one tier per 20% more D
+CalcTier is fretwork's tier of a D, about one tier per 20% more D
 
-Step up: A player is told they are ready for the next level when D level expects a result of:
-95% or better on a third of the next level's official lead guitar charts
+Step up tab
+A player is told they are ready for the next level when D level hits the assigned threshold
+threshold set at the D score for 95% expected notes hit on a third of the next level's official lead guitar charts
 
-The 33rd-percentile Ds, from fretwork's D for the official songs (FullBandv4 cache, 3,446 official songs with a lead
-guitar part), and ready_ratio(95) = 1.4627:
+The 33% D level, from fretwork's D for the official songs (FullBandv4 cache, 3,446 official guitar charts)
+ready_ratio(95) = 1.4627:
 
-    Medium  4.867   / 1.4627 = 3.33     (Easy to Medium)
-    Hard    7.397   / 1.4627 = 5.06     (Medium to Hard)
-    Expert  10.014  / 1.4627 = 6.85     (Hard to Expert)
+    Easy to Medium      4.867   / 1.4627 = 3.33 D
+    Medium to Hard      7.397   / 1.4627 = 5.06 D
+    Hard to Expert      10.014  / 1.4627 = 6.85 D
 """
 
 import math
@@ -19,9 +20,10 @@ import math
 from d_level.library.fretwork.formulas import fret_formula
 from d_level.progress import d_model
 
-READY_AT = 95                                               # Step up counts next-level charts whose Expected % is 95+
+# Step up counts next-level charts whose Expected % is 95+
+READY_AT = 95
 
-# the D a third of the way up each level's official lead guitar charts (the 33rd percentile)
+# the D score 1/3 through the next level's official lead guitar charts
 OFFICIAL_P33 = {"easy": 4.867, "medium": 7.397, "hard": 10.014}
 
 

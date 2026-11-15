@@ -32,9 +32,9 @@ from d_level.report.summary_tab import count_passed, fc_count, summary_tables
 from d_level.report.theme import ACCENT, CALCTIER, CHARTS_BLUE, GOLD, LEVEL_COLORS, TEAL, VIOLET
 
 
-# --------------------------------
+# ----------------------------------
 # Part 1: compute_report (the data)
-# --------------------------------
+# ----------------------------------
 
 TIER_NAMES = {'Song tier': CALCTIER}
 

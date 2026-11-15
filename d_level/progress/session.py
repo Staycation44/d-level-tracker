@@ -32,7 +32,7 @@ from d_level import score_model
 from d_level.progress import join, official, targets
 from d_level.levels import LEVELS, level_above
 
-# most notable first: a row's changes list in this order, and rows sort by their first change
+# most notable first
 KINDS = ["New FC", "Accuracy up", "Stars up", "Score up", "New completion", "New pass", "No new best"]
 COLUMNS = ["Title", "Artist", "Charter", "Level", "Tier", "D", "Before", "After", "Changes"]
 
@@ -130,7 +130,8 @@ def latest(joins, snaps, game):
 # working level
 # --------------
 
-MIN_ACTIVE = 3          # qualifying charts a level needs in one session
+# plays a level needs in one session to be marked as active
+MIN_ACTIVE = 3
 
 
 def improved(before, after):

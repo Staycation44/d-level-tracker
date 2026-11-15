@@ -2,12 +2,11 @@
 PLAYLISTS: the chart lists built around D level
 
     pre-Expert   Step up, Below expected
-    Expert       Next up, Below expected   (after 5★ / 6★ / 7★ / FC)
+    Expert       Next up, Below expected
 
 
     Step up             Charts you are expected to be able to hit ~95%, just around and beyond your level
-                        only songs charted at your current EMH level are listed, disappears once expert is reached
-                        an all-FC record (no D level shown) is read from its floor, the hardest FC's D
+                        only songs charted at your current EMH level are listed
     Below expected      Fully weighted played charts (0.7x D level+) whose result are furthest below Expected
     Next up             Unplayed charts nearest your D level (Expected ~97-98%), easiest first
 """
@@ -26,6 +25,7 @@ TOP = 25                        # Below expected and Next up count
 READY_AT = official.READY_AT
 TIER = "Song tier"
 GAIN = "Gain at Expected"       # the D level a result raised to its Expected % adds (Below expected)
+
 LIST_FORMATS = {GAIN: "+0.000;-0.000;0.000"}
 
 
@@ -56,8 +56,7 @@ def _no_level_line(yd):
     return "No D level yet... play a few more songs!"
 
 
-# each result at this level below its Expected %: the D level raising it to Expected adds (d_model.gains_to_expected,
-# fitted to every level's results, as D level is), by song path
+# each result at this level below its Expected % + D gains
 def _to_expected(yd, level):
     table = yd.table
     if table is None or not len(table) or math.isnan(yd.value):
@@ -72,8 +71,7 @@ def _to_expected(yd, level):
 # Step up
 # --------
 
-# the tab's headline: ready or not, and against what. Step up fires when D level minus std error (basis) clears the
-# threshold, so the line compares basis, not the raw D level, with the threshold
+# Step up fires when D level minus std error clears the threshold
 def _step_up_lines(up, yd, nxt, level):
     if up is not None and up.ready and up.all_fc:
         if math.isnan(level):
@@ -93,10 +91,7 @@ def _step_up_lines(up, yd, nxt, level):
     return [f"Not ready for {nxt} yet: needs D level {up.threshold:.3f} after margin of error, {margin}"]
 
 
-# Step up's row on Summary and Session: how close to the threshold, in the terms that decide it
-#   D level    met = D level minus its margin of error, total = the threshold, left = D level still to go
-#   FCs        (all-FC record) met = FCs counted, total = FLOOR_MIN_PLAYS, left = FCs still to go
-# left is None once ready; since = the change since the previous snapshot
+# Step up's row on Summary and Session: how close to the threshold
 def _step_up_progress(up):
     if up is None:
         return dict(met=None, total=None, left=None, since_last=None, unit=None)
@@ -225,8 +220,6 @@ def next_up(charts, yd, game):
                                 lines=lines, sections=[(f"{len(rows)} unplayed charts nearest your D level",
                                                         _frame(rows, columns), None)], in_summary=False,
                                 kind=targets.PLAYLIST)
-
-
 
 # D Level tab data for the report in tab order
 def all_goals(score_file, main, joins, charts, yd, game):

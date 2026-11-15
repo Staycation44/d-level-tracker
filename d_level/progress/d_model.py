@@ -22,7 +22,7 @@ MISS_CUT is set to 0.25 so misses double each time a song is 1/3 harder and halv
 
 FADE
 Songs far below your level lose their contribution to D Level
-scaling from 100% at 0.7x+ of your D level down to 0x weight at 0.5x of your D Level
+scaling from 100% at 70%+ of your D level down to 0x weight at 50% of your D Level
 AT D LEVEL 20:
 - A song @ 14 or more D counts 100%
 - A song @ 12 D counts 54%
@@ -30,7 +30,7 @@ AT D LEVEL 20:
 
 
 GAME DIFFERENCES
-Clone Hero keeps only whole percents (rounded down), so each result is read as a range, based on NoteCount
+Clone Hero keeps only whole percents (rounded down), so each result is read as a range based on NoteCount
 YARG keeps the exact share of notes missed, so its plays are more precise
 """
 

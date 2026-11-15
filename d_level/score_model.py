@@ -15,7 +15,6 @@ A snapshot is dated by its name and is a complete archive of the scoring file
 each is parsed on demand by its game's module
 
 A snapshot that can't be read (a damaged file, or a format this version doesn't know) is left out of the history
-with a warning (load_readable), so one bad file never stops a report
 """
 
 import dataclasses

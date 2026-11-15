@@ -1,7 +1,7 @@
 """
 TABLE: fretwork ANALYZE modified to build the library csv from the cache
 
-One row per song per level of lead guitar (Easy to Expert), written to working/library.csv
+One row per song per level for lead guitar (Easy to Expert), written to working/library.csv
 
 other outputs:
     yarg_library.csv          for a separate YARG library, when defined
@@ -40,7 +40,7 @@ from d_level.library.fretwork.formulas import fret_density, fret_formula
 
 PARALLEL_MIN_SONGS = 40
 
-# scoring facts, in library-table order
+# scoring data, in library-table order
 COLUMNS_CH = ("clonehero_base_score", "clonehero_score_3", "clonehero_score_4", "clonehero_score_5",
                      "clonehero_score_6", "clonehero_score_7", "clonehero_fc_no_sp", "clonehero_fc_no_sp_stars",
                      "clonehero_solo_bonus_max")
@@ -57,9 +57,10 @@ COLUMNS = [
     *SCORE_COLUMNS,
     "cache_sha256",
 ]
+
 FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
-UNANALYZED_COLUMNS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt", "title", "artist",
-                      "charter", "reason", "error", "message"]
+UNANALYZED_COLUMNS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt", 
+                      "title", "artist", "charter", "reason", "error", "message"]
 
 # why a song has no row
 NO_PART, UNREADABLE, PARSE_FAILED = "No part", "Unreadable file", "Parse failed"

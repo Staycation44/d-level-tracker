@@ -1,5 +1,5 @@
 """
-LEVEL FIT: D Level fit, from your plays:
+LEVEL FIT: D Level fit, from your plays
 - the plays included
 - D Level history
 - Session tab "what moved D Level" and Step up details
@@ -51,8 +51,7 @@ def left_out_text(entry, preset=None):
         return f"{result}, {scores_yarg.preset_name(entry['preset'])} preset"
     return None
 
-# a level's charts as plays() reads them: (path, D, notes, key, key_alt, title, artist, charter) for every chart
-# with a D. Worked out once per report (chart_rows_all), since the history reads the same charts at every point
+# a level's charts per plays()
 def chart_rows(live):
     n = len(live)
 
@@ -65,13 +64,12 @@ def chart_rows(live):
         if not (row[1] is None or pd.isna(row[1]) or row[1] <= 0)]
 
 
-# every level's chart_rows, to pass to plays_all in place of the level frames
+# every level's chart_rows for later dfs
 def chart_rows_all(lives):
     return {lvl: chart_rows(live) for lvl, live in lives.items() if live is not None and not live.empty}
 
 
-# plays used for D Level - one per chart from the score file (df with metadata, scoring data, D data)
-# duplicate charts only counted once. live: a level's frame, or its chart_rows
+# plays used for D Level
 def plays(live, score_file, level, preset=None, left_out=None):
     by_key = join.scope_scores(score_file, level)
     rows, seen = [], set()
@@ -95,7 +93,7 @@ def plays(live, score_file, level, preset=None, left_out=None):
     cols = ['song_path', 'title', 'artist', 'charter', 'key', 'D', 'notes', 'pct', 'fc', 'exact', 'result', 'level']
     return pd.DataFrame(rows, columns=cols).set_index('song_path')
 
-# all EMHX level plays, for uniform fit. lives: {level: frame}, or chart_rows_all of it
+# all EMHX level plays, for uniform fit
 def plays_all(lives, score_file, preset=None, left_out=None):
     frames = []
     for lvl in LEVELS:

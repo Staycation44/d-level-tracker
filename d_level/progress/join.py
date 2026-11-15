@@ -71,7 +71,6 @@ def pick(scores_by_key, key, alt):
     return None, None
 
 
-
 def join_scope(library, unanalyzed, score_file, level):
     lib = library[library["level"] == level].copy()
     lib["key"] = lib["key"].fillna("")

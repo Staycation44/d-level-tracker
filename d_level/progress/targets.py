@@ -1,18 +1,9 @@
 """
 TARGETS: progress toward the set targets
 
-Targets are fixed definitions held here:
-    Expert      the star targets on every completed chart:
-                Clone Hero 5★, 6★, 7★, FC
-                YARG 5★, Gold, FC
-                Next up, Below expected, D level gains (from playlists.py)
-    pre-Expert  Step up, Below expected, D level gains (from playlists.py)
-
-
-A target is a Target: a name, and at least `stars` stars and/or a full combo (`fc`; 100% without an FC falls short).
-Every target counts completed charts (charts with a recorded score): SCOPE
-
-Charts are grouped by their song's Expert CalcTier (from fretwork - about one tier per 20% more D)
+the star targets on every completed chart:
+     Clone Hero 5★, 6★, 7★, FC
+    YARG 5★, Gold, FC
 """
 
 import dataclasses
@@ -23,11 +14,9 @@ from d_level.progress import join, official
 from d_level.values import as_int
 from d_level.yarg.scores_yarg import GOLD
 
-NO_SP = "no SP on chart"           # in Needs: the target needs Star Power the chart doesn't have
+# in Needs: the target needs Star Power the chart doesn't have
+NO_SP = "no SP on chart"
 
-# ------
-# tiers
-# ------
 
 def passes(record):
     return join.is_full_speed(record)
@@ -73,7 +62,7 @@ def star_gap(chart, rec, stars, game):
         return (stars - rec["stars"]) / 7, f"{game.star_label(stars)} (now {game.star_label(rec['stars'])})"
     need = target - star_score(chart, rec, game)
     if need <= 0:
-        # set under an older Clone Hero version; the score already earns it now
+        # set pre v1.1, ch score already over threshold
         return 0.0, f"already earns {game.star_label(stars)}"
     text = f"+{need:,} pts to {game.star_label(stars)}"
     if chart.get("fc_no_sp") is not None and chart["fc_no_sp"] < target:
@@ -115,8 +104,8 @@ def charts_for(joined, score_file):
 # evaluation
 # -----------
 
-# what a TargetResult is, which decides how Summary, Session and its own tab show it
-STAR = "star"               # a star target (5★ ... FC): progress by CalcTier and the charts still short of it
+# what a TargetResult is
+STAR = "star"               # a star target: progress by CalcTier and the charts still short
 STEP_UP = "step_up"         # Step up (below Expert): progress toward the next level's threshold, and a playlist
 PLAYLIST = "playlist"       # a playlist only (Next up, Below expected)
 
@@ -131,7 +120,7 @@ class TargetResult:
     note: str = ""
     since_last: int = None          # change in met since previous snap
     by_group: pd.DataFrame = None   # per calctier, every chart at the level: Met, Short (played), Unplayed
-    axis: str = "Song tier"         # list targets (playlists.py)
+    axis: str = "Song tier"
     left: int = None                # how many charts the list holds in all (for Summary)
     sections: list = None
     lines: list = None
@@ -189,7 +178,6 @@ def evaluate(target, charts, game):
     by_group = pd.DataFrame([{label: g, **counts} for g, counts in
                              sorted(tally.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))])
     if not by_group.empty:
-        # Met, Short and Unplayed (Complete / Incomplete / Unplayed) always shown, all 0s where none
         by_group = by_group[[label, "Met", "Short", "Unplayed"]]
     return TargetResult(name=target.name, scope=SCOPE,
                         total=len(scoped), met=met, remaining=remaining[columns], by_group=by_group, axis=label)
@@ -209,11 +197,11 @@ def goal_moves(before, after):
 @dataclasses.dataclass(frozen=True)
 class Target:
     name: str
-    stars: int = None        # at least this many stars
-    fc: bool = False         # a full combo
+    stars: int = None
+    fc: bool = False
 
-
-SCOPE = "completed charts"   # what every target counts (the target tabs' lines, Session's target label)
+# what every target counts
+SCOPE = "completed charts"
 
 TARGETS_CH = [Target("5★", stars=5), Target("6★", stars=6), Target("7★", stars=7), Target("FC", fc=True)]
 TARGETS_YARG = [Target("5★", stars=5), Target("Gold", stars=GOLD), Target("FC", fc=True)]
