@@ -53,8 +53,8 @@ def _no_level_line(yd):
     return "No D level yet... play a few more songs!"
 
 
-# each result at this level below its Expected %: the D level raising it to Expected adds (d_model.gains_to_expected,
-# fitted to every level's results, as D level is), by song path
+# each result at this level below its Expected % 
+# + the D level raising it to Expected adds
 def _to_expected(yd, level):
     table = yd.table
     if table is None or not len(table) or math.isnan(yd.value):
@@ -69,23 +69,21 @@ def _to_expected(yd, level):
 # Step up
 # --------
 
-# the tab's one headline line
+# Step up messaging headline
 def _step_up_lines(up, yd, nxt, level):
     if up is not None and up.ready and up.all_fc:
-        return [f"Ready for {nxt}: every result is a full combo"]
+        return [f"Try {nxt}: every play is a full combo!"]
     if math.isnan(level):
         return [_no_level_line(yd)]
     basis = up.basis if up is not None else float("nan")
     if math.isnan(basis):
-        return [f"Not ready for {nxt} yet: needs D level {up.threshold:.3f}, yours is {level:.3f} "
-                f"(no margin of error yet)"]
-    margin = f"yours is {basis:.3f} ({level:.3f} − {level - basis:.3f} margin of error)"
+        return [f"Not ready for {nxt}: you're at {level:.3f}, need {up.threshold:.3f}"]
     if up.ready:
-        return [f"Ready for {nxt}: clears D level {up.threshold:.3f} after margin of error, {margin}"]
-    return [f"Not ready for {nxt} yet: needs D level {up.threshold:.3f} after margin of error, {margin}"]
+        return [f"Ready for {nxt}! You're at {basis:.3f} (minus MoE), over {up.threshold:.3f}"]
+    return [f"Not ready for {nxt}: you're at {basis:.3f} (minus MoE), need {up.threshold:.3f}"]
 
 
-# Step up's row on Summary and Session: how close to the threshold
+# Step up's row on Summary and Session (threshold)
 def _step_up_progress(up):
     if up is None:
         return dict(met=None, total=None, left=None, since_last=None, unit=None)

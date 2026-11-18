@@ -92,7 +92,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
                 f"D level {before:.3f} -> {at_least}{after:.3f}  ({after - before:+.3f})")
         put_label(worksheet, row, 1, text, KPI_FONT)
         if ys.rows.empty:
-            put_label(worksheet, row + 1, 1, 'No full-speed result changed this session', NOTE_FONT)
+            put_label(worksheet, row + 1, 1, 'No results changed this session', NOTE_FONT)
             row += 4
         else:
             title = ('Plays that moved D level' if ys.n <= len(ys.rows)
