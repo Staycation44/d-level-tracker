@@ -188,8 +188,7 @@ def skipped_warning(skipped):
     if not skipped:
         return ""
     names = ", ".join(snap.path.name for snap, _why in skipped[:3]) + (" ..." if len(skipped) > 3 else "")
-    return (f"{len(skipped)} snapshot{'s' if len(skipped) != 1 else ''} couldn't be read and "
-            f"{'were' if len(skipped) != 1 else 'was'} left out of the history: {names} ({skipped[0][1]})")
+    return (f"{len(skipped)} snapshot{'s' if len(skipped) != 1 else ''} couldn't be read, excluded from history: {names} ({skipped[0][1]})")
 
 # YARG specifics - CH never saves an unchanged file
 # YARG updates for other profile plays and for new plays with lower scores

@@ -50,9 +50,6 @@ def write_list_tab(worksheet, r, suffix=''):
     for k, line in enumerate(r.lines or []):
         put_label(worksheet, row, 1, line, LINE_FONT if k == 0 else NOTE_FONT)
         row += 1
-    if r.note:
-        put_label(worksheet, row, 1, r.note, WARN_FONT)
-        row += 1
     row += 1
     last = None
     for title, df, note in r.sections:
@@ -85,8 +82,6 @@ def write_target_tab(worksheet, r, suffix=''):
     since = f"   |   {r.since_last:+d} this session" if r.since_last else ""
     put_label(worksheet, 2, 1, f"{r.scope[:1].upper()}{r.scope[1:]}: {r.met:,} of {r.total:,} complete "
                                f"({share(r.met, r.total):.0%}){since}", LINE_FONT)
-    if r.note:
-        put_label(worksheet, 3, 1, r.note, WARN_FONT)
     if not r.total or r.by_group is None or r.by_group.empty:
         put_label(worksheet, 5, 1, f'No {r.scope} yet', NOTE_FONT)
         return

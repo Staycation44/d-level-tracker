@@ -121,8 +121,7 @@ def print_details(result):
         else:
             fmt, signed = (lambda v: "-" if v is None else f"{v:,}"), "+d"
         since = f"  ({r.since_last:{signed}} this session)" if r.since_last else ""
-        print(f"  target  {r.name[:30]:<30} {fmt(r.met):>5} / {fmt(r.total):<5}{since}"
-              + (f"  {r.note}" if r.note else ""))
+        print(f"  target  {r.name[:30]:<30} {fmt(r.met):>5} / {fmt(r.total):<5}{since}")
 
 # summary/charts caption
 def caption_for(game, scores, level, now=None):

@@ -174,6 +174,6 @@ def _read_current(score_path, configured, folder):
                                 f"(Clone Hero writes scoredata.bin once you finish a song)")
     snap, sf = newest_readable(folder)
     if snap is None:
-        raise LevelError(f"No score file at {path}, and none of the snapshots in {folder} can be read")
+        raise LevelError(f"No score file at {path} and no readable snapshots")
     return (sf, f"Snapshot {us_stamp(snap.taken)}",
-            f"score file not found at {path} - reporting the newest snapshot")
+            f"score file not found at {path} - reporting last snapshot")

@@ -374,7 +374,7 @@ def read_current(score_path=None, settings=None, snapshot_root=None, reader=Back
             warning = ""
         else:
             snap, db = _newest_database(path, folder)
-            warning = f"YARG score database not found at {path} - reporting the newest snapshot"
+            warning = f"YARG score database not found at {path} - reporting last snapshot"
         player = db.player_ids(profile)
         scores_at = f"Snapshot {score_model.us_stamp(snap.taken)}" if db.last_played else "no plays yet"
         return (scores_yarg.score_file(db, player), scores_at, warning,

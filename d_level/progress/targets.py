@@ -117,7 +117,6 @@ class TargetResult:
     total: int
     met: int
     remaining: pd.DataFrame
-    note: str = ""
     since_last: int = None          # change in met since previous snap
     by_group: pd.DataFrame = None   # per calctier, every chart at the level: Met, Short (played), Unplayed
     axis: str = "Song tier"

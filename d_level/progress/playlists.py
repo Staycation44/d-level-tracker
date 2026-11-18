@@ -79,8 +79,8 @@ def _step_up_lines(up, yd, nxt, level):
     if math.isnan(basis):
         return [f"Not ready for {nxt}: you're at {level:.3f}, need {up.threshold:.3f}"]
     if up.ready:
-        return [f"Ready for {nxt}! You're at {basis:.3f} (minus MoE), over {up.threshold:.3f}"]
-    return [f"Not ready for {nxt}: you're at {basis:.3f} (minus MoE), need {up.threshold:.3f}"]
+        return [f"Ready for {nxt}! You're at {basis:.3f} (Level-Margin), over {up.threshold:.3f}"]
+    return [f"Not ready for {nxt}: you're at {basis:.3f} (Level-Margin), need {up.threshold:.3f}"]
 
 
 # Step up's row on Summary and Session (threshold)

@@ -209,10 +209,6 @@ def write_summary_targets(worksheet, geometry, results, band):
     row = max(g['bottom'] for g in geometry.values()) + 2
     write_section(worksheet, row, 'Targets', band)
     results = [r for r in results if r.in_summary]
-    if not results:
-        put_label(worksheet, row + 2, 1, 'No targets', NOTE_FONT)
-        return {'header_row': row + 2, 'first_row': row + 3, 'last_row': row + 2, 'col': 1, 'last_col': 1,
-                'bottom': row + 2}
     table = pd.DataFrame([{'Target': summary_label(r), **target_values(r),
                            'Complete %': share(r.met, r.total) if r.met is not None and r.total else None}
                           for r in results])[['Target', 'Complete', 'Of', 'Complete %', 'Remaining']]

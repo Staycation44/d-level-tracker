@@ -121,7 +121,7 @@ def goal_keys(live, newly):
 def latest(joins, snaps, game):
     if len(snaps) < 2:
         return Session(pd.DataFrame(columns=COLUMNS), dict.fromkeys(KINDS, 0),
-                       "Session needs two snapshots - it fills in after your next session")
+                       "Session needs two snapshots to compare results")
     rows, counts = compare_all(joins, snaps[-2].load(), snaps[-1].load(), game)
     return Session(rows, counts)
 
