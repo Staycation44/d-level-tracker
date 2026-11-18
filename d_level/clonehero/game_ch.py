@@ -47,10 +47,6 @@ def library_view(library, unanalyzed):
     return df, join.keyed(unanalyzed, "md5", "md5_alt", as_str=False)
 
 
-# no engine presets for ch, yarg uses this (default/casual/custom)
-def fit_preset(_info):
-    return None
-
 # snapshots used as points, yarg has date stamps
 def history_days(_info, _score_file):
     return ()

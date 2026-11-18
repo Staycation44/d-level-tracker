@@ -112,9 +112,8 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
     snaps, history, skipped = score_model.load_readable(snaps)     # D level over time reads every snapshot
     warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(skipped)) if w)
     snaps, history = score_model.drop_empty_start(snaps, history)
-    preset = game.hooks.fit_preset(info)
     days = game.hooks.history_days(info, score_file)
-    yd = level_fit.report_parts(lives, score_file, level, snaps, history, preset, days)
+    yd = level_fit.report_parts(lives, score_file, level, snaps, history, days)
 
     found = playlists.all_targets(score_file, j, snaps, game, joins, yd)
     progress = Progress([calctier_result(r) for r in found.results],

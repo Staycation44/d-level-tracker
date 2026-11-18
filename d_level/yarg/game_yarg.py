@@ -69,12 +69,6 @@ def library_view(library, unanalyzed):
 def _has_db(info):
     return bool(info) and info.get('db') is not None
 
-# yarg engine preset for d level
-def fit_preset(info):
-    if not _has_db(info):
-        return None
-    return scores_yarg.main_preset(info['db'], info.get('player'), score_model.LEAD)
-
 # date stamps from yarg scores.db
 def history_days(info, score_file):
     if not _has_db(info):

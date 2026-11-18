@@ -31,7 +31,6 @@ HOOKS = (
     "profiles",                 # (settings, score_path, paths) -> [profile name or None] to report
     "snapshot_reader",          # (profile) -> the reader of that profile's snapshots
     "read_scores",              # (score_path, settings, paths, reader) -> score_model.Scores
-    "fit_preset",               # (info) -> the engine preset D level counts, or None
     "history_days",             # (info, score_file) -> [(when, ScoreFile)] between snapshots, or ()
     "caption",                  # (info, level) -> the game's part of the report caption
     "plays_and_seconds",        # (score_file, info, {key: seconds}) -> lifetime plays and playtime
@@ -59,8 +58,8 @@ class Game:
     scoring: object                 # this game's scoring rules: scoring_ch or scoring_yarg (next_star_gap ...)
     snapshot_reader: object         # what lists and reads this game's snapshots (score_model.Snapshot.reader):
                                     # game_ch, or a game_yarg.Backups for the run's profile
-    hooks: object                   # what's particular to this game's report: game_ch or game_yarg (library_view,
-                                    # fit_preset, history_days, caption, plays_and_seconds)
+    hooks: object                   # what's particular to this game's report: game_ch or game_yarg 
+                                    # (library_view, history_days, caption, plays_and_seconds)
     targets: list                   # the star targets at Expert (targets.py)
     library_setting: str = None     # the setting naming a song folder of this game's own (YARG_LIBRARY_PATH);
                                     # None: it reads LIBRARY_PATH

@@ -9,7 +9,7 @@ D Level is fitted to every chart played (same fit across EMHX levels), based on 
 Low D plays drop out as level rises
 
 CH/YARG: plays less than 1.00x speed don't count
-YARG: only plays on the profile's main engine preset count (report_parts' preset).
+YARG: every chart's best play counts regardless of engine preset (Summary caption names the profile's main preset)
 
 ALL FCs
 An all-FC record (every counted result 100%/FC) has no ceiling, its D level is a floor:
@@ -29,7 +29,6 @@ import pandas as pd
 
 from d_level.progress import d_model, join, official, session
 from d_level.levels import LEVELS, level_above
-from d_level.yarg import scores_yarg
 
 MOVED_ROWS = 15                                     # Session: plays listed under "moved"
 READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is 95+
@@ -41,14 +40,12 @@ FLOOR_MIN_PLAYS = 10                                # an all-FC record shows a D
 # Plays data
 # -----------
 
-# why a stored result isn't in the fit (<100% speed, engine preset other than main)
-def left_out_text(entry, preset=None):
+# why a stored result isn't in the fit (<100% speed)
+def left_out_text(entry):
     speed = entry.get('speed')
     result = d_model.result_text(entry['pct'], bool(entry.get('fc')))
     if speed is not None and not pd.isna(speed) and not join.is_full_speed(entry):
         return f"{result} @{int(speed)}%"
-    if preset and entry.get('preset') and entry['preset'] != preset:
-        return f"{result}, {scores_yarg.preset_name(entry['preset'])} preset"
     return None
 
 # a level's charts per plays()
@@ -70,14 +67,14 @@ def chart_rows_all(lives):
 
 
 # plays used for D Level
-def plays(live, score_file, level, preset=None, left_out=None):
+def plays(live, score_file, level, left_out=None):
     by_key = join.scope_scores(score_file, level)
     rows, seen = [], set()
     for path, d, notes, k, alt, title, artist, charter in (live if isinstance(live, list) else chart_rows(live)):
         entry, key = join.pick(by_key, k, alt)
         if entry is None or entry.get('pct') is None or key in seen:
             continue
-        why = left_out_text(entry, preset)
+        why = left_out_text(entry)
         if why is not None:
             if left_out is not None:
                 left_out.setdefault(path, why)
@@ -94,14 +91,14 @@ def plays(live, score_file, level, preset=None, left_out=None):
     return pd.DataFrame(rows, columns=cols).set_index('song_path')
 
 # all EMHX level plays, for uniform fit
-def plays_all(lives, score_file, preset=None, left_out=None):
+def plays_all(lives, score_file, left_out=None):
     frames = []
     for lvl in LEVELS:
         live = lives.get(lvl)
         if live is None or (not live if isinstance(live, list) else live.empty):
             continue
         mine = {} if left_out is not None else None
-        t = plays(live, score_file, lvl, preset, mine)
+        t = plays(live, score_file, lvl, mine)
         if mine:
             left_out.update({f"{lvl}|{path}": why for path, why in mine.items()})
         if len(t):
@@ -268,11 +265,11 @@ def history_points(snaps, files, score_file, days=()):
     return [(f"{t:%Y-%m-%d %H:%M}" if t is not None else "this score file", f, k, i) for t, f, k, i in points]
 
 # spreadsheet d level info
-def report_parts(lives, score_file, working, snaps=(), files=(), preset=None, days=()):
+def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
     points, tables = [], []
     charts = chart_rows_all(lives)                 # the same charts at every point of the history
     for label, sf, kind, at_file in history_points(snaps, files, score_file, days):
-        t = plays_all(charts, sf, preset)
+        t = plays_all(charts, sf)
         if kind == 'day' and not tables and not len(t):
             continue
         if tables and _same_plays(t, tables[-1]):
@@ -306,7 +303,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), preset=None, da
     session = None
     if len(files) >= 2:
         left_out = {}
-        before, after = plays_all(charts, files[-2], preset, left_out), plays_all(charts, files[-1], preset)
+        before, after = plays_all(charts, files[-2], left_out), plays_all(charts, files[-1])
         moved_rows, n = moved(before, after, left_out=left_out)
         at = {i: point for point, p in enumerate(points) if (i := p[3]) is not None}   # file index -> history point
         newest, earlier = len(files) - 1, len(files) - 2
