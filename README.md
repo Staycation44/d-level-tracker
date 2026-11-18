@@ -57,7 +57,7 @@ The spreadsheet produced per game that tracks your progress and D Level history
 
 - **D**: fretwork's difficulty score for a chart, detailed explaination of how it works in fretwork's [Methodology.md](https://github.com/Staycation44/fretwork/blob/main/Methodology.md)
 - **CalcTier**: the uncapped, log scale tier of D, 0-6 is roughly comparable to official charts with the absolute hardest officials hitting tier 9
-- **D level**: your typical level: the D score of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
+- **D level**: The D score of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
 - **Expected**: the accuracy result your D level says you might/should get on a chart based on your score history (applied to both played and unplayed songs)
 
 ## 4. Settings
