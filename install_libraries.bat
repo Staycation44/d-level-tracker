@@ -1,0 +1,21 @@
+@echo off
+rem Double-click to install the required Python libraries
+rem Install Python first! (https://www.python.org/downloads/)
+cd /d "%~dp0"
+
+where py >nul 2>nul
+if %errorlevel%==0 (
+    py -3 -m pip install -r requirements.txt
+) else (
+    python -m pip install -r requirements.txt
+)
+
+if errorlevel 1 (
+    echo.
+    echo Install failed... Check that Python is installed, then run this again
+) else (
+    echo.
+    echo Libraries installed! Set LIBRARY_PATH in settings.py, then run update_ch.bat or update_yarg.bat
+)
+echo.
+pause
