@@ -22,7 +22,7 @@ Clone Hero and YARG are separate, each with their own spreadsheets & score data 
 | Game | Command |
 | --- | --- |
 | Clone Hero | `python -m d_level clonehero` *or* `update_ch.bat` |
-| YARG | `python -m d_level yarg` | `update_yarg.bat` |
+| YARG | `python -m d_level yarg` *or* `update_yarg.bat` |
 
 Run it after each session and check the report for your progress. The .bats are the easiest method, but you can also run the commands in your preferred terminal.
 
@@ -98,6 +98,6 @@ These are created during the first run and maintain files used to update future 
 | [mdsitton/SngFileFormat](https://github.com/mdsitton/SngFileFormat) | MIT | The `.sng` container spec behind `sng_parser.py` |
 | [YARC-Official/YARG](https://github.com/YARC-Official/YARG) & [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring & star rules, and how it handles BREs. No code from either is included: everything here adapted from reading the source / documentation |
 
-## 8. License
+## 7. License
 
 GPL 3.0 or later, see LICENSE file/github details

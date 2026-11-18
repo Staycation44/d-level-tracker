@@ -5,7 +5,7 @@ SCORE_DATA: the raw data a scoring model needs, shared by the chart and midi par
 import numpy as np
 
 # song.ini setting the scoring models needs
-SETTING_TAGS = ('sustain_cutoff_threshold',)   
+SETTING_TAGS = "sustain_cutoff_threshold"
 
 # song res & settings tag
 def chart_settings(resolution, ini):
@@ -44,17 +44,9 @@ def level_additions(lengths_by_tick, star_power, solos, big_rock_ending=()):
     }
 
 
-def song_timing(resolution, clean_tempos, time_signatures):
-    by_tick = {}
-    for tick, num, den in time_signatures:
-        if num > 0 and den > 0:
-            by_tick[int(tick)] = (int(num), int(den))
-    by_tick.setdefault(0, (4, 4))
-    return {
-        'resolution': int(resolution),
-        'tempos': sorted((int(t), float(b)) for t, b in clean_tempos.items()),
-        'time_signatures': [(t, n, d) for t, (n, d) in sorted(by_tick.items())],
-    }
+# the song's resolution for scoring
+def song_timing(resolution):
+    return {'resolution': int(resolution)}
 
 
 def solo_spans(markers):

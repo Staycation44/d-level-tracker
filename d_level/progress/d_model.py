@@ -147,7 +147,7 @@ def _arrays(table):
     low, high = bounds(table['pct'], table['fc'], notes, exact)
     return np.log(table['D'].to_numpy(dtype=float)), low, high
 
-#
+# the fit's curvature at x (its information: 1 / se^2)
 def _curvature(ln_d, low, high, x, w):
     h = 1e-4
     return ((w * _scores(ln_d, low, high, x - h)).sum()
@@ -193,16 +193,16 @@ def expected(d, level, notes=None):
 # Text outputs (for report)
 # --------------------------
 
-# next better result (whole %)
+# next better result: the next whole %, None for an FC or 100%
 def next_step(pct, fc):
     if fc or int(pct) >= 100:
         return None
-    return int(pct) + 1, False
+    return int(pct) + 1
 
 
 def next_step_text(pct, fc):
     step = next_step(pct, fc)
-    return None if step is None else f"{step[0]}%"
+    return None if step is None else f"{step}%"
 
 
 def result_text(pct, fc):
@@ -237,14 +237,14 @@ def adds_if_improved(table):
     if table.empty:
         return pd.Series(dtype=float)
     steps = [next_step(p, f) for p, f in zip(table['pct'], table['fc'])]
-    better = np.array([p if s is None else s[0] for s, p in zip(steps, table['pct'])], dtype=float)
+    better = np.array([p if s is None else s for s, p in zip(steps, table['pct'])], dtype=float)
     return _gains(table, better, table['fc'], np.array([s is not None for s in steps]))
 
 
 # D level impact of raising each result to its Expected %
 def gains_to_expected(table):
     if table.empty:
-        return pd.Series(dtype=float), pd.Series(dtype=object)
+        return pd.Series(dtype=float)
     level = value(table)
     notes = table['notes'] if 'notes' in table else pd.Series(np.nan, index=table.index)
     exp = [expected(d, level, None if pd.isna(n) else n) for d, n in zip(table['D'], notes)]
@@ -252,5 +252,4 @@ def gains_to_expected(table):
     target_fc = np.array([e is not None and e.fc for e in exp])
     pct, fc = table['pct'].to_numpy(dtype=float), table['fc'].to_numpy(dtype=bool)
     valid = np.isfinite(target) & ~fc & ((target > pct) | (target_fc & (pct < 100)))
-    gains = _gains(table, np.where(valid, target, pct), target_fc & valid, valid)
-    return gains, pd.Series(exp, index=table.index)
+    return _gains(table, np.where(valid, target, pct), target_fc & valid, valid)

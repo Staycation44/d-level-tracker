@@ -10,6 +10,10 @@ All integers are little-endian
     per block: instrument 2 | difficulty 1 | percent 2 | speed 2
                stars 1 | flag 4 | score 4
 
+    instrument codes: 0 lead (the only one reported), 1 bass, 2 rhythm, 3 co-op, 4 six-fret lead, 6 drums,
+                      7 keys, 8 second player (assumed from scores stored), 9 pro drums
+    difficulty codes: 0 easy, 1 medium, 2 hard, 3 expert
+
 The parser checks that:
     - the header is a format version (any value other than 41 65 34 01 is refused)
     - the file holds exactly the declared number of songs (no bytes missing or left over)
@@ -35,23 +39,6 @@ _HEAD = struct.Struct("<4sI")         # header, song count
 _SONG = struct.Struct("<16sB3s")      # checksum, score count, plays (uint24)
 _BLOCK = struct.Struct("<HBHHBII")    # instrument, difficulty, percent, speed, stars, flag, score
 assert _BLOCK.size == 16 and _SONG.size == 20 and _HEAD.size == 8
-
-# Score codes, only lead is reported currently
-CODES = {
-    0: "lead",
-    1: "bass",
-    2: "rhythm",
-    3: "coop",
-    4: "sixfret",       # 6-fret lead: out of scope, not sure about 5
-    6: "drums",
-    7: "keys",
-    8: "multiplayer",   # second player, assumed from scores stored
-    9: "prodrums",
-}
-
-# CH difficulty codes
-DIFFICULTY = {0: "easy", 1: "medium", 2: "hard", 3: "expert"}
-
 
 
 class ScoreFormatError(ValueError):

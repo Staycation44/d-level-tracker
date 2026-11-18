@@ -160,13 +160,11 @@ class DLevel:
     value: float
     floor: bool                 # all-FC floor
     change: float               # level delta since previous snapshot
-    previous: float             # D level at previous snapshot
     table: pd.DataFrame         # the plays level is fitted to (plays_all)
     by_level: dict              # each played chart's next step and level impact
     trend: pd.DataFrame         # level history, oldest first
     session: DLevelSession      # None for <2 snapshots
     step_up: StepUp             # None at Expert
-    se: float = float('nan')    # the std error of ln(D level) / margin of error
     converged: bool = True      # False: the fit was still moving when it stopped (d_model.ROUNDS), so the value is
                                 # the last one reached
 
@@ -329,7 +327,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), preset=None, da
             .loc[lambda df: ~df.index.duplicated()]
         by_level[lvl] = {'per_chart': per_chart, 'per_key': per_key}
     return DLevel(value=level_now, floor=now['floor'],
-                  change=None if change is None or pd.isna(change) else float(change), previous=previous,
+                  change=None if change is None or pd.isna(change) else float(change),
                   table=table, by_level=by_level, trend=trend, session=session,
                   step_up=step_up(working, now, lives, fits[snap_at[-1]] if snap_at else None),
-                  se=now['se'], converged=bool(now.get('converged', True)))
+                  converged=bool(now.get('converged', True)))

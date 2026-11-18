@@ -70,17 +70,6 @@ def _mid_tempos(mid):
     return tempos, dropped
 
 
-def _mid_time_signatures(mid):
-    found = []
-    for track in mid.tracks:
-        abs_tick = 0
-        for msg in track:
-            abs_tick += msg.time
-            if msg.type == 'time_signature':
-                found.append((abs_tick, msg.numerator, msg.denominator))
-    return found
-
-
 def _ps_phrase_event(data, abs_tick, kind, since, spans):
     if len(data) != PS_LENGTH or tuple(data[:4]) != PS_HEADER or data[5] != kind:
         return
@@ -315,10 +304,9 @@ def mid_notes_from_bytes(data, song_path, warn_label=None, ini=None):
     return {
         'song_path': song_path,
         'source_format': 'mid',
-        'resolution': tick_res,
         'instruments': instruments_out,
         'chart_settings': settings,
-        'timing': score_data.song_timing(tick_res, timing.clean_tempos(tempos)[0], _mid_time_signatures(mid)),
+        'timing': score_data.song_timing(tick_res),
         'warnings': warnings,
     }
 

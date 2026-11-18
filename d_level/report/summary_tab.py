@@ -49,13 +49,12 @@ def count_passed(completed):
 TREND_ROWS = 10
 
 # the tables on Summary: title, percent columns, bold last row
+# (star_mix and accuracy_mix are chart data only, drawn on the Charts tab)
 SUMMARY_TABLES = {
     'coverage': ('Coverage by CalcTier', ('Played %',), False),
     'stars': ('Songs by Stars', ('% completed', '% of songs'), False),
     'histogram': ('Notes hit, completed songs', ('% completed', 'Cumulative %'), False),
 }
-# Chart data only
-MIX_TABLES = ('star_mix', 'accuracy_mix')
 
 # Step up message
 READY_TAG = ': Ready!'
@@ -114,7 +113,7 @@ def short_stamp(text):
 
 
 # header caption's first part (library data)
-def library_line(counts, _level):
+def library_line(counts):
     return f"Library {counts['folders']:,} songs"
 
 

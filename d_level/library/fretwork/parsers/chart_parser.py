@@ -57,22 +57,6 @@ def parse_chart_text(text):
     return c_dict
 
 
-def _chart_time_signatures(sync_track):
-    found = []
-    for tick, markers in sync_track.items():
-        markers = _as_list(markers)
-        for marker in markers:
-            parts = marker.split()
-            if parts and parts[0] == 'TS' and len(parts) >= 2:
-                try:
-                    num = int(parts[1])
-                    den = 2 ** int(parts[2]) if len(parts) >= 3 else 4
-                except (ValueError, OverflowError):
-                    continue
-                found.append((int(tick), num, den))
-    return found
-
-
 def _chart_tempos(sync_track):
     tempos = {}
     for tick, markers in sync_track.items():
@@ -197,11 +181,9 @@ def _chart_notes_from_dict(c_dict, song_path, warn_label=None, ini=None):
     return {
         'song_path': song_path,
         'source_format': 'chart',
-        'resolution': tick_res,
         'instruments': instruments_out,
         'chart_settings': settings,
-        'timing': score_data.song_timing(tick_res, timing.clean_tempos(raw_tempos)[0],
-                                         _chart_time_signatures(c_dict['SyncTrack'])),
+        'timing': score_data.song_timing(tick_res),
         'warnings': warnings,  # popped into the build errors CSV by chart_loop
     }
 

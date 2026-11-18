@@ -76,13 +76,13 @@ STAR_COLORS = {
 }
 UNPLAYED_COLOR = SLATE
 PLAYED_COLOR = BLUE
-ACCURACY_COLORS = {'FC': RANKS[0], '100': RANKS[1], '99': RANKS[2], 
+ACCURACY_COLORS = {'FC': RANKS[0], '100': RANKS[1], '99': RANKS[2],
                    '96-98': RANKS[3], '90-95': RANKS[4], '<90': RANKS[5]}
 GROUP_COLORS = {'Complete': PLAYED_COLOR, 'Incomplete': GRAY, 'Unplayed': UNPLAYED_COLOR}     # target tabs' bars
 YOUR_D_COLOR = GOLD
 
 # Summary's headline strip, color per group (header / separator)
-HEADLINE_GROUPS = {'songs': ('24364F', BLUE), 'fc': ('463C1C', GOLD), 
+HEADLINE_GROUPS = {'songs': ('24364F', BLUE), 'fc': ('463C1C', GOLD),
                    'plays': ('35304F', VIOLET), 'level': ('1E4441', TEAL)}
 
 # dark canvas extension fo coverage
@@ -100,8 +100,8 @@ D_FORMAT = '0.0'
 YOUR_D_DECIMALS = '0.000'
 YOUR_D_CHANGE = '+0.000;-0.000;0.000'
 TIER_FORMAT = '0.00'
-YOUR_D_FORMATS = {'D level': YOUR_D_DECIMALS, 'Change': YOUR_D_CHANGE, 'D': D_FORMAT, 
-                  'Moved D level': YOUR_D_CHANGE, 'Tier': TIER_FORMAT}
+YOUR_D_FORMATS = {'D level': YOUR_D_DECIMALS, 'Change': YOUR_D_CHANGE, 'D': D_FORMAT,
+                  'Moved D level': YOUR_D_CHANGE}
 
 
 # ----------------

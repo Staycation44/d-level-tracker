@@ -64,11 +64,6 @@ class ScoreFile:
     # the module by game (scores_ch or scores_yarg)
     source: object = dataclasses.field(default=None, compare=False, repr=False)
 
-
-    @property
-    def entries(self):
-        return [(s, e) for s in self.songs for e in s.entries]
-
     # {(key, code, difficulty): {score fields + plays}}, worked out once per ScoreFile for the report's many readers
     @functools.cached_property
     def lookup(self):
@@ -79,17 +74,6 @@ class ScoreFile:
     @functools.cached_property
     def scopes(self):
         return {}
-
-    def code_counts(self):
-        songs, entries = {}, {}
-        for s in self.songs:
-            seen = set()
-            for e in s.entries:
-                entries[e.code] = entries.get(e.code, 0) + 1
-                if e.code not in seen:
-                    songs[e.code] = songs.get(e.code, 0) + 1
-                    seen.add(e.code)
-        return {c: (songs[c], entries[c]) for c in sorted(entries)}
 
 # CH & YARG use a similar setup
 def game_data_folder(company, product, mac_name):

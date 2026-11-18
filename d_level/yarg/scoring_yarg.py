@@ -43,12 +43,12 @@ def sustain_cutoff(source_format, resolution, chart_settings=None):
         if raw is not None and str(raw).strip() != "":
             value = int(float(raw))
             if value >= 0:
-                return max(value, 1) if source_format == "mid" else value, "song.ini"
+                return max(value, 1) if source_format == "mid" else value
     except ValueError:
         pass
     if source_format == "mid":
-        return resolution // 3, "mid default"
-    return 0, "none"
+        return resolution // 3
+    return 0
 
 
 def thresholds(base, solo_max):
@@ -83,7 +83,7 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     resolution = timing["resolution"]
     ticks = np.asarray(entry["ticks"], dtype=np.int64)
     gems = np.array([bin(int(m)).count("1") for m in lanes], dtype=np.int64)
-    cutoff, _source = sustain_cutoff(source_format, resolution, chart_settings)
+    cutoff = sustain_cutoff(source_format, resolution, chart_settings)
     raw = np.asarray(entry["sustain"], dtype=np.int64)
     sustain = np.where(raw < cutoff, 0, raw)
     disjoint = {i: [0 if v < cutoff else v for v in ls] for i, ls in lane_lengths(entry, n).items()}

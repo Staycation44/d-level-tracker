@@ -4,7 +4,7 @@ SCORING_CH: Clone Hero's scoring rules applied to a cached lead guitar chart
 Rules, from the Clone Hero wiki and checked against recorded scores:
     sources      the CH wiki How to Play page: https://wiki.clonehero.net/books/clone-hero-manual/page/how-to-play
                  and Dictionary: https://wiki.clonehero.net/books/general-info/page/dictionary
-    
+
     notes        50 points per gem, times the combo multiplier
     multiplier   1x for combo 1-9, 2x from 10, 3x from 20, 4x from 30, SP doubles while active
     sustains     points in steps of resolution/25 chart ticks (times multiplier)
@@ -18,7 +18,7 @@ Rules, from the Clone Hero wiki and checked against recorded scores:
 
 Not modeled:
 Star Power gains (CH_Opt style)
-Extended sustain edge cases: 
+Extended sustain edge cases:
 - the multiplier rising during a sustain that outlasts later notes
 - how a chord whose lanes differ in length scores (longest currently)
 """
@@ -43,16 +43,17 @@ def multipliers(n):
     return np.minimum(4, 1 + (np.arange(n) + 1) // 10)
 
 
+# song.ini sustain_cutoff_threshold when set, else resolution/3 + 1 in .mid, none in .chart
 def sustain_cutoff(source_format, resolution, chart_settings=None):
     raw = (chart_settings or {}).get("sustain_cutoff_threshold")
     try:
         if raw is not None and str(raw).strip() != "":
-            return max(int(float(raw)), 0), "song.ini"
+            return max(int(float(raw)), 0)
     except ValueError:
         pass
     if source_format == "mid":
-        return resolution // 3 + 1, "mid default"
-    return 0, "none"
+        return resolution // 3 + 1
+    return 0
 
 
 def _sustain_step(resolution):
@@ -82,7 +83,7 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     ticks = entry["ticks"].astype(np.int64)
     gems = np.array([bin(int(m)).count("1") for m in lanes], dtype=np.int64)
     mult = multipliers(n)
-    cutoff, _source = sustain_cutoff(source_format, resolution, chart_settings)
+    cutoff = sustain_cutoff(source_format, resolution, chart_settings)
     sus_pts = sustain_points(entry["sustain"].astype(np.int64), resolution, cutoff)
 
     base = int((NOTE_POINTS * gems).sum() + sus_pts.sum())

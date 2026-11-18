@@ -8,7 +8,7 @@ YARG keeps every play in a SQLite database (written by sqlite-net), in its data 
     - SongChecksum (SHA-1 of the notes file)
     - SongSpeed (1.0 = 100%)
     - PlayedWithReplay / HasBots
-    - song name / artist / charter
+    (song name / artist / charter / game version are stored too, but not read: songs are matched by checksum)
 
     PlayerScores (one row per player in that play):
     - PlayerId, Instrument, Difficulty, EnginePresetIdScore
@@ -35,7 +35,6 @@ import dataclasses
 import datetime
 import hashlib
 import pathlib
-import re
 import sqlite3
 import sys
 import uuid
@@ -46,20 +45,13 @@ from d_level import score_model
 GOLD = 6
 BUILDS = ("nightly", "release")
 
-# YARG Instrument codes (YARG.Core/InstrumentEnums.cs)
+# YARG Instrument code 0 = five-fret guitar, the only one reported
 INSTRUMENT_TO_CODE = {0: score_model.LEAD}
-YARG_INSTRUMENTS = {0: "five-fret guitar", 1: "five-fret bass", 2: "five-fret rhythm", 3: "five-fret co-op",
-                    4: "five-lane keys", 10: "six-fret guitar", 11: "six-fret bass", 12: "six-fret rhythm",
-                    13: "six-fret co-op", 20: "four-lane drums", 21: "pro drums", 22: "five-lane drums",
-                    23: "elite drums", 30: "pro guitar 17", 31: "pro guitar 22", 32: "pro bass 17",
-                    33: "pro bass 22", 34: "pro keys", 40: "vocals", 41: "harmony", 42: "party vocals"}
 UNREPORTED_OFFSET = 1000
 
-# YARG difficulty codes: every one a play can carry (_play checks against them); Beginner and Expert+ aren't reported
+# YARG difficulty codes: every one a play can carry: Beginner and Expert+ aren't reported
 DIFFICULTY = {0: "beginner", 1: "easy", 2: "medium", 3: "hard", 4: "expert", 5: "expert+"}
 DIFFICULTY_TO_LEVEL = {code: levels.index(name) for code, name in DIFFICULTY.items() if name in levels.LEVELS}
-
-STAR_NAMES = {**{n: f"{n}★" for n in range(GOLD)}, GOLD: "Gold"}
 
 # Built-in engine presets, YARG gives each the MD5 of its name
 BUILT_IN_PRESETS = ("Default", "Casual", "Precision", "Solo Taps")
@@ -71,16 +63,15 @@ def preset_id(name):
 
 PRESET_NAMES = {preset_id(n): n for n in BUILT_IN_PRESETS}
 
+# the columns QUERY and read() use
 REQUIRED = {
-    "GameRecords": {"Id", "Date", "SongChecksum", "GameVersion", "SongName", "SongArtist", "SongCharter",
-                    "SongSpeed", "PlayedWithReplay", "HasBots"},
+    "GameRecords": {"Id", "Date", "SongChecksum", "SongSpeed", "PlayedWithReplay", "HasBots"},
     "PlayerScores": {"Id", "GameRecordId", "PlayerId", "Instrument", "Difficulty", "EnginePresetId", "Score",
                      "Stars", "NotesHit", "NotesMissed", "IsFc", "IsReplay", "Percent"},
     "Players": {"Id", "Name"},
 }
 
 _TICKS_EPOCH = datetime.datetime(1, 1, 1)
-_TAGS = re.compile(r"<[^>]*>")
 
 
 class YargFormatError(ValueError):
@@ -103,10 +94,6 @@ class Play:
     fc: bool
     percent: float                   # 0-100
     speed: int                       # %, rounded
-    version: str
-    title: str
-    artist: str
-    charter: str                     # color tags removed
 
 # song's results in the ScoreEntry shape + yarg specifics
 @dataclasses.dataclass(frozen=True)
@@ -119,16 +106,10 @@ def ticks_to_datetime(ticks):
     return _TICKS_EPOCH + datetime.timedelta(microseconds=int(ticks) // 10)
 
 
-def preset_name(preset, custom=None):
+def preset_name(preset):
     if preset in PRESET_NAMES:
         return PRESET_NAMES[preset]
-    if custom and preset in custom:
-        return custom[preset]
     return f"Custom ({preset[:8]})"
-
-
-def clean_text(value):
-    return _TAGS.sub("", value or "").strip()
 
 
 # -----------------
@@ -185,7 +166,7 @@ def check_schema(con):
 
 
 def _play(row):
-    (game_id, ticks, checksum, version, title, artist, charter, speed, player, instrument, difficulty,
+    (game_id, ticks, checksum, speed, player, instrument, difficulty,
      preset, score, stars, hit, missed, fc, percent) = row
     where = f"game {game_id}"
     if not isinstance(checksum, bytes) or len(checksum) != 20:
@@ -204,13 +185,12 @@ def _play(row):
         game_id=game_id, when=ticks_to_datetime(ticks), sha1=checksum.hex(), player=str(player),
         instrument=int(instrument), difficulty=int(difficulty), preset=str(preset or "").lower(),
         score=int(score), stars=int(stars), hit=hit, missed=missed, fc=bool(fc), percent=min(percent, 1.0) * 100,
-        speed=int(round((speed if speed is not None else 1.0) * 100)), version=version or "",
-        title=clean_text(title), artist=clean_text(artist), charter=clean_text(charter))
+        speed=int(round((speed if speed is not None else 1.0) * 100)))
 
 
 # been a long time lol
 QUERY = """
-    select g.Id, g.Date, g.SongChecksum, g.GameVersion, g.SongName, g.SongArtist, g.SongCharter, g.SongSpeed,
+    select g.Id, g.Date, g.SongChecksum, g.SongSpeed,
            p.PlayerId, p.Instrument, p.Difficulty, p.EnginePresetId, p.Score, p.Stars, p.NotesHit,
            p.NotesMissed, p.IsFc, p.Percent
     from PlayerScores p join GameRecords g on g.Id = p.GameRecordId
@@ -225,7 +205,6 @@ class Database:
     build: str
     players: dict                    # id -> name
     plays: tuple                     # Play, oldest first
-    left_out: dict                   # reason -> rows not kept (replays, bots)
 
     def counts_by_player(self, guitar_only=False):
         out = {}
@@ -247,9 +226,6 @@ class Database:
 
     def _named(self, name):
         return [pid for pid, n in self.players.items() if (n or "").strip().lower() == name.strip().lower()]
-
-    def has_profile(self, name):
-        return bool(self._named(name))
 
     def profile(self, name=None):
         if name:
@@ -293,15 +269,8 @@ def read(path):
     with connect(path) as con:
         check_schema(con)
         players = {str(pid): name for pid, name in con.execute("select Id, Name from Players")}
-        left_out = {
-            "replays": con.execute("select count(*) from PlayerScores where coalesce(IsReplay, 0) != 0").fetchone()[0],
-            "bots or replay games": con.execute(
-                "select count(*) from PlayerScores p join GameRecords g on g.Id = p.GameRecordId "
-                "where coalesce(p.IsReplay, 0) = 0 and (coalesce(g.HasBots, 0) != 0 "
-                "or coalesce(g.PlayedWithReplay, 0) != 0)").fetchone()[0],
-        }
         plays = tuple(_play(row) for row in con.execute(QUERY))
-    return Database(path=path, build=build_of(path), players=players, plays=plays, left_out=left_out)
+    return Database(path=path, build=build_of(path), players=players, plays=plays)
 
 
 # --------------------
@@ -404,16 +373,9 @@ def play_days(db, player=None):
     return [(plays[i].when, at_end[i]) for _day, i in sorted(last_of_day.items())]
 
 
-
 def lookup_entry(_song, e):
     return {"score": e.score, "stars": e.stars, "pct": e.percent, "fc": e.fc, "plays": e.plays, "speed": e.speed,
             "pct_exact": e.percent_raw, "preset": e.preset}
-
-# ScoreFile of one profile
-def profile_file(db, name=None):
-    if name and not db.has_profile(name):
-        return empty_file()
-    return score_file(db, db.profile(name))
 
 # count plays by preset for profile
 def presets_used(db, player=None, code=None, level=None):

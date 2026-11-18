@@ -53,13 +53,13 @@ def _no_level_line(yd):
     return "No D level yet... play a few more songs!"
 
 
-# each result at this level below its Expected % 
+# each result at this level below its Expected %
 # + the D level raising it to Expected adds
 def _to_expected(yd, level):
     table = yd.table
     if table is None or not len(table) or math.isnan(yd.value):
         return pd.Series(dtype=float)
-    gains, _exp = d_model.gains_to_expected(table)
+    gains = d_model.gains_to_expected(table)
     mine = (table['level'] == level).to_numpy()
     out = pd.Series(gains.to_numpy()[mine], index=table['song_path'].to_numpy()[mine]).dropna()
     return out[~out.index.duplicated()]
@@ -220,8 +220,8 @@ def all_goals(score_file, main, joins, charts, yd, game):
 class AllTargets:
     """every target for the report (all_targets)"""
     results: list
-    targets: list
     newly: dict
+
 
 # every target/playlist for the report at working level (drives the tabs/data needed)
 def all_targets(score_file, main, snaps, game, joins=None, yd=None):
@@ -242,4 +242,4 @@ def all_targets(score_file, main, snaps, game, joins=None, yd=None):
         results.append(result)
     if joins is not None and yd is not None:
         results += all_goals(score_file, main, joins, charts, yd, game)
-    return AllTargets(results, target_list, newly)
+    return AllTargets(results, newly)

@@ -16,6 +16,7 @@ working/state.json records each cache, and is what decides whether to rebuild:
     cache_version   version when built, any other version triggers a rebuild
     fingerprint     the relative path, size and modified time of every song.ini, notes.chart, notes.mid, and .sng
                     taken just before the build, a different fingerprint means the library changed
+                    walked the same way the build walks (library_walk), so both see the same folders
 
     Step 1 of each update (update.py), when the library changes
     running python -m d_level clonehero --rebuild forces a rebuild of the cache
@@ -32,13 +33,15 @@ import pickle
 
 from d_level.errors import LevelError
 from d_level.config import PATHS
+from d_level.library.fretwork.functions.library_walk import walk_library
 
 # Cache version history:
 #   1  MD5 + SHA-1 checksums of every notes file - align to games +scoring/note state data
 #   2  drop strum / HOPO / tap state - testing did not help, just added complexity / larger cache
 #   3  dropped retrieval codes, and other fretwork specifics
-#   4  drop remaining artifacts, BREs added for YARG scoring accuracy
-CACHE_VERSION = 4
+#   4  drop caching artifacts, BREs added for YARG scoring accuracy
+#   5  tempos and time signatures dropped (missed artifacts)
+CACHE_VERSION = 5
 
 NAMES = {"song.ini", "notes.chart", "notes.mid"}  # the files the build reads, for fingerprint
 EXTS = {".sng"}
@@ -58,14 +61,7 @@ class UnknownCacheError(LevelError):
 
 # files the build reads
 def song_files(search_path):
-    root = pathlib.Path(search_path)
-    seen = set()
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
-        key = os.path.normcase(os.path.realpath(dirpath))
-        if key in seen:
-            dirnames[:] = []
-            continue
-        seen.add(key)
+    for dirpath, dirnames, filenames in walk_library(search_path):
         dirnames.sort()
         for name in sorted(filenames):
             low = name.lower()

@@ -5,16 +5,16 @@ settings.py is read from the intstall folder, anything missing/unset goes to a d
 
 Where every pipeline file lives:
     settings.py           INPUT    user settings
-    snapshots/            INPUT    score history files
-        clonehero/                 scoredata_<time>.bin.gz
-        yarg_nightly/              yarg_<time>.db.gz
-        yarg_release/              yarg_<time>.db.gz
-    working/              WORKING  rebuilt when needed / used in production of reports
-        library.csv                complete library with MD5/SHA and scoring info per game, key input for reports 
-        unanalyzed.csv             songs/charts missing EMHX levels/guitar part
-        flags.csv                  d not rising flags
-        state.json                 library status hashed/counts - check for rebuild
-        yarg_library.csv           separate YARG library when set/needed
+    snapshots/                     score history files
+        clonehero/        INPUT    scoredata_<time>.bin.gz
+        yarg_nightly/     INPUT    yarg_<time>.db.gz
+        yarg_release/     INPUT    yarg_<time>.db.gz
+    working/                       rebuilt when needed / used in production of reports
+        library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
+        unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
+        flags.csv         WORKING  d not rising flags
+        state.json        WORKING  library status hashed/counts - check for rebuild
+        yarg_library.csv  WORKING  separate YARG library when set/needed
     reports/              OUTPUT   clonehero_report.xlsx, yarg_<profile>_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
 """
@@ -110,15 +110,13 @@ def _check(settings):
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
 
 
-def _module(path, required):
+def _module(path):
     path = pathlib.Path(path or PATHS.settings_file).resolve()
     loaded = sys.modules.get("settings")
     if loaded is not None and pathlib.Path(getattr(loaded, "__file__", "") or "").resolve() == path:
         return loaded
     if not path.is_file():
-        if not required:
-            return None
-        raise SetupError(f"settings.py not found at {path} - it belongs in the D Level Tracker folder, beside update_ch.bat")
+        raise SetupError(f"settings.py not found at {path}")
     spec = importlib.util.spec_from_file_location("settings", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -126,8 +124,8 @@ def _module(path, required):
     return module
 
 
-def load_settings(path=None, required=True):
-    module = _module(path, required)
+def load_settings(path=None):
+    module = _module(path)
     values = {f.name: getattr(module, f.name) for f in dataclasses.fields(Settings) if hasattr(module, f.name)}
     values["YARG_BUILD"] = values.get("YARG_BUILD") or "auto"
     settings = Settings(**values)

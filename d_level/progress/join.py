@@ -48,17 +48,13 @@ class Joined:
     completed: pd.DataFrame     # every completed song (analyzed + unanalyzed), one row each
     counts: dict
 
-# {(key, code, difficulty): {score fields + plays}}, once per ScoreFile for many report readers
-def score_lookup(score_file):
-    return score_file.lookup
-
 
 # {key: score entry} for lead guitar at one level
 def scope_scores(score_file, level):
     code, difficulty = score_model.LEAD, levels.index(level)
     scopes = score_file.scopes
     if (code, difficulty) not in scopes:
-        scopes[(code, difficulty)] = {k: entry for (k, c, d), entry in score_lookup(score_file).items()
+        scopes[(code, difficulty)] = {k: entry for (k, c, d), entry in score_file.lookup.items()
                                       if c == code and d == difficulty}
     return scopes[(code, difficulty)]
 
@@ -119,11 +115,9 @@ def join_scope(library, unanalyzed, score_file, level):
     unanalyzable = int(miss["reason"].isin(UNANALYZABLE).sum())
     counts = {
         "folders": lib["song_path"].nunique() + miss["song_path"].nunique(),
-        "no_part": int((miss["reason"] == "No part").sum()),
         "analyzed": len(live),
         "unanalyzable": unanalyzable,
         "songs": len(live) + unanalyzable,       # songs with this part, parsed or not
-        "duplicates": int(detail["Dupe"].sum()),
         "not_in_library": int((unmatched["Reason"] == "Not in library").sum()) if not unmatched.empty else 0,
     }
     return Joined(level, detail, live, completed, counts)

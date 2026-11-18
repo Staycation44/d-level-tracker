@@ -13,7 +13,7 @@ Tabs in this order:
     Charts          star and accuracy mix, coverage, notes hit, D level over time           charts_tab.py
     Session         what changed between the two newest snapshots, and what moved D level   session_tab.py
     Targets         Expert: CH: 5★ 6★ 7★ FC  / YARG: 5★, Gold, FC, Step-up (below X)      target_tabs.py
-    Playlists       Next up (X only), Below expected, D level gains                         target_tabs.py
+    Playlists       Next up (X only), Below expected                                        target_tabs.py
     EMHX Detail     every chart at that level joined to its score, hardest D first          detail_tab.py
 """
 
@@ -54,7 +54,6 @@ def scope_title(level):
 @dataclasses.dataclass(frozen=True)
 class Progress:
     results: list               # targets in tab order
-    targets: list               # the star target definitions
     session: object             # session data
     goal_moves: dict            # Session's "Targets met" column
 
@@ -82,7 +81,6 @@ class ReportData:
     warning: str
     joined: join.Joined
     detail: pd.DataFrame            # every row in the spreadsheet's column names
-    live: pd.DataFrame              # detail without duplicate charts
     tables: dict                    # Summary's tables
     your_d: level_fit.DLevel
     passed: int = None              # completed charts
@@ -119,7 +117,7 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
     yd = level_fit.report_parts(lives, score_file, level, snaps, history, preset, days)
 
     found = playlists.all_targets(score_file, j, snaps, game, joins, yd)
-    progress = Progress([calctier_result(r) for r in found.results], found.targets,
+    progress = Progress([calctier_result(r) for r in found.results],
                         session.latest([joins[lvl] for lvl in LEVELS], snaps, game),
                         session.goal_keys(j.live, found.newly))
 
@@ -128,7 +126,7 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
         details[other] = report_frames(joins[other], game, yd)
     detail, live = details[level]
     details = {lvl: frames[0] for lvl, frames in details.items() if lvl in (detail_levels or [level])}
-    return ReportData(game, level, caption, warning, j, detail, live,
+    return ReportData(game, level, caption, warning, j, detail,
                       summary_tables(j, live, game), yd,
                       passed=count_passed(j.completed),
                       progress=progress, details=details, playtime=playtime(library, score_file, game, info))
@@ -190,8 +188,7 @@ def _write_tabs(data, out_path, details):
                 + summary_tab.playtime_headline(data.playtime)
                 + summary_tab.your_d_headline(data.your_d))
         # header caption
-        caption = "   |   ".join(p for p in (summary_tab.library_line(data.joined.counts, data.level), data.caption)
-                                 if p)
+        caption = "   |   ".join(p for p in (summary_tab.library_line(data.joined.counts), data.caption) if p)
         geometry = summary_tab.write_summary(summary_sheet, data.page_title, kpis, caption, data.warning, data.tables)
         band = summary_tab.band_width(kpis, data.tables)     # Progress, Targets and D level bands all this wide
         geometry['targets'] = summary_tab.write_summary_targets(summary_sheet, geometry, progress.results, band)
