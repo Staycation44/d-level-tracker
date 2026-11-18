@@ -1,5 +1,7 @@
 # D Level Tracker
 
+![Report Example](https://github.com/Staycation44/d-level-tracker/blob/main/_graphs/reportexample.png)
+
 A report builder that tracks 5-Fret Lead Guitar progress in **Clone Hero** and **YARG** using [fretwork](https://github.com/Staycation44/fretwork)'s D difficulty ratings to calculate a player's **D Level**, estimating typical performance against score history for a given song library.
 
 The Tracker reads your song library using a modified version of fretwork, your game's score files using custom parsers, fits scores against difficulty using a simple model, and writes an Excel spreadsheet per game to summarize the results.
