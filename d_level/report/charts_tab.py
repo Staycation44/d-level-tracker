@@ -19,17 +19,36 @@ from openpyxl.chart.text import RichText, Text
 from openpyxl.chart.title import Title
 from openpyxl.drawing.line import LineProperties
 from openpyxl.drawing.spreadsheet_drawing import AbsoluteAnchor
-from openpyxl.drawing.text import CharacterProperties, Font as DrawingFont, Paragraph, ParagraphProperties, \
-    RegularTextRun
+from openpyxl.drawing.text import (
+    CharacterProperties,
+    Paragraph,
+    ParagraphProperties,
+    RegularTextRun,
+)
+from openpyxl.drawing.text import Font as DrawingFont
 from openpyxl.drawing.xdr import XDRPoint2D, XDRPositiveSize2D
 from openpyxl.utils.units import cm_to_EMU
 
 from d_level.progress.official import tier_position
 from d_level.report.detail_tab import ACCURACY_ORDER
 from d_level.report.summary_tab import short_stamp, write_headline
-from d_level.report.theme import (ACCURACY_COLORS, AXIS, BG, CALCTIER, FONT_NAME, GRAY, GRID, LEVEL_COLORS, MUTED,
-                                  PLAYED_COLOR, STAR_COLORS, TEXT, UNPLAYED_COLOR, YOUR_D_COLOR, YOUR_D_DECIMALS)
-
+from d_level.report.theme import (
+    ACCURACY_COLORS,
+    AXIS,
+    BG,
+    CALCTIER,
+    FONT_NAME,
+    GRAY,
+    GRID,
+    LEVEL_COLORS,
+    MUTED,
+    PLAYED_COLOR,
+    STAR_COLORS,
+    TEXT,
+    UNPLAYED_COLOR,
+    YOUR_D_COLOR,
+    YOUR_D_DECIMALS,
+)
 
 # ---------------
 # chart helpers

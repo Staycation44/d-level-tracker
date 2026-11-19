@@ -31,12 +31,12 @@ import pathlib
 import pandas as pd
 
 from d_level.clonehero import scoring_ch
-from d_level.yarg import scoring_yarg
-from d_level.errors import MissingInputError
-from d_level.library import cache
-from d_level.levels import LEVELS
 from d_level.config import PATHS
+from d_level.errors import MissingInputError
+from d_level.levels import LEVELS
+from d_level.library import cache
 from d_level.library.fretwork.formulas import fret_density, fret_formula
+from d_level.yarg import scoring_yarg
 
 PARALLEL_MIN = 40
 

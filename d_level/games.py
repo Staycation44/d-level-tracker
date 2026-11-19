@@ -22,7 +22,6 @@ from d_level.progress import targets
 from d_level.yarg import game_yarg, scoring_yarg
 from d_level.yarg.scores_yarg import GOLD
 
-
 UNSET = object()                # for_settings: no profile given, so read the one settings.py names
 
 # Game.hooks (game_ch / game_yarg): what's particular to a game's report

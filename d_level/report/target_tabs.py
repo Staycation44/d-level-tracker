@@ -8,10 +8,19 @@ from openpyxl.utils import get_column_letter
 
 from d_level.progress.playlists import LIST_FORMATS
 from d_level.progress.targets import TIER
-from d_level.report.summary_tab import share
 from d_level.report.charts_tab import place_chart, tier_bar
-from d_level.report.theme import (CALCTIER, D_FORMAT, GROUP_COLORS, LINE_FONT, NOTE_FONT, PAGE_TITLE_FONT,
-                                  paint_canvas, put_label, write_table)
+from d_level.report.summary_tab import share
+from d_level.report.theme import (
+    CALCTIER,
+    D_FORMAT,
+    GROUP_COLORS,
+    LINE_FONT,
+    NOTE_FONT,
+    PAGE_TITLE_FONT,
+    paint_canvas,
+    put_label,
+    write_table,
+)
 
 TARGET_LIST_COLUMNS = ['Title', 'Artist', 'Charter', 'D', CALCTIER, 'Now', 'Needs']
 TARGET_WIDTHS = {'Title': 40, 'Artist': 24, 'Charter': 18,

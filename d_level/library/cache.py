@@ -31,8 +31,8 @@ import os
 import pathlib
 import pickle
 
-from d_level.errors import LevelError
 from d_level.config import PATHS
+from d_level.errors import LevelError
 from d_level.library.fretwork.functions.library_walk import walk_library
 
 # Cache version history:

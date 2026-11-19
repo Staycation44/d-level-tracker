@@ -13,7 +13,14 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from d_level.progress import d_model, official
-from d_level.report.theme import COUNT, D_FORMAT, MUTED, paint_canvas, paint_range, style_header_cell
+from d_level.report.theme import (
+    COUNT,
+    D_FORMAT,
+    MUTED,
+    paint_canvas,
+    paint_range,
+    style_header_cell,
+)
 from d_level.values import is_missing
 from d_level.yarg import scores_yarg
 

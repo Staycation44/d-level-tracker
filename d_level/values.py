@@ -4,6 +4,7 @@ VALUES: reading a table cell: missing (None, NaN or NA), or a whole number
 
 import pandas as pd
 
+
 # None, NaN or N/A
 def is_missing(value):
     if value is None:

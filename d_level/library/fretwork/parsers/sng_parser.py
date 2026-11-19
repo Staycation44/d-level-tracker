@@ -11,7 +11,13 @@ import struct
 
 import numpy as np
 
-from d_level.library.fretwork.parsers import chart_parser, ini_parser, mid_parser, pool, text_decode
+from d_level.library.fretwork.parsers import (
+    chart_parser,
+    ini_parser,
+    mid_parser,
+    pool,
+    text_decode,
+)
 
 MAGIC = b'SNGPKG'
 

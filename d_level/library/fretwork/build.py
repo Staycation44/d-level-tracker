@@ -22,7 +22,12 @@ import os
 import pathlib
 
 from d_level.library.fretwork.functions import instruments, library_walk
-from d_level.library.fretwork.parsers import chart_parser, ini_parser, mid_parser, sng_parser
+from d_level.library.fretwork.parsers import (
+    chart_parser,
+    ini_parser,
+    mid_parser,
+    sng_parser,
+)
 
 # The song.ini fields kept in the cache, aside from the lead guitar Difficulty
 META_KEYS = ('Name', 'Artist', 'Charter', 'Release')

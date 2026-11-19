@@ -29,8 +29,15 @@ from d_level.progress import join, level_fit, playlists, session, targets
 from d_level.report import charts_tab, detail_tab, session_tab, summary_tab, target_tabs
 from d_level.report.detail_tab import report_frames
 from d_level.report.summary_tab import count_passed, fc_count, summary_tables
-from d_level.report.theme import ACCENT, CALCTIER, CHARTS_BLUE, GOLD, LEVEL_COLORS, TEAL, VIOLET
-
+from d_level.report.theme import (
+    ACCENT,
+    CALCTIER,
+    CHARTS_BLUE,
+    GOLD,
+    LEVEL_COLORS,
+    TEAL,
+    VIOLET,
+)
 
 # ----------------------------------
 # Part 1: compute_report (the data)

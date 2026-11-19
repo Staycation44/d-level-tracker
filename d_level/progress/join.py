@@ -15,8 +15,7 @@ import dataclasses
 
 import pandas as pd
 
-from d_level import levels
-from d_level import score_model
+from d_level import levels, score_model
 from d_level.library.table import PARSE_FAILED, UNREADABLE
 
 FULL_SPEED = 100

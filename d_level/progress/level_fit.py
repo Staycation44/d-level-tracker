@@ -27,8 +27,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from d_level.progress import d_model, join, official, session
 from d_level.levels import LEVELS, level_above
+from d_level.progress import d_model, join, official, session
 
 MOVED_ROWS = 15                                     # Session: plays listed under "moved"
 READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is 95+

@@ -24,7 +24,13 @@ import pathlib
 import mido
 
 from d_level.library.fretwork.functions import instruments
-from d_level.library.fretwork.parsers import ini_parser, mid_repair, pool, score_data, timing
+from d_level.library.fretwork.parsers import (
+    ini_parser,
+    mid_repair,
+    pool,
+    score_data,
+    timing,
+)
 
 LANE_PITCH_TO_INFO = {
     base + lane: (level_key, lane)

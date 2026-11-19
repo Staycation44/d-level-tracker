@@ -18,7 +18,13 @@ A non-numeric sustain or Star Power field is read as none, with an InvalidEvent 
 import pathlib
 
 from d_level.library.fretwork.functions import instruments
-from d_level.library.fretwork.parsers import ini_parser, pool, score_data, text_decode, timing
+from d_level.library.fretwork.parsers import (
+    ini_parser,
+    pool,
+    score_data,
+    text_decode,
+    timing,
+)
 
 OPEN_NOTE = 7
 NOTE_TO_BIT = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, OPEN_NOTE: instruments.OPEN_BIT}

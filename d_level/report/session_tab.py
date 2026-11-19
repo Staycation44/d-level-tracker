@@ -9,9 +9,26 @@ import math
 
 import pandas as pd
 
-from d_level.report.summary_tab import format_target_rows, ready_font, target_label, target_values
-from d_level.report.theme import (CALCTIER, D_FORMAT, KPI_FONT, NOTE_FONT, PAGE_TITLE_FONT, SESSION_BEST_FONT,
-                                  SESSION_QUIET_FONT, SIGNED_COUNT, YOUR_D_FORMATS, paint_canvas, put_label, write_table)
+from d_level.report.summary_tab import (
+    format_target_rows,
+    ready_font,
+    target_label,
+    target_values,
+)
+from d_level.report.theme import (
+    CALCTIER,
+    D_FORMAT,
+    KPI_FONT,
+    NOTE_FONT,
+    PAGE_TITLE_FONT,
+    SESSION_BEST_FONT,
+    SESSION_QUIET_FONT,
+    SIGNED_COUNT,
+    YOUR_D_FORMATS,
+    paint_canvas,
+    put_label,
+    write_table,
+)
 
 # column widths, besides A (Chart) and F (Changes)
 SESSION_WIDTHS = {'B': 12, 'C': 11, 'D': 20, 'E': 14, 'G': 14, 'H': 16}

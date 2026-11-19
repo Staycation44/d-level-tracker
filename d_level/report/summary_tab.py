@@ -13,10 +13,27 @@ from openpyxl.styles import Alignment, Border, PatternFill, Side
 from d_level.progress import targets
 from d_level.progress.official import tier_position
 from d_level.report.detail_tab import ACCURACY_ORDER
-from d_level.report.theme import (ALT_FILL, CALCTIER, COUNT, HEADLINE_GROUPS, KPI_FONT, NOTE_FONT,
-                                  PAGE_TITLE_FONT, PCT, SESSION_BEST_FONT, TIER_FORMAT, WARN_FONT,
-                                  YOUR_D_CHANGE, YOUR_D_DECIMALS, YOUR_D_FORMATS, paint_canvas, put_label,
-                                  style_header_cell, write_section, write_table)
+from d_level.report.theme import (
+    ALT_FILL,
+    CALCTIER,
+    COUNT,
+    HEADLINE_GROUPS,
+    KPI_FONT,
+    NOTE_FONT,
+    PAGE_TITLE_FONT,
+    PCT,
+    SESSION_BEST_FONT,
+    TIER_FORMAT,
+    WARN_FONT,
+    YOUR_D_CHANGE,
+    YOUR_D_DECIMALS,
+    YOUR_D_FORMATS,
+    paint_canvas,
+    put_label,
+    style_header_cell,
+    write_section,
+    write_table,
+)
 
 HISTOGRAM_FLOOR = 85
 

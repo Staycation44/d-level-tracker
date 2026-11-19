@@ -24,8 +24,8 @@ import math
 import numpy as np
 
 from d_level.library.phrases import inside_spans
-from d_level.yarg.scores_yarg import GOLD
 from d_level.values import is_missing
+from d_level.yarg.scores_yarg import GOLD
 
 NOTE_PTS = 50
 SUS_PTS_BEAT = 25

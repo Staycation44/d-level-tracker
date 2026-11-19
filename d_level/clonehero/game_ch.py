@@ -34,6 +34,7 @@ from d_level.errors import LevelError, MissingInputError
 from d_level.progress import join
 from d_level.score_model import Snapshot, us_stamp
 
+
 # read library and unanalyzed tables, copy CH columns into the view, return both as keyed dfs
 def library_view(library, unanalyzed):
     df = join.keyed(library, "md5", "md5_alt", as_str=False)

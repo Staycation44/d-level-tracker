@@ -39,8 +39,7 @@ import sqlite3
 import sys
 import uuid
 
-from d_level import levels
-from d_level import score_model
+from d_level import levels, score_model
 
 GOLD = 6
 BUILDS = ("nightly", "release")

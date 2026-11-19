@@ -29,8 +29,8 @@ import dataclasses
 import pandas as pd
 
 from d_level import score_model
-from d_level.progress import join, official, targets
 from d_level.levels import LEVELS, level_above
+from d_level.progress import join, official, targets
 
 # most notable first
 KINDS = ["New FC", "Accuracy up", "Stars up", "Score up", "New completion", "New pass", "No new best"]

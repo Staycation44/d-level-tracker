@@ -18,8 +18,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from d_level.progress import d_model, join, level_fit, official, targets
 from d_level.levels import LEVELS, level_above
+from d_level.progress import d_model, join, level_fit, official, targets
 
 LIST_SIZE = 15                  # Step up's list size
 TOP = 25                        # Below expected and Next up count
