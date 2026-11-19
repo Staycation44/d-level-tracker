@@ -28,7 +28,7 @@ This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the c
 
 Run an update after each session and check the report for your progress. The .bats are the easiest method, but you can also run the commands in your preferred terminal.
 
-The first run builds the fretwork song cache of your library, which takes ~1 min per 3,000 songs. After that an updated report should take a few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
+The first run builds the fretwork song cache of your library, which takes <1 min per 3,000 songs. After that an updated report should take a few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
 
 A few new folders & files are created during the initial run. Keep your snapshots safe, YARG can maintain history due to the structure of its scores, but if you delete the CH snaps you will lose your history.
 

@@ -206,7 +206,7 @@ def _write_tabs(data, out_path, details):
 
         # tab order and color
         star_tabs = [n for n, r in zip(target_sheets, progress.results) if r.kind == targets.STAR]
-        colors = {'Summary': ACCENT, 'Charts': CHARTS_BLUE, 'Session': VIOLET,
+        colors = { 'Charts': CHARTS_BLUE, 'Summary': ACCENT, 'Session': VIOLET,
                   **{n: (GOLD if n in star_tabs else TEAL) for n in target_sheets},
                   **{name: LEVEL_COLORS[level] for name, (level, _out) in details.items()}}
         order = [n for n in colors if n in spreadsheet.sheetnames]
