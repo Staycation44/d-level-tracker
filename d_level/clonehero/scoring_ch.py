@@ -1,7 +1,7 @@
 """
 SCORING_CH: Clone Hero's scoring rules applied to a cached lead guitar chart
 
-Rules, from the Clone Hero wiki and checked against recorded scores:
+Rules, from the Clone Hero wiki and checked against my scores:
     sources      the CH wiki How to Play page: https://wiki.clonehero.net/books/clone-hero-manual/page/how-to-play
                  and Dictionary: https://wiki.clonehero.net/books/general-info/page/dictionary
 
@@ -30,10 +30,10 @@ import numpy as np
 from d_level.library.phrases import inside_spans
 from d_level.values import is_missing
 
-STAR_MULTIPLIERS = {3: 1.0, 4: 2.0, 5: 2.8, 6: 3.6, 7: 4.4}
-NOTE_POINTS = 50
-SOLO_POINTS_PER_NOTE = 100
-SUSTAIN_STEPS_PER_RESOLUTION = 25
+STAR_MULTS = {3: 1.0, 4: 2.0, 5: 2.8, 6: 3.6, 7: 4.4}
+NOTE_PTS = 50
+SOLO_NOTE_PTS = 100
+SUS_STEPS_RES = 25
 
 # the solo bonus estimate starts at 80%
 SOLO_CURVE_START = 80
@@ -43,7 +43,7 @@ def multipliers(n):
     return np.minimum(4, 1 + (np.arange(n) + 1) // 10)
 
 
-# song.ini sustain_cutoff_threshold when set, else resolution/3 + 1 in .mid, none in .chart
+# song.ini sustain_cutoff_threshold when set, else resolution/3 + 1 in .mid (none in .chart)
 def sustain_cutoff(source_format, resolution, chart_settings=None):
     raw = (chart_settings or {}).get("sustain_cutoff_threshold")
     try:
@@ -57,7 +57,7 @@ def sustain_cutoff(source_format, resolution, chart_settings=None):
 
 
 def _sustain_step(resolution):
-    return max(resolution // SUSTAIN_STEPS_PER_RESOLUTION, 1)
+    return max(resolution // SUS_STEPS_RES, 1)
 
 
 def sustain_points(sustain, resolution, cutoff):
@@ -68,12 +68,12 @@ def sustain_points(sustain, resolution, cutoff):
 
 
 def stars_for(average):
-    earned = [s for s, m in STAR_MULTIPLIERS.items() if average >= m]
+    earned = [s for s, m in STAR_MULTS.items() if average >= m]
     return max(earned) if earned else 0
 
 
 def threshold_score(base, stars):
-    return math.ceil(STAR_MULTIPLIERS[stars] * base)
+    return math.ceil(STAR_MULTS[stars] * base)
 
 
 def chart_score(entry, timing, source_format, chart_settings=None):
@@ -86,15 +86,15 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     cutoff = sustain_cutoff(source_format, resolution, chart_settings)
     sus_pts = sustain_points(entry["sustain"].astype(np.int64), resolution, cutoff)
 
-    base = int((NOTE_POINTS * gems).sum() + sus_pts.sum())
-    fc_no_sp = int((NOTE_POINTS * gems * mult).sum() + (sus_pts * mult).sum())
+    base = int((NOTE_PTS * gems).sum() + sus_pts.sum())
+    fc_no_sp = int((NOTE_PTS * gems * mult).sum() + (sus_pts * mult).sum())
     solo_notes = int(inside_spans(ticks, entry.get("solos", []), end_inclusive=source_format == "chart").sum())
     return {
         "clonehero_base_score": base,
-        **{f"clonehero_score_{s}": threshold_score(base, s) for s in STAR_MULTIPLIERS},
+        **{f"clonehero_score_{s}": threshold_score(base, s) for s in STAR_MULTS},
         "clonehero_fc_no_sp": fc_no_sp,
         "clonehero_fc_no_sp_stars": stars_for(fc_no_sp / base if base else 0.0),
-        "clonehero_solo_bonus_max": solo_notes * SOLO_POINTS_PER_NOTE,
+        "clonehero_solo_bonus_max": solo_notes * SOLO_NOTE_PTS,
         "sp_phrases": len(entry.get("star_power", [])),
     }
 

@@ -27,14 +27,14 @@ from d_level.library.phrases import inside_spans
 from d_level.yarg.scores_yarg import GOLD
 from d_level.values import is_missing
 
-NOTE_POINTS = 50
-SUSTAIN_POINTS_PER_BEAT = 25
-SOLO_POINTS_PER_NOTE = 100
-MAX_MULTIPLIER = 4
+NOTE_PTS = 50
+SUS_PTS_BEAT = 25
+SOLO_NOTE_PTS = 100
+MAX_MULT = 4
 
 STAR_KEYS = (1, 2, 3, 4, 5, "gold")
-STAR_MULTIPLIERS = (0.06, 0.12, 0.20, 0.47, 0.78, 1.15)        # guitar
-SOLO_MULTIPLIERS = (0.05, 0.10, 0.20, 0.35, 0.65, 0.95)
+STAR_MULTS = (0.06, 0.12, 0.20, 0.47, 0.78, 1.15)
+SOLO_MULTS = (0.05, 0.10, 0.20, 0.35, 0.65, 0.95)
 
 
 def sustain_cutoff(source_format, resolution, chart_settings=None):
@@ -53,7 +53,7 @@ def sustain_cutoff(source_format, resolution, chart_settings=None):
 
 def thresholds(base, solo_max):
     return {key: int(math.floor(base * m + solo_max * s))
-            for key, m, s in zip(STAR_KEYS, STAR_MULTIPLIERS, SOLO_MULTIPLIERS)}
+            for key, m, s in zip(STAR_KEYS, STAR_MULTS, SOLO_MULTS)}
 
 
 def stars_for(score, limits):
@@ -89,8 +89,8 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     disjoint = {i: [0 if v < cutoff else v for v in ls] for i, ls in lane_lengths(entry, n).items()}
     disjoint = {i: ls for i, ls in disjoint.items() if len(set(ls)) > 1}
     bre = inside_spans(ticks, entry.get("big_rock_ending", []), end_inclusive=True)
-    cap = MAX_MULTIPLIER
-    per_point = resolution / SUSTAIN_POINTS_PER_BEAT
+    cap = MAX_MULT
+    per_point = resolution / SUS_PTS_BEAT
 
     base = 0.0
     note_base = 0.0
@@ -100,10 +100,10 @@ def chart_score(entry, timing, source_format, chart_settings=None):
             continue
         mult = min(combo // 10 + 1, cap)
         if i in disjoint:
-            points = NOTE_POINTS * gems[i] + sum(math.ceil(v / per_point) for v in disjoint[i])
+            points = NOTE_PTS * gems[i] + sum(math.ceil(v / per_point) for v in disjoint[i])
             combo += 2
         else:
-            points = NOTE_POINTS * gems[i] + math.ceil(sustain[i] / per_point)
+            points = NOTE_PTS * gems[i] + math.ceil(sustain[i] / per_point)
             combo += 1
         base += mult * points
         note_base += points
@@ -111,7 +111,7 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     note_base = int(round(note_base))
 
     solo_notes = int((inside_spans(ticks, entry.get("solos", []), end_inclusive=source_format == "chart") & ~bre).sum())
-    solo_max = solo_notes * SOLO_POINTS_PER_NOTE
+    solo_max = solo_notes * SOLO_NOTE_PTS
     limits = thresholds(base, solo_max)
     out = {"yarg_note_count": int(n - bre.sum()), "yarg_base_score": note_base, "yarg_fc_no_sp": base}
     for key in STAR_KEYS:

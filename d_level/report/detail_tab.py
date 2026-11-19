@@ -17,7 +17,7 @@ from d_level.report.theme import COUNT, D_FORMAT, MUTED, paint_canvas, paint_ran
 from d_level.values import is_missing
 from d_level.yarg import scores_yarg
 
-# Accuracy buckets on the whole-% value, 100% separate from FC
+# Accuracy buckets for the table, 100% separate from FC
 ACCURACY_BUCKETS = [
     ('<90', 0, 90),
     ('90-95', 90, 96),
@@ -25,6 +25,7 @@ ACCURACY_BUCKETS = [
     ('99', 99, 100),
     ('100', 100, 101),
 ]
+
 ACCURACY_ORDER = [name for name, _, _ in ACCURACY_BUCKETS] + ['FC']
 
 # don't play these %, too hard
@@ -49,7 +50,7 @@ def report_frames(j, game, yd):
                           for p, fc, played in zip(detail['Pct'], detail['FC'], detail['Played'])]
     detail = detail.rename(columns={
         'title': 'Title', 'artist': 'Artist', 'charter': 'Charter', 'release': 'Release', 'song_tier': 'CalcTier',
-        'key': 'Key', 'song_path': 'SongPath',        # Key: the game's own checksum (MD5 Clone Hero, SHA-1 YARG)
+        'key': 'Key', 'song_path': 'SongPath',        # Key is the game's checksum (MD5 Clone Hero, SHA-1 YARG)
     })
     detail['Notes'] = detail['note_count'] if 'note_count' in detail else None
     detail['CalcTier'] = [official.song_or_chart_tier(t, d) for t, d in zip(detail['CalcTier'], detail['D'])]

@@ -38,6 +38,7 @@ FC_SENTINEL = 356
 _HEAD = struct.Struct("<4sI")         # header, song count
 _SONG = struct.Struct("<16sB3s")      # checksum, score count, plays (uint24)
 _BLOCK = struct.Struct("<HBHHBII")    # instrument, difficulty, percent, speed, stars, flag, score
+
 assert _BLOCK.size == 16 and _SONG.size == 20 and _HEAD.size == 8
 
 
@@ -64,7 +65,7 @@ def parse_bytes(data):
     if header != KNOWN_HEADER:
         raise ScoreFormatError(
             f"unknown header {header.hex(' ')} (known: {KNOWN_HEADER.hex(' ')}); "
-            "the score file format may have changed - nothing was read")
+            "the score file format may have changed")
 
     pos, songs = _HEAD.size, []
     for i in range(count):
@@ -99,7 +100,7 @@ def read_stable(path, attempts=5, pause=0.2):
         if (before.st_mtime_ns, before.st_size) == (after.st_mtime_ns, after.st_size) and len(data) == after.st_size:
             return data, after.st_mtime
         time.sleep(pause)
-    raise OSError(f"{path} changed while being read, try again once Clone Hero has saved")
+    raise OSError(f"{path} changed while being read, close CH and try again")
 
 
 def parse_file(path):

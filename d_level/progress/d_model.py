@@ -147,13 +147,13 @@ def _arrays(table):
     low, high = bounds(table['pct'], table['fc'], notes, exact)
     return np.log(table['D'].to_numpy(dtype=float)), low, high
 
-# the fit's curvature at x (its information: 1 / se^2)
+# the fit's curvature at x (1 / se^2)
 def _curvature(ln_d, low, high, x, w):
     h = 1e-4
     return ((w * _scores(ln_d, low, high, x - h)).sum()
             - (w * _scores(ln_d, low, high, x + h)).sum()) / (2 * h)
 
-# D level from a `plays` table
+# D level from a plays table
 def fit(table):
     out = {'value': float('nan'), 'floor': False, 'se': float('nan'), 'n': 0 if table is None else len(table),
            'converged': True}
@@ -226,7 +226,7 @@ def _gains(table, better, better_fc, valid):
         return pd.Series(np.nan, index=table.index)
     curvature = _curvature(ln_d, low, high, x, w)
     now = w * _scores(ln_d, low, high, x)
-    low2, high2 = bounds(better, better_fc, table['notes'])            # the better whole percent, read as a range
+    low2, high2 = bounds(better, better_fc, table['notes'])  # the better whole percent, read as a range
     after = w * _scores(ln_d, low2, high2, x)
     gain = math.exp(x) * np.expm1((after - now) / curvature) if curvature > 0 else np.full(len(now), np.nan)
     return pd.Series(np.where(valid, gain, np.nan), index=table.index)

@@ -46,22 +46,22 @@ GOLD = 6
 BUILDS = ("nightly", "release")
 
 # YARG Instrument code 0 = five-fret guitar, the only one reported
-INSTRUMENT_TO_CODE = {0: score_model.LEAD}
-UNREPORTED_OFFSET = 1000
+INST_CODE = {0: score_model.LEAD}
+UNREP_OFFSET = 1000
 
 # YARG difficulty codes: every one a play can carry: Beginner and Expert+ aren't reported
-DIFFICULTY = {0: "beginner", 1: "easy", 2: "medium", 3: "hard", 4: "expert", 5: "expert+"}
-DIFFICULTY_TO_LEVEL = {code: levels.index(name) for code, name in DIFFICULTY.items() if name in levels.LEVELS}
+EMHX_DIFF = {0: "beginner", 1: "easy", 2: "medium", 3: "hard", 4: "expert", 5: "expert+"}
+DIFF_TO_LEVEL = {code: levels.index(name) for code, name in EMHX_DIFF.items() if name in levels.LEVELS}
 
 # Built-in engine presets, YARG gives each the MD5 of its name
-BUILT_IN_PRESETS = ("Default", "Casual", "Precision", "Solo Taps")
+ENG_PRESET = ("Default", "Casual", "Precision", "Solo Taps")
 
 
 def preset_id(name):
     return str(uuid.UUID(bytes_le=hashlib.md5(name.encode("utf-8")).digest()))
 
 
-PRESET_NAMES = {preset_id(n): n for n in BUILT_IN_PRESETS}
+PRESET_NAMES = {preset_id(n): n for n in ENG_PRESET}
 
 # the columns QUERY and read() use
 REQUIRED = {
@@ -174,7 +174,7 @@ def _play(row):
     if stars is None or not 0 <= stars <= GOLD:
         raise YargFormatError(f"{where}: stars {stars} outside 0-5 and Gold (6) - YARG may have started "
                               "awarding a new rank; nothing was read")
-    if difficulty not in DIFFICULTY:
+    if difficulty not in EMHX_DIFF:
         raise YargFormatError(f"{where}: unknown difficulty {difficulty}")
     hit, missed = int(hit or 0), int(missed or 0)
     if percent is None:                                   # added to the table later; older rows have counts only
@@ -209,7 +209,7 @@ class Database:
     def counts_by_player(self, guitar_only=False):
         out = {}
         for p in self.plays:
-            if guitar_only and p.instrument not in INSTRUMENT_TO_CODE:
+            if guitar_only and p.instrument not in INST_CODE:
                 continue
             out[p.player] = out.get(p.player, 0) + 1
         return out
@@ -278,11 +278,11 @@ def read(path):
 # --------------------
 
 def code_for(instrument):
-    return INSTRUMENT_TO_CODE.get(instrument, UNREPORTED_OFFSET + instrument)
+    return INST_CODE.get(instrument, UNREP_OFFSET + instrument)
 
 
 def level_for(difficulty):
-    return DIFFICULTY_TO_LEVEL.get(difficulty, UNREPORTED_OFFSET + difficulty)
+    return DIFF_TO_LEVEL.get(difficulty, UNREP_OFFSET + difficulty)
 
 # best score for CH comparability
 def best_entry(chart_plays):

@@ -10,17 +10,15 @@ Only LIBRARY_PATH is required
 
 The Clone Hero and YARG sections only matter for that game's specific updates 
 Defaults find each game's scores on a typical install
-
-Everything below REQUIRED has defaults that should work for most players
 """
 
-# ---------
+# ----------
 # REQUIRED
-# ---------
+# ----------
 
 # Your primary songs folder - set this before updating
 # standard CH library r"C:\Users\<user>\Documents\Clone Hero\Songs"
-LIBRARY_PATH = r"M:\Rhythm Game Songs"
+LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"
 
 
 # -----------

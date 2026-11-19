@@ -94,7 +94,7 @@ def stamp(_snap):
 def parse(snap):
     return scores_ch.parse_bytes(snap.read_bytes())
 
-# a snapshot holds these bytes (False for a broken .bin)
+# snapshot byte check (False for a broken .bin)
 def _holds(snap, digest):
     try:
         return snap.sha256() == digest
@@ -124,13 +124,14 @@ def save(data, mtime, folder):
         path = folder / f"scoredata_{stamp.strftime(fmt)}.bin.gz"
         if not path.exists():
             break
-        if _holds(Snapshot(path, stamp, sys.modules[__name__]), digest):      # same bytes, saved under an older newest
+        if _holds(Snapshot(path, stamp, sys.modules[__name__]), digest):
             return Snapshot(path, taken(path.name), sys.modules[__name__]), False
     else:
         raise FileExistsError(f"two different score files with the same modified time {stamp:%Y-%m-%d %H:%M:%S}")
 
     _write_gz(path, data, "scoredata.bin", mtime)
     return Snapshot(path, taken(path.name), sys.modules[__name__]), True
+
 
 def _write_gz(path, data, inner_name, mtime):
     tmp = path.with_name(path.name + ".tmp")

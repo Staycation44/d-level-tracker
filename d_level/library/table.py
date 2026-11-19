@@ -38,28 +38,29 @@ from d_level.levels import LEVELS
 from d_level.config import PATHS
 from d_level.library.fretwork.formulas import fret_density, fret_formula
 
-PARALLEL_MIN_SONGS = 40
+PARALLEL_MIN = 40
 
 # scoring data, in library-table order
-COLUMNS_CH = ("clonehero_base_score", "clonehero_score_3", "clonehero_score_4", "clonehero_score_5",
-                     "clonehero_score_6", "clonehero_score_7", "clonehero_fc_no_sp", "clonehero_fc_no_sp_stars",
-                     "clonehero_solo_bonus_max")
-COLUMNS_YARG = ("yarg_note_count", "yarg_base_score", "yarg_fc_no_sp", "yarg_score_1", "yarg_score_2",
-                "yarg_score_3", "yarg_score_4", "yarg_score_5", "yarg_score_gold")
-SCORE_COLUMNS = ("sp_phrases", *COLUMNS_CH, *COLUMNS_YARG)
+CH_COLS = ("clonehero_base_score", "clonehero_score_3", "clonehero_score_4", "clonehero_score_5", "clonehero_score_6", 
+           "clonehero_score_7", "clonehero_fc_no_sp", "clonehero_fc_no_sp_stars", "clonehero_solo_bonus_max")
 
-COLUMNS = [
+YARG_COLS = ("yarg_note_count", "yarg_base_score", "yarg_fc_no_sp", "yarg_score_1", "yarg_score_2", "yarg_score_3", 
+             "yarg_score_4", "yarg_score_5", "yarg_score_gold")
+
+SCORE_COLS = ("sp_phrases", *CH_COLS, *YARG_COLS)
+
+SHARED_COLS = [
     "song_path", "md5", "md5_alt", "sha1", "sha1_alt", "level",
     "title", "artist", "charter", "release", "ini_diff",
     "note_count", "duration_s",
     "D", "remap_diff",
     "song_tier",
-    *SCORE_COLUMNS,
+    *SCORE_COLS,
     "cache_sha256",
 ]
 
 FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
-UNANALYZED_COLUMNS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt", 
+UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt", 
                       "title", "artist", "charter", "reason", "error", "message"]
 
 # why a song has no row
@@ -91,7 +92,7 @@ def unparsed_pair(checksums, prefix=""):
     return _pair(checksums, parsed, ("notes.chart",), prefix)
 
 
-# ----------- 
+# -----------
 # difficulty
 # -----------
 
@@ -109,10 +110,10 @@ def chart_metrics(entry):
 # CH / YARG scoring parts
 def score_columns(entry, song):
     if "ticks" not in entry or not song.get("timing"):
-        return {c: None for c in SCORE_COLUMNS}
+        return {c: None for c in SCORE_COLS}
     args = (entry, song["timing"], song["source_format"], song.get("chart_settings"))
     facts = {**scoring_ch.chart_score(*args), **scoring_yarg.chart_score(*args)}
-    return {c: facts[c] for c in SCORE_COLUMNS}
+    return {c: facts[c] for c in SCORE_COLS}
 
 
 # -------------------
@@ -135,7 +136,7 @@ def chart_parts(songs, n_workers=1):
             slim = {k: song[k] for k in SONG_KEYS if k in song}
             slim["lead"] = {lvl: charted[lvl] for lvl in wanted}
             jobs.append((song_path, slim, wanted))
-    if n_workers <= 1 or len(jobs) < PARALLEL_MIN_SONGS:
+    if n_workers <= 1 or len(jobs) < PARALLEL_MIN:
         return dict(map(_song_parts, jobs))
     chunk = max(1, len(jobs) // (n_workers * 8))
     with concurrent.futures.ProcessPoolExecutor(max_workers=n_workers) as pool:
@@ -270,7 +271,7 @@ def read_library(path):
 
 def read_unanalyzed(path):
     if not pathlib.Path(path).exists():
-        return pd.DataFrame(columns=UNANALYZED_COLUMNS)
+        return pd.DataFrame(columns=UNANAL_COLS)
     return pd.read_csv(path, dtype=str).fillna('')
 
 
@@ -295,7 +296,7 @@ def table_stale(library="main", paths=PATHS):
         return "no library table yet"
     if not unanalyzed_path.exists():
         return "no unanalyzed table yet"
-    if _header(library_path) != COLUMNS:
+    if _header(library_path) != SHARED_COLS:
         return "library table written by another version"
     if set(LEVELS) != set(read_library(library_path)["level"]) | set(read_unanalyzed(unanalyzed_path)["level"]):
         return "the library table doesn't cover every level yet"
@@ -307,14 +308,13 @@ def run(library="main", paths=PATHS, quiet=False):
     if loaded is None:
         raise MissingInputError("No song cache yet - run the update")
     songs, entry = loaded
-
     library_path = paths.table("library", library)
     flags_path = paths.table("flags", library)
     unanalyzed_path = paths.table("unanalyzed", library)
     rows, flags, summary = analyze(songs, entry, n_workers=workers())
-    _write(library_path, COLUMNS, rows)
+    _write(library_path, SHARED_COLS, rows)
     _write(flags_path, FLAG_COLUMNS, flags)
-    _write(unanalyzed_path, UNANALYZED_COLUMNS, summary.pop("_unanalyzed"))
+    _write(unanalyzed_path, UNANAL_COLS, summary.pop("_unanalyzed"))
     if not quiet:
         print(f"{summary['rows']:,} charts from {summary['songs']:,} songs -> {library_path}")
         for kind, n in summary["flags"].items():
