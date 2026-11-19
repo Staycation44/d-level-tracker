@@ -36,7 +36,7 @@ The model finds the maximum likelihood D Level that fits your miss rate history 
 
 **Model Pieces**:
 - **Anchor Point:** The expected miss rate of 2% (98%).
-- **The Slope/Curve:** Misses are predicted to double every time the chart gets a third harder, and halve every time it gets a quarter easier. 
+- **The Slope/Curve:** Misses are predicted to double every time the chart gets a third harder, and halve every time it gets a quarter easier.
 - **Spread:** One standard deviation around the fit.
 
 The slope's shape is a fixed assumption shared by every player, which is what makes D Levels comparable and keeps the estimate stable even on a limited record.
@@ -78,9 +78,9 @@ Each fit search is a loop, where the fit solves for D Level with fixed weights (
 
 ## D Level compared to osu!'s pp
 
-If you've played **osu!**, you'll be familiar with **performance points (pp)**. Both pp & D Level look at how hard a map/chart is and how well you played it, but they present very different information back to the player. 
+If you've played **osu!**, you'll be familiar with **performance points (pp)**. Both pp & D Level look at how hard a map/chart is and how well you played it, but they present very different information back to the player.
 
-**pp shows accumulated achievement** 
+**pp shows accumulated achievement**
 
 **pp is a running total:** Your best play on each map is worth points based on the map's difficulty and how well you played it. Your best scores count the most, and playing more always adds to the total. A single excellent play can sit at the top of your list and count in full, easier maps almost always add points, and the number almost never falls from playing (based on what I understand it usually only drops when the formula is updated).
 

@@ -154,7 +154,7 @@ def newest(folder, reader):
 READ_ERRORS = (ValueError, OSError, EOFError, sqlite3.Error, zlib.error)
 
 
-# the newest snapshot that can be read -> (snapshot, read(snapshot)), or (None, None); 
+# the newest snapshot that can be read -> (snapshot, read(snapshot)), or (None, None);
 # damaged ones are skipped
 def newest_readable(folder, reader, read=None):
     for snap in reversed(list_snapshots(folder, reader)):

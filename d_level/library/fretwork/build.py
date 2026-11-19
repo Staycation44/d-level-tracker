@@ -8,8 +8,8 @@ A folder with both notes.mid and notes.chart uses the midi, with the chart as a 
 .sng containers are unpacked in memory / .yargsong (encrypted) is counted but not read
 rb3con dropped in this build for simplicity
 
-Additions to each cached song: 
-- checksums (MD5 for Clone Hero, 'sha1:'-prefixed SHA-1 for YARG), 
+Additions to each cached song:
+- checksums (MD5 for Clone Hero, 'sha1:'-prefixed SHA-1 for YARG),
 - chart_settings (resolution and the song.ini sustain cutoff), timing,
 - per lead guitar level the score data (ticks, sustains, Star Power, solos, Big Rock Endings)
 

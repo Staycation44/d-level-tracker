@@ -41,10 +41,10 @@ from d_level.library.fretwork.formulas import fret_density, fret_formula
 PARALLEL_MIN = 40
 
 # scoring data, in library-table order
-CH_COLS = ("clonehero_base_score", "clonehero_score_3", "clonehero_score_4", "clonehero_score_5", "clonehero_score_6", 
+CH_COLS = ("clonehero_base_score", "clonehero_score_3", "clonehero_score_4", "clonehero_score_5", "clonehero_score_6",
            "clonehero_score_7", "clonehero_fc_no_sp", "clonehero_fc_no_sp_stars", "clonehero_solo_bonus_max")
 
-YARG_COLS = ("yarg_note_count", "yarg_base_score", "yarg_fc_no_sp", "yarg_score_1", "yarg_score_2", "yarg_score_3", 
+YARG_COLS = ("yarg_note_count", "yarg_base_score", "yarg_fc_no_sp", "yarg_score_1", "yarg_score_2", "yarg_score_3",
              "yarg_score_4", "yarg_score_5", "yarg_score_gold")
 
 SCORE_COLS = ("sp_phrases", *CH_COLS, *YARG_COLS)
@@ -60,7 +60,7 @@ SHARED_COLS = [
 ]
 
 FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
-UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt", 
+UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt",
                       "title", "artist", "charter", "reason", "error", "message"]
 
 # why a song has no row
