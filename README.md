@@ -2,7 +2,7 @@
 
 A report builder that tracks 5-Fret Guitar skill progress over time in **Clone Hero** & **YARG** using [fretwork](https://github.com/Staycation44/fretwork)'s D difficulty ratings to calculate a player's **D Level**, estimating typical performance against score history for a given song library.
 
-![Report Example](https://github.com/Staycation44/d-level-tracker/blob/main/_graphs/reportexample.png)
+![Report Example](_graphs/reportexample.png)
 
 The tracker reads your song library using a modified version of [fretwork](https://github.com/Staycation44/fretwork), your game's score files using custom parsers, fits scores against difficulty using a simple model, and writes a spreadsheet with the results.
 
@@ -12,7 +12,7 @@ This tool isn't affiliated with Clone Hero, YARG or their developers. Chart, Mid
 
 ## 1. Setup
 
-1. Install **Python** and required libraries using `pip install -r requirements.txt` or `install_libraries.bat`: numpy, pandas, openpyxl, mido, tqdm (same as fretwork)
+1. Install **Python** and required libraries using `pip install -r requirements.txt` or `install_libraries.bat`: numpy, pandas, openpyxl, mido, tqdm
 2. Open `settings.py` and set `LIBRARY_PATH` to your song folder: ex. `LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"` (make sure to keep the r and the quotes on Windows!)
 
 Score files should be located automatically on Windows, Mac, and Linux.
@@ -28,7 +28,7 @@ This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the c
 
 Run an update after each session and check the report for your progress. The .bats are the easiest method, but you can also run the commands in your preferred terminal.
 
-The first run builds the fretwork song cache of your library, which takes ~1 min per 3,000 songs. After that an updated report takes few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
+The first run builds the fretwork song cache of your library, which takes ~1 min per 3,000 songs. After that an updated report should take a few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
 
 A few new folders & files are created during the initial run. Keep your snapshots safe, YARG can maintain history due to the structure of its scores, but if you delete the CH snaps you will lose your history.
 
@@ -65,8 +65,8 @@ Only `LIBRARY_PATH` is required:
 | `SCOREDATA_PATH` | Clone Hero's `scoredata.bin`, if it isn't in the default place |
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
 | `YARG_SCORES_PATH` | YARG's `scores.db`, if it isn't in the default place |
-| `YARG_PROFILE` | The YARG profile(s) to report: `None` for main profile, a single `"Profile"`, a list `["Player1", "Lefty"]`, or `"all"` (every profile enough guitar plays) |
-| `YARG_MIN_PLAYS` | The guitar play acount to include a profile in `"all"` (default 20) |
+| `YARG_PROFILE` | The YARG profile(s) to report: `None` for main profile, a single `"Profile"`, a list `["Player1", "Lefty"]`, or `"all"` (every profile w/ enough guitar plays) |
+| `YARG_MIN_PLAYS` | The guitar play count to include a profile in `"all"` (default 20) |
 | `YARG_LIBRARY_PATH` | The song folder YARG reads, if it isn't the shared `LIBRARY_PATH` |
 | `WORKING_LEVEL` | `"auto"` (the level you've been playing), or a specific level |
 | `DETAIL_LEVELS` | Which EMHX levels get a Detail tab: `"auto"`, a specific level, or a list |

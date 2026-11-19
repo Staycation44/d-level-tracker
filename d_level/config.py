@@ -1,7 +1,7 @@
 """
 CONFIG: files structure and purpose in pipeline (INPUT/WORKING/OUTPUT) + settings.py load/check
 
-settings.py is read from the intstall folder, anything missing/unset goes to a default
+settings.py is read from the install folder, anything missing/unset goes to a default
 
 Where every pipeline file lives:
     settings.py           INPUT    user settings

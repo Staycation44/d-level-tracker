@@ -36,6 +36,15 @@ SCOREDATA_PATH = None
 # YARG
 # -----
 
+# The YARG profile(s) to report:
+#   None = the profile with the most guitar plays
+#   "Player1" = a specific profile in quotes
+#   ["Player1", "LeftyFlip"] = a list of profiles
+#   "all" = every profile with at least YARG_MIN_PLAYS guitar plays.
+#
+# Each profile gets a separate report (reports/yarg_<profile>_report.xlsx)
+YARG_PROFILE = None
+
 # Which YARG build's scores to read - "auto" ( build with recent plays), "nightly", or "release"
 # Standard locations:
 #   Windows  %USERPROFILE%\AppData\LocalLow\YARC\YARG\<build>\scores\scores.db
@@ -49,15 +58,6 @@ YARG_SCORES_PATH = None
 # The song folder YARG reads, if it isn't LIBRARY_PATH
 # None = one shared folder, setting this creates a separate yarg cache and working/yarg_library.csv
 YARG_LIBRARY_PATH = None
-
-# The YARG profile(s) to report:
-#   None = the profile with the most guitar plays
-#   "Player1" = a specific profile in quotes
-#   ["Player1", "LeftyFlip"] = a list of profiles
-#   "all" = every profile with at least YARG_MIN_PLAYS guitar plays.
-#
-# Each profile gets a separate report (reports/yarg_<profile>_report.xlsx)
-YARG_PROFILE = "all"
 
 
 # ========================================================================

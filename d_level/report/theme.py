@@ -85,7 +85,7 @@ YOUR_D_COLOR = GOLD
 HEADLINE_GROUPS = {'songs': ('24364F', BLUE), 'fc': ('463C1C', GOLD),
                    'plays': ('35304F', VIOLET), 'level': ('1E4441', TEAL)}
 
-# dark canvas extension fo coverage
+# dark canvas extension for coverage
 CANVAS_COLUMNS = 40
 
 

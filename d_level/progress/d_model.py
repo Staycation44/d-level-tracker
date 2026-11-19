@@ -15,7 +15,7 @@ miss %      = note miss % on a song
 AT          = D Level % expected (98%)
 D           = D score of the song (using fretwork's Guitar formula)
 D Level     = player's D level
-scatter     = logistic, 1 standard devation doubling of misses wide
+scatter     = logistic, 1 standard deviation doubling of misses wide
 
 MISS_CUT is set to 0.25 so misses double each time a song is 1/3 harder and halve each time it's 1/4 easier
 

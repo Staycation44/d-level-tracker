@@ -9,7 +9,7 @@ chords) and the .mid / .chart readers (sustain cutoff).
     multiplier   1x for combo 1-9, 2x from 10, 3x from 20, 4x from 30, SP doubles while active
     sustains     ceil(length / (resolution / 25)) points - 25 a beat, whatever the tempo, times the multiplier
     cutoff       a sustain shorter than the cutoff is dropped before scoring: song.ini
-                 sustain_cutoff_threshold when set (0 counts as 1), otherwise resolution/3 in .mid and none in.chart
+                 sustain_cutoff_threshold when set (0 counts as 1), otherwise resolution/3 in .mid and none in .chart
     base score   every note and sustain of a full combo with no Star Power, multipliers applied (different from CH's 1x)
     solo bonus   up to 100 points per solo note (a chord is one note), nothing below 60% of a solo hit
                  then 100 x hit x (pct - 0.6) / 0.4, rounded down to a multiple of 50
