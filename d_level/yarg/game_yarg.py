@@ -17,8 +17,6 @@ The unanalyzed table gets the same key columns
 
 SNAPSHOTS: SQLite backups of YARG's scores.db, one per session (Backups is YARG's snapshot reader)
 
-    snapshots/yarg_nightly/yarg_2026-10-18T2130.db.gz       one folder per YARG build, named by the newest play
-
 A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing.
 List and load are shared in d_level/score_model.py
 
@@ -206,16 +204,8 @@ def backup(path, dest):
                 src.backup(out)
             finally:
                 out.close()
-        _gzip_to(copy, dest)
+        score_model.write_gz(dest, copy, "scores.db")
     return dest
-
-
-def _gzip_to(source, dest):
-    part = dest.with_name(dest.name + ".tmp")
-    with open(source, "rb") as raw, open(part, "wb") as fh, \
-            gzip.GzipFile(filename="scores.db", mode="wb", fileobj=fh) as gz:
-        shutil.copyfileobj(raw, gz)
-    part.replace(dest)
 
 # unzip to read db
 def read_backup(gz_path):
@@ -256,16 +246,6 @@ def live_digest(path):
     return entry[1]
 
 
-# the newest backup that can be read -> (snapshot, what read gives for it), or (None, None)
-def _newest_readable(folder, read):
-    for snap in reversed(score_model.list_snapshots(folder, Backups())):
-        try:
-            return snap, read(snap.path)
-        except score_model.READ_ERRORS:
-            continue
-    return None, None
-
-
 # a database this version can't read, backed up
 def keep_unread(path, folder):
     path = pathlib.Path(path)
@@ -277,7 +257,7 @@ def keep_unread(path, folder):
             try:
                 backup(path, dest)
             except sqlite3.Error:
-                _gzip_to(path, dest)
+                score_model.write_gz(dest, path, "scores.db")
         return dest
     except OSError:
         return None
@@ -294,12 +274,12 @@ def save_snapshot(path, folder, reader):
         kept = keep_unread(path, folder)
         raise LevelError(f"YARG scores: {exc}" + (f" (the database was backed up as {kept.name} in {folder})"
                                                   if kept else ""))
-    last, record = _newest_readable(folder, lambda p: backup_record(p, digest=True))
+    last, record = score_model.newest_readable(folder, Backups(), lambda s: backup_record(s.path, digest=True))
     if last is not None and record.digest == live_digest(path):
         return db, score_model.Snapshot(last.path, last.taken, reader), False
     when = db.last_played or datetime.datetime.fromtimestamp(pathlib.Path(path).stat().st_mtime)
     for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
-        dest = folder / f"{SNAPSHOT_PREFIX}{when.strftime(fmt)}.db.gz"
+        dest = folder / f"{SNAPSHOT_PREFIX}{when.strftime(fmt)}{SUFFIX}"
         if not dest.exists():
             break
     else:
@@ -323,7 +303,7 @@ def _no_scores(path):
 def _newest_database(path, folder):
     if Backups().newest(folder) is None:
         raise _no_scores(path)
-    snap, db = _newest_readable(folder, read_backup)
+    snap, db = score_model.newest_readable(folder, Backups(), lambda s: read_backup(s.path))
     if snap is None:
         raise LevelError(f"No YARG score database at {path}, and none of the snapshots in {folder} can be read")
     return snap, db

@@ -58,7 +58,7 @@ class Game:
     scoring: object                 # this game's scoring rules: scoring_ch or scoring_yarg (next_star_gap ...)
     snapshot_reader: object         # what lists and reads this game's snapshots (score_model.Snapshot.reader):
                                     # game_ch, or a game_yarg.Backups for the run's profile
-    hooks: object                   # what's particular to this game's report: game_ch or game_yarg 
+    hooks: object                   # what's particular to this game's report: game_ch or game_yarg
                                     # (library_view, history_days, caption, plays_and_seconds)
     targets: list                   # the star targets at Expert (targets.py)
     library_setting: str = None     # the setting naming a song folder of this game's own (YARG_LIBRARY_PATH);
@@ -131,7 +131,8 @@ GAMES = {g.key: g for g in (CH, YARG)}
 for _game in GAMES.values():
     for _part, _needed in (("hooks", HOOKS), ("scoring", SCORING), ("snapshot_reader", READER)):
         _missing = [name for name in _needed if not callable(getattr(getattr(_game, _part), name, None))]
-        assert not _missing, f"{_game.name}: {_part} has no {', '.join(_missing)}"
+        if _missing:
+            raise SetupError(f"{_game.name}: {_part} has no {', '.join(_missing)}")
 
 
 def get(key):

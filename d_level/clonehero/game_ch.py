@@ -24,9 +24,7 @@ A score file that can't be read is still snapshotted, reported as an error, and 
 """
 
 import datetime
-import gzip
 import hashlib
-import os
 import pathlib
 import sys
 
@@ -102,15 +100,6 @@ def _holds(snap, digest):
         return False
 
 
-def newest_readable(folder):
-    for snap in reversed(score_model.list_snapshots(folder, sys.modules[__name__])):
-        try:
-            return snap, snap.load()
-        except score_model.READ_ERRORS:
-            continue
-    return None, None
-
-
 def save(data, mtime, folder):
     folder = pathlib.Path(folder)
     digest = hashlib.sha256(data).hexdigest()
@@ -121,7 +110,7 @@ def save(data, mtime, folder):
     stamp = datetime.datetime.fromtimestamp(mtime)
     folder.mkdir(parents=True, exist_ok=True)
     for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
-        path = folder / f"scoredata_{stamp.strftime(fmt)}.bin.gz"
+        path = folder / f"{PREFIX}{stamp.strftime(fmt)}{SUFFIX}"
         if not path.exists():
             break
         if _holds(Snapshot(path, stamp, sys.modules[__name__]), digest):
@@ -129,16 +118,9 @@ def save(data, mtime, folder):
     else:
         raise FileExistsError(f"two different score files with the same modified time {stamp:%Y-%m-%d %H:%M:%S}")
 
-    _write_gz(path, data, "scoredata.bin", mtime)
+    score_model.write_gz(path, data, "scoredata.bin", mtime)
     return Snapshot(path, taken(path.name), sys.modules[__name__]), True
 
-
-def _write_gz(path, data, inner_name, mtime):
-    tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "wb") as raw, gzip.GzipFile(filename=inner_name, mode="wb", fileobj=raw, mtime=int(mtime)) as gz:
-        gz.write(data)
-    tmp.replace(path)
-    os.utime(path, (mtime, mtime))
 
 # read stable live file, snapshot it, then parse that copy
 def save_file(score_path, folder):
@@ -169,7 +151,7 @@ def _read_current(score_path, configured, folder):
     if newest(folder) is None:
         raise MissingInputError(f"No score file at {path} and no snapshots yet - set SCOREDATA_PATH in settings.py "
                                 f"(Clone Hero writes scoredata.bin once you finish a song)")
-    snap, sf = newest_readable(folder)
+    snap, sf = score_model.newest_readable(folder, sys.modules[__name__])
     if snap is None:
         raise LevelError(f"No score file at {path} and no readable snapshots")
     return (sf, f"Snapshot {us_stamp(snap.taken)}",

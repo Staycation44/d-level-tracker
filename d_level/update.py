@@ -87,7 +87,7 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, build_fn=cache.buil
         try:
             build_fn(library, library_folder, paths, verbose=verbose, quiet=quiet)
         except cache.BuildError as exc:
-            raise cache.BuildError(f"\n{exc}\n")
+            raise cache.BuildError(f"\n{exc}\n") from exc
         say(f"  {current['songs']:,} songs cached in {_elapsed(began)}")
         steps.append("build")
     else:

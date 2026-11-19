@@ -9,6 +9,7 @@ Where every pipeline file lives:
         clonehero/        INPUT    scoredata_<time>.bin.gz
         yarg_nightly/     INPUT    yarg_<time>.db.gz
         yarg_release/     INPUT    yarg_<time>.db.gz
+        yarg/             INPUT    yarg_<time>.db.gz, when YARG_SCORES_PATH isn't in a nightly/release folder
     working/                       rebuilt when needed / used in production of reports
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part

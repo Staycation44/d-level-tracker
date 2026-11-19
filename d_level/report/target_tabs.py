@@ -7,6 +7,7 @@ progress by CalcTier as a chart and table, then every chart still short of it (n
 from openpyxl.utils import get_column_letter
 
 from d_level.progress.playlists import LIST_FORMATS
+from d_level.progress.targets import TIER
 from d_level.report.summary_tab import share
 from d_level.report.charts_tab import place_chart, tier_bar
 from d_level.report.theme import (CALCTIER, D_FORMAT, GROUP_COLORS, LINE_FONT, NOTE_FONT, PAGE_TITLE_FONT,
@@ -28,7 +29,7 @@ def sheet_name(name, taken):
     return candidate
 
 
-LIST_WIDTHS = {**TARGET_WIDTHS, 'Song tier': 10, 'Expected': 10, 'Gain at Expected': 17,
+LIST_WIDTHS = {**TARGET_WIDTHS, TIER: 10, 'Expected': 10, 'Gain at Expected': 17,
                'Easy result': 16, 'Medium result': 16, 'Hard result': 16}
 
 GROUP_NAMES = {'Met': 'Complete', 'Short': 'Incomplete'}
@@ -58,7 +59,7 @@ def write_list_tab(worksheet, r, suffix=''):
             put_label(worksheet, row + 1, 1, 'None right now', NOTE_FONT)
             row += 3
             continue
-        g = write_table(worksheet, df.rename(columns={'Song tier': CALCTIER}), row, 1, title, (), note,
+        g = write_table(worksheet, df.rename(columns={TIER: CALCTIER}), row, 1, title, (), note,
                         formats={**{k: '0.00' for k in df if _is_d(k)},
                                  **{k: v for k, v in LIST_FORMATS.items() if k in df}},
                         align=TEXT_COLUMNS, default_align='center')

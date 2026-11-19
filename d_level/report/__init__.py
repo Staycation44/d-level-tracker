@@ -36,7 +36,7 @@ from d_level.report.theme import ACCENT, CALCTIER, CHARTS_BLUE, GOLD, LEVEL_COLO
 # Part 1: compute_report (the data)
 # ----------------------------------
 
-TIER_NAMES = {'Song tier': CALCTIER}
+TIER_NAMES = {targets.TIER: CALCTIER}
 
 def calctier_result(r):
     r.remaining = r.remaining.rename(columns=TIER_NAMES)

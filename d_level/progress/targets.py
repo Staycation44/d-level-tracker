@@ -17,6 +17,9 @@ from d_level.yarg.scores_yarg import GOLD
 # in Needs: the target needs Star Power the chart doesn't have
 NO_SP = "no SP on chart"
 
+# the tier column's name in tables
+TIER = "Song tier"
+
 
 def passes(record):
     return join.is_full_speed(record)
@@ -119,7 +122,7 @@ class TargetResult:
     remaining: pd.DataFrame
     since_last: int = None          # change in met since previous snap
     by_group: pd.DataFrame = None   # per calctier, every chart at the level: Met, Short (played), Unplayed
-    axis: str = "Song tier"
+    axis: str = TIER
     left: int = None                # how many charts the list holds in all (for Summary)
     sections: list = None
     lines: list = None
@@ -129,7 +132,7 @@ class TargetResult:
     kind: str = STAR                # STAR, STEP_UP or PLAYLIST
 
 
-def remaining_columns(label="Song tier"):
+def remaining_columns(label=TIER):
     return ["Target", "Title", "Artist", "Charter", label, "D", "Now", "Needs", "SongPath"]
 
 
@@ -147,7 +150,7 @@ def now_text(rec, game):
 
 # every played chart short of the target, nearest first
 def evaluate(target, charts, game):
-    label = "Song tier"
+    label = TIER
     scoped = [c for c in charts if c["current"] is not None]
     rows, tally = [], {}
     met = 0

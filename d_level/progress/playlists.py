@@ -19,12 +19,12 @@ import numpy as np
 import pandas as pd
 
 from d_level.progress import d_model, join, level_fit, official, targets
-from d_level.levels import level_above
+from d_level.levels import LEVELS, level_above
 
 LIST_SIZE = 15                  # Step up's list size
 TOP = 25                        # Below expected and Next up count
 READY_AT = official.READY_AT
-TIER = "Song tier"
+TIER = targets.TIER
 GAIN = "Gain at Expected"       # the D level a result raised to its Expected % adds (Below expected)
 LIST_FORMATS = {GAIN: "+0.000;-0.000;0.000"}
 
@@ -210,7 +210,7 @@ def next_up(charts, yd, game):
 
 # D Level tab data for the report in tab order
 def all_goals(score_file, main, joins, charts, yd, game):
-    if main.level == "expert":
+    if main.level == LEVELS[-1]:
         return [next_up(charts, yd, game), below_expected(charts, main, yd, game)]
     return [step_up_target(score_file, main, joins, yd, game),
             below_expected(charts, main, yd, game)]
@@ -225,7 +225,7 @@ class AllTargets:
 
 # every target/playlist for the report at working level (drives the tabs/data needed)
 def all_targets(score_file, main, snaps, game, joins=None, yd=None):
-    expert = main.level == "expert"
+    expert = main.level == LEVELS[-1]
     target_list = list(game.targets) if expert else []
     charts = targets.charts_for(main, score_file)
     previous_file = snaps[-2].load() if len(snaps) >= 2 else None

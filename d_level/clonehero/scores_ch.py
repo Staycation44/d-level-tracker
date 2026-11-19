@@ -39,11 +39,14 @@ _HEAD = struct.Struct("<4sI")         # header, song count
 _SONG = struct.Struct("<16sB3s")      # checksum, score count, plays (uint24)
 _BLOCK = struct.Struct("<HBHHBII")    # instrument, difficulty, percent, speed, stars, flag, score
 
-assert _BLOCK.size == 16 and _SONG.size == 20 and _HEAD.size == 8
 
 
 class ScoreFormatError(ValueError):
     """scoredata.bin does not match the known layout."""
+
+
+if (_HEAD.size, _SONG.size, _BLOCK.size) != (8, 20, 16):
+    raise ScoreFormatError(f"struct sizes {_HEAD.size}/{_SONG.size}/{_BLOCK.size}, expected 8/20/16")
 
 
 def _entry(raw, where):

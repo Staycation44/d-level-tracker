@@ -114,15 +114,14 @@ def plays_all(lives, score_file, left_out=None):
 # D level history, ordered + all-FC record rules
 def walk(tables, levels=None):
     out, last_placed = [], None
-    for t, lvl in zip(tables, levels or ['expert'] * len(tables)):
+    for t, lvl in zip(tables, levels or [LEVELS[-1]] * len(tables)):
         f = d_model.fit(t)
         if f['floor']:
             if last_placed is not None and last_placed > f['value']:
                 f = {**f, 'value': last_placed}
             if f['n'] < FLOOR_MIN_PLAYS:
                 f = {**f, 'value': float('nan')}
-            elif lvl != 'expert':
-                # no D level shown below Expert, but the floor is kept for Step up's counts and playlist
+            elif lvl != LEVELS[-1]:
                 f = {**f, 'floor_value': f['value'], 'value': float('nan'), 'step': True}
         elif not math.isnan(f['value']):
             last_placed = f['value']

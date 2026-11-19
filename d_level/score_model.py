@@ -9,10 +9,10 @@ A ScoreEntry's code is the instrument code and EMHX level code
 SNAPSHOTS: each game's score history, listed and loaded the same way for both games
 
     snapshots/clonehero/scoredata_<time>.bin.gz                                 clonehero/game_ch.py saves these
-    snapshots/yarg_nightly/yarg_<time>.db.gz (or yarg_release/)                 yarg/game_yarg.py saves these
+    snapshots/yarg_nightly/yarg_<time>.db.gz (or yarg_release/, or yarg/)       yarg/game_yarg.py saves these
 
 A snapshot is dated by its name and is a complete archive of the scoring file
-each is parsed on demand by its game's module
+each is parsed on demand by its game's module, and written by write_gz below
 
 A snapshot that can't be read (a damaged file, or a format this version doesn't know) is left out of the history
 """
@@ -26,6 +26,7 @@ import os
 import pathlib
 import platform
 import re
+import shutil
 import sqlite3
 import zlib
 
@@ -151,6 +152,35 @@ def newest(folder, reader):
 # what reading a snapshot can raise when the file is damaged or in a format this version doesn't know: each game's
 # format error is a ValueError; gzip and file errors; SQLite's own
 READ_ERRORS = (ValueError, OSError, EOFError, sqlite3.Error, zlib.error)
+
+
+# the newest snapshot that can be read -> (snapshot, read(snapshot)), or (None, None); 
+# damaged ones are skipped
+def newest_readable(folder, reader, read=None):
+    for snap in reversed(list_snapshots(folder, reader)):
+        try:
+            return snap, (read or Snapshot.load)(snap)
+        except READ_ERRORS:
+            continue
+    return None, None
+
+
+# write a snapshot: source (bytes, or the path of a file to copy) gzipped to dest via a .tmp
+# mtime is stamped inside the gzip and on the file when given
+def write_gz(dest, source, inner_name, mtime=None):
+    dest = pathlib.Path(dest)
+    part = dest.with_name(dest.name + ".tmp")
+    with open(part, "wb") as raw, gzip.GzipFile(filename=inner_name, mode="wb", fileobj=raw,
+                                                mtime=None if mtime is None else int(mtime)) as gz:
+        if isinstance(source, (bytes, bytearray)):
+            gz.write(source)
+        else:
+            with open(source, "rb") as fh:
+                shutil.copyfileobj(fh, gz)
+    part.replace(dest)
+    if mtime is not None:
+        os.utime(dest, (mtime, mtime))
+    return dest
 
 
 # the snapshots that can be read -> (snapshots, their score files, [(snapshot, why)] left out)

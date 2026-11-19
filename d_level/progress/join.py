@@ -17,6 +17,7 @@ import pandas as pd
 
 from d_level import levels
 from d_level import score_model
+from d_level.library.table import PARSE_FAILED, UNREADABLE
 
 FULL_SPEED = 100
 
@@ -37,7 +38,8 @@ def keyed(table, key, alt, as_str=True):
     df["key_alt"] = df[alt].fillna("").astype(str) if as_str else df[alt].fillna("")
     return df
 
-UNANALYZABLE = ("Unreadable file", "Parse failed")
+# unanalyzed.csv reasons for a song the library has but couldn't read (table.py writes them)
+UNANALYZABLE = (UNREADABLE, PARSE_FAILED)
 
 
 @dataclasses.dataclass
