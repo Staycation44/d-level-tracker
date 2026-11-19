@@ -25,12 +25,13 @@ settings.WORKING_LEVEL overrides
 """
 
 import dataclasses
+import itertools
 
 import pandas as pd
 
 from d_level import score_model
-from d_level.levels import LEVELS, level_above
 from d_level.progress import join, official, targets
+from d_level.levels import LEVELS, level_above
 
 # most notable first
 KINDS = ["New FC", "Accuracy up", "Stars up", "Score up", "New completion", "New pass", "No new best"]
@@ -166,7 +167,7 @@ def history(files, levels):
     if not files:
         return []
     out = [starting_level(files[0], levels)]
-    for before, after in zip(files, files[1:]):
+    for before, after in itertools.pairwise(files):
         counts = {lvl: active_results(before, after, lvl) for lvl in levels}
         out.append(pick_level(counts, levels) or out[-1])
     return out

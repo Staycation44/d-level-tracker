@@ -81,7 +81,7 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     n = len(lanes)
     resolution = timing["resolution"]
     ticks = entry["ticks"].astype(np.int64)
-    gems = np.array([bin(int(m)).count("1") for m in lanes], dtype=np.int64)
+    gems = np.array([int(m).bit_count() for m in lanes], dtype=np.int64)
     mult = multipliers(n)
     cutoff = sustain_cutoff(source_format, resolution, chart_settings)
     sus_pts = sustain_points(entry["sustain"].astype(np.int64), resolution, cutoff)

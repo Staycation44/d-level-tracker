@@ -143,7 +143,7 @@ def _solve(ln_d, low, high):
 
 def _arrays(table):
     notes = table['notes'] if 'notes' in table else pd.Series(np.nan, index=table.index)
-    exact = table['exact'] if 'exact' in table else None
+    exact = table.get('exact')
     low, high = bounds(table['pct'], table['fc'], notes, exact)
     return np.log(table['D'].to_numpy(dtype=float)), low, high
 

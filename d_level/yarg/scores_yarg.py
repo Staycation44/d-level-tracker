@@ -39,7 +39,8 @@ import sqlite3
 import sys
 import uuid
 
-from d_level import levels, score_model
+from d_level import levels
+from d_level import score_model
 
 GOLD = 6
 BUILDS = ("nightly", "release")
@@ -385,15 +386,3 @@ def presets_used(db, player=None, code=None, level=None):
             continue
         counts[p.preset] = counts.get(p.preset, 0) + 1
     return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
-
-
-def main_preset(db, player=None, code=None):
-    counts, last = {}, {}
-    for p in plays_of(db.plays, player):
-        if code is not None and code_for(p.instrument) != code:
-            continue
-        counts[p.preset] = counts.get(p.preset, 0) + 1
-        last[p.preset] = max(last.get(p.preset, p.when), p.when)
-    if not counts:
-        return None
-    return max(counts, key=lambda k: (counts[k], last[k]))

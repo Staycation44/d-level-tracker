@@ -18,8 +18,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from d_level.levels import LEVELS, level_above
 from d_level.progress import d_model, join, level_fit, official, targets
+from d_level.levels import LEVELS, level_above
 
 LIST_SIZE = 15                  # Step up's list size
 TOP = 25                        # Below expected and Next up count
@@ -86,14 +86,14 @@ def _step_up_lines(up, yd, nxt, level):
 # Step up's row on Summary and Session (threshold)
 def _step_up_progress(up):
     if up is None:
-        return dict(met=None, total=None, left=None, since_last=None, unit=None)
+        return {"met": None, "total": None, "left": None, "since_last": None, "unit": None}
     if up.all_fc:
         met, total, unit = up.fcs, level_fit.FLOOR_MIN_PLAYS, "FCs"
     else:
         met = None if math.isnan(up.basis) else up.basis
         total, unit = up.threshold, "D level"
     left = total - met if met is not None and not up.ready and total > met else None
-    return dict(met=met, total=total, left=left, since_last=up.since, unit=unit)
+    return {"met": met, "total": total, "left": left, "since_last": up.since, "unit": unit}
 
 
 def step_up_target(score_file, main, joins, yd, game):

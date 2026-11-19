@@ -154,7 +154,7 @@ def newest(folder, reader):
 READ_ERRORS = (ValueError, OSError, EOFError, sqlite3.Error, zlib.error)
 
 
-# the newest snapshot that can be read -> (snapshot, read(snapshot)), or (None, None);
+# the newest snapshot that can be read -> (snapshot, read(snapshot)), or (None, None)
 # damaged ones are skipped
 def newest_readable(folder, reader, read=None):
     for snap in reversed(list_snapshots(folder, reader)):
@@ -165,7 +165,7 @@ def newest_readable(folder, reader, read=None):
     return None, None
 
 
-# write a snapshot: source (bytes, or the path of a file to copy) gzipped to dest via a .tmp
+# write a snapshot: source gzipped to dest via a .tmp 
 # mtime is stamped inside the gzip and on the file when given
 def write_gz(dest, source, inner_name, mtime=None):
     dest = pathlib.Path(dest)
@@ -209,9 +209,8 @@ def skipped_warning(skipped):
 def drop_empty_start(snaps, files):
     kept_s, kept_f = [], []
     for snap, sf in zip(snaps, files):
-        if sf is None or not any(s.entries for s in sf.songs):
-            if not kept_f:
-                continue
+        if not kept_f and (sf is None or not any(s.entries for s in sf.songs)):
+            continue
         if kept_f and sf == kept_f[-1]:
             continue
         kept_s.append(snap)

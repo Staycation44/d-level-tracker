@@ -34,7 +34,6 @@ from d_level.errors import LevelError, MissingInputError
 from d_level.progress import join
 from d_level.score_model import Snapshot, us_stamp
 
-
 # read library and unanalyzed tables, copy CH columns into the view, return both as keyed dfs
 def library_view(library, unanalyzed):
     df = join.keyed(library, "md5", "md5_alt", as_str=False)
@@ -108,16 +107,16 @@ def save(data, mtime, folder):
     if last is not None and _holds(last, digest):
         return last, False
 
-    stamp = datetime.datetime.fromtimestamp(mtime)
+    modified = datetime.datetime.fromtimestamp(mtime)
     folder.mkdir(parents=True, exist_ok=True)
     for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
-        path = folder / f"{PREFIX}{stamp.strftime(fmt)}{SUFFIX}"
+        path = folder / f"{PREFIX}{modified.strftime(fmt)}{SUFFIX}"
         if not path.exists():
             break
-        if _holds(Snapshot(path, stamp, sys.modules[__name__]), digest):
+        if _holds(Snapshot(path, modified, sys.modules[__name__]), digest):
             return Snapshot(path, taken(path.name), sys.modules[__name__]), False
     else:
-        raise FileExistsError(f"two different score files with the same modified time {stamp:%Y-%m-%d %H:%M:%S}")
+        raise FileExistsError(f"two different score files with the same modified time {modified:%Y-%m-%d %H:%M:%S}")
 
     score_model.write_gz(path, data, "scoredata.bin", mtime)
     return Snapshot(path, taken(path.name), sys.modules[__name__]), True

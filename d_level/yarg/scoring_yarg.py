@@ -24,8 +24,8 @@ import math
 import numpy as np
 
 from d_level.library.phrases import inside_spans
-from d_level.values import is_missing
 from d_level.yarg.scores_yarg import GOLD
+from d_level.values import is_missing
 
 NOTE_PTS = 50
 SUS_PTS_BEAT = 25
@@ -82,7 +82,7 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     n = len(lanes)
     resolution = timing["resolution"]
     ticks = np.asarray(entry["ticks"], dtype=np.int64)
-    gems = np.array([bin(int(m)).count("1") for m in lanes], dtype=np.int64)
+    gems = np.array([int(m).bit_count() for m in lanes], dtype=np.int64)
     cutoff = sustain_cutoff(source_format, resolution, chart_settings)
     raw = np.asarray(entry["sustain"], dtype=np.int64)
     sustain = np.where(raw < cutoff, 0, raw)

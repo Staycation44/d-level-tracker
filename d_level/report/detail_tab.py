@@ -13,14 +13,7 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from d_level.progress import d_model, official
-from d_level.report.theme import (
-    COUNT,
-    D_FORMAT,
-    MUTED,
-    paint_canvas,
-    paint_range,
-    style_header_cell,
-)
+from d_level.report.theme import COUNT, D_FORMAT, MUTED, paint_canvas, paint_range, style_header_cell
 from d_level.values import is_missing
 from d_level.yarg import scores_yarg
 
@@ -59,7 +52,7 @@ def report_frames(j, game, yd):
         'title': 'Title', 'artist': 'Artist', 'charter': 'Charter', 'release': 'Release', 'song_tier': 'CalcTier',
         'key': 'Key', 'song_path': 'SongPath',        # Key is the game's checksum (MD5 Clone Hero, SHA-1 YARG)
     })
-    detail['Notes'] = detail['note_count'] if 'note_count' in detail else None
+    detail['Notes'] = detail.get('note_count')
     detail['CalcTier'] = [official.song_or_chart_tier(t, d) for t, d in zip(detail['CalcTier'], detail['D'])]
     records = detail.to_dict('records')
     top = game.star_values[0]
@@ -100,9 +93,9 @@ class Column:
         return self.shown or self.name
 
 
-SCORE = dict(number_format=COUNT)
+SCORE = {'number_format': COUNT}
 
-# Every Detail column, in order: all shown but SongPath (plain hidden, no outline group)
+# Every Detail column, in order: all shown but SongPath
 COLUMNS = [
     # Title and Artist frozen for readability
     Column('Title', width=34, text=True), Column('Artist', width=22, text=True),

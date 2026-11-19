@@ -34,9 +34,7 @@ def meets(target, rec):
         return False
     if target.stars is not None and rec["stars"] < target.stars:
         return False
-    if target.fc and not rec["fc"]:
-        return False
-    return True
+    return not (target.fc and not rec["fc"])
 
 # how far from the target
 def gap(target, chart, game):

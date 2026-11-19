@@ -17,6 +17,9 @@ The unanalyzed table gets the same key columns
 
 SNAPSHOTS: SQLite backups of YARG's scores.db, one per session (Backups is YARG's snapshot reader)
 
+    snapshots/yarg_nightly/yarg_2026-10-18T2130.db.gz       one folder per YARG build, named by the newest play
+    snapshots/yarg/                                         a YARG_SCORES_PATH outside YARG's nightly/release folders
+
 A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing.
 List and load are shared in d_level/score_model.py
 
@@ -285,8 +288,8 @@ def save_snapshot(path, folder, reader):
     else:
         raise FileExistsError(f"two different YARG databases with the same newest play {when:%Y-%m-%d %H:%M:%S}")
     backup(path, dest)
-    stamp = when.timestamp()
-    os.utime(dest, (stamp, stamp))
+    seconds = when.timestamp()
+    os.utime(dest, (seconds, seconds))
     return db, score_model.Snapshot(dest, reader.taken(dest.name), reader), True
 
 
