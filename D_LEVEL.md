@@ -90,6 +90,8 @@ If you've played **osu!**, you'll be familiar with **performance points (pp)**. 
 
 **D Level is a moving measurement:** A fitted estimate based on best recorded results, on the same D scale from fretwork. Playing more can raise it, but typically just makes the estimate more certain. One excellent play barely moves it, easy charts stop counting once you've outgrown them, and it falls whenever new results come in below what it expects. D Level also has some predictive power about performance on a new chart that pp doesn't.
 
+D Level is a bit more comparable to Etterna's
+
 ## Limitations
 
 ### D score as a representation of difficulty

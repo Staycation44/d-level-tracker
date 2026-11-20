@@ -16,9 +16,9 @@ An all-FC record (every counted result 100%/FC) has no ceiling, its D level is a
 Set by the hardest FC D score (d_model.fit), or the last D level the fit placed if that's higher, so a completely FCed library can't drop d-level
 
 BELOW EXPERT
-Step up (pre-Expert): the next EMHX level is signalled once D level minus std error clears official.STEP_UP (or 10 FCs in an all-FC record below X)
+Step up (pre-Expert): the next EMHX level is signalled once D Level minus margin of error clears official.STEP_UP
 
-Threshold: the D level at which D level expects 95%+ on a third of the next level's official charts
+Threshold: the median D of the current level's official charts (98%)
 """
 
 import dataclasses
@@ -27,11 +27,12 @@ import math
 import numpy as np
 import pandas as pd
 
-from d_level.levels import LEVELS, level_above
 from d_level.progress import d_model, join, official, session
+from d_level.levels import LEVELS, level_above
 
 MOVED_ROWS = 15                                     # Session: plays listed under "moved"
 READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is 95+
+MARGIN = 0.5                                        # std errors taken off D level before it's compared with STEP_UP
 
 FLOOR_MIN_PLAYS = 10                                # an all-FC record shows a D level (Expert) or fires Step Up @ 10 plays
 
@@ -133,7 +134,7 @@ def walk(tables, levels=None):
 class StepUp:
     level: str                  # the next level
     threshold: float            # The D level that signals step to next level
-    basis: float                # D level minus std error
+    basis: float                # D level minus MARGIN std errors
     ready: bool
     covers: int = None          # next-level charts whose Expected is READY_AT%+ (a lower bound when all_fc)
     all_fc: bool = False        # an all-FC record: fired by FLOOR_MIN_PLAYS FCs, not by the threshold
@@ -212,13 +213,13 @@ def _covers(live, v):
         covers += e is not None and (e.fc or e.pct >= READY_AT)
     return covers
 
-# D level minus its std error: what Step up compares with the threshold (NaN without a fitted level and margin)
+# D level minus MARGIN - what Step up compares with the threshold
 def _basis(fitted):
     v, se = fitted['value'], fitted['se']
-    return v * math.exp(-se) if not (math.isnan(v) or math.isnan(se)) else float('nan')
+    return v * math.exp(-MARGIN * se) if not (math.isnan(v) or math.isnan(se)) else float('nan')
 
-# pre-expert signal to move up EMHX levels, none at expert, or 10 fcs on all fc at EMH
-# previous: the fit at the previous snapshot, for Step up's "This session"
+# pre-expert signal to move up EMHX levls, none at expert
+# previous: the fit at the previous snapshot, for Step Up
 def step_up(working, fitted, lives, previous=None):
     if working not in official.STEP_UP:
         return None

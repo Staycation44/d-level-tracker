@@ -51,7 +51,7 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 | Charts | Same header as summary, but with graphs describing D Level change over time, as well as library performance/completion |
 | Session | What changed in the most recent snapshot song by song & through D Level, if below Expert will also let you know when you're ready to move up a level |
 | Targets (at Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
-| Target (below Expert) | **Step up to [next level]:** 15 charts just beyond your D Level to push your skill to move up EMHX levels |
+| Target (below Expert) | **Step up to [next level]:** 15 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level reaches the typical (median) official chart at your current level |
 | Playlists |  **Next up:** 25 unplayed charts around your D Level **Below expected:** 25 played charts furthest below Expected %, replay targets to improve D Level |
 | EMHX Detail | One tab per active level containing the complete library in song rows sorted by D |
 
