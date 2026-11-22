@@ -10,11 +10,11 @@ A metric like this requires 3 parts:
 D Level uses:
 - **Unified Difficulty:** [fretwork](https://github.com/Staycation44/fretwork)'s D for Lead Guitar
 - **Score Data:** CH's scoredata.bin *or* YARG's scores.db to provide accuracy scores
-- **Fixed Model:** Log-space miss rate vs chart D score, with score history fit to a fixed curve
+- **Fixed Model:** A log scale linear model, balancing miss rate vs chart D
 
 ## How It Works
 
-### Misses as the measure
+### Miss Rate
 
 The model looks at your miss rate to estimate performance fit against D. Miss rate scales more consistently across difficulty and skill level compared to other options available in the data (scores / stars).
 
@@ -22,8 +22,8 @@ The score file for CH doesn't record exact miss rates, so each result becomes a 
 
 | Result | What it tells the model |
 | --- | --- |
-| Clone Hero 97% | Real miss rate is between 2% & 3%, for a 1000 note song between 21 & 30 notes missed |
-| Clone Hero 99% | At least one note missed but fewer than 1%, for 1000 note song between 1 & 10 notes |
+| Clone Hero 97% | Real miss rate is between 2% & 3%, for a 1000 note song between 21-30 notes missed |
+| Clone Hero 99% | At least one note missed but fewer than 1%, for 1000 note song between 1-10 notes |
 | YARG Results | The exact miss rate (<3 YARG) |
 | FC / 100% | Miss rate of less than one missed note (A full combo can't tell you how much better than 100% you are, so it only counts as a floor) |
 
@@ -36,61 +36,43 @@ The model finds the maximum likelihood D Level that fits your miss rate history 
 
 **Model Pieces**:
 - **Anchor Point:** The expected miss rate of 2% (98%).
-- **The Slope/Curve:** Misses are predicted to double every time the chart gets a third harder, and halve every time it gets a quarter easier.
-- **Spread:** One standard deviation around the fit, a typical result lands within 2× more or fewer misses than predicted
+- **The Slope/Curve:** Misses are predicted to double every time the chart gets on 1/3 harder, and halve every time it gets 1/4 easier.
+- **Spread:** One standard deviation of misses around the fit
 
-The slope's shape is a fixed assumption shared by every player, which is what makes D Levels comparable and keeps the estimate stable even on a limited record.
+### Expected Result
 
-## Expected Result
-
-The model also uses your level to predict how well you might perform on a chart.
+The model can also essentially run in reverse to use your level to predict how well you might perform on a chart.
 
 ![curve fit graph](_graphs/Expected%20Linear_LABELS.png)
 
 This shows up in the Report in a few ways:
-- **Expected Result:** The accuracy % predicted from your D Level & that charts D against the curve (displayed for both played and unplayed charts).
-- **Below expected:** Played charts at 70%+ of your level where you're furthest under Expected, a good list of what to practice
+- **Expected Result:** The accuracy % predicted from your D Level for a chart (displayed for both played and unplayed charts).
+- **Below expected:** Played charts at 70%+ of your level where you're furthest under Expected, a good list of replays
 - **Gain at Expected / D Level gain:** Estimated increase to your D Level if a specific result improves
-
-## Individual Plays
-
-Each result in a score record adds or removes from your D level based on a mix of accuracy % & Chart D based on which side of the expected result.
-
-![curve fit graph](_graphs/Impact%20Heatmap.png)
-
-This example shows what that might look like for a player at D Level 20.
 
 ### Logistic Scatter
 
-Results will never perfectly align to the expected result, so a scatter distribution had to be selected.
+Results won't usually land exactly on the model's line, so the model needs a rule for how far off is typical. I used a logistic scatter, which caps how hard any one result can influence the model. A more normal shape (uncapped) would allow high and low accuracy results to warp the results too much.
 
 ![squish graph](_graphs/Capped%20Scatter_LABELS.png)
 
-A more normal shaped distribution (uncapped) allows too much pull from high and low accuracy results. With logistic scatter, the amount any single result can pull the estimate is capped.
-
 ### Fade
 
-Charts well below your level are weighted to slowly reduce their impact on the fit.
+As your skill goes up, accuracy (good or bad) on easier charts becomes less useful to the model. To account for this, charts below 70% of your D Level count for less, fading to nothing at 50% of your D Level.
 
 ![fade graph](_graphs/Fade%20Weights_LABELS.png)
 
-As your skill goes up, high accuracy on easier charts becomes less useful to the model. To account for this, charts below 70% of your D Level count for less, fading to nothing at 50% of your D Level. This helps when moving up EMHX levels (Easy fades as you play Medium, Medium fades as you play Hard, etc), and limits the influence of FCing songs below your level.
+Each fit search is a loop, where the fit solves for D Level with fixed weights (1.0x), recalculates the weights at the new level, repeating fitting and reweighting until the level stops moving.
 
-Each fit search is a loop, where the fit solves for D Level with fixed weights (1.0x), recalculates the weights at the new level, and then repeats fitting and reweighting until the level stops moving.
-
-## D Level compared to osu!'s pp
+### D Level compared to osu!'s pp
 
 If you've played **osu!**, you'll be familiar with **performance points (pp)**. Both pp & D Level look at how hard a map/chart is and how well you played it, but they present very different information back to the player.
 
-**pp shows accumulated achievement**
+**pp is a running total:** Your best play on each map is worth points based on the map's difficulty and how well you played it. Your best scores count the most, and playing more adds points up to a limit. The number almost never falls from playing (based on what I understand it usually only drops when the formula is updated).
 
-**pp is a running total:** Your best play on each map is worth points based on the map's difficulty and how well you played it. Your best scores count the most, and playing more usually adds points up to a limit. The number almost never falls from playing (based on what I understand it usually only drops when the formula is updated).
+**D Level is a moving measurement:** A fitted estimate based on best recorded results, on the same D scale from fretwork. Playing more can raise it, but typically just makes the estimate more certain. One excellent play barely moves it, easy charts stop counting once you've outgrown them, and it falls whenever new results come in below what it expects.
 
-**D Level shows estimated typical level**
-
-**D Level is a moving measurement:** A fitted estimate based on best recorded results, on the same D scale from fretwork. Playing more can raise it, but typically just makes the estimate more certain. One excellent play barely moves it, easy charts stop counting once you've outgrown them, and it falls whenever new results come in below what it expects. D Level also has some predictive power about performance on a new chart that pp doesn't.
-
-D Level is a bit more comparable to Etterna's
+D Level is a bit more comparable to Etterna's skill rating. Chart difficulty (MSD) and player rating share the same scale, accuracy is the measure of performance, and your rating is found by searching for a level that fits your best results. The main difference is that Etterna's fit excludes results below a threshold, meaning it can't really go down. D Level counts results on both sides of the fit so new plays can drop your Level.
 
 ## Limitations
 
