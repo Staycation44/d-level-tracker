@@ -64,7 +64,7 @@ As your skill goes up, accuracy (good or bad) on easier charts becomes less usef
 
 Each fit search is a loop, where the fit solves for D Level with fixed weights (1.0x), recalculates the weights at the new level, repeating fitting and reweighting until the level stops moving.
 
-### D Level compared to osu!'s pp
+## D Level compared to osu!'s pp
 
 If you've played **osu!**, you'll be familiar with **performance points (pp)**. Both pp & D Level look at how hard a map/chart is and how well you played it, but they present very different information back to the player.
 
