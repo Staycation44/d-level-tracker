@@ -30,29 +30,26 @@ The score file for CH doesn't record exact miss rates, so each result becomes a 
 
 ### Player D Level
 
-The model finds the maximum likelihood D Level that fits your miss rate history using a fixed slope. The fit itself is a one-dimensional search, run on a log scale.
+The model finds the maximum likelihood D Level that fits your miss rate history using a fixed slope.
 
 ![synthfit](_graphs/Synthetic%20Fit_SLOPE.png)
 
-**Model Pieces**:
-- **Anchor Point:** The expected miss rate of 2% (98%).
-- **The Slope/Curve:** Misses are predicted to double every time the chart gets on 1/3 harder, and halve every time it gets 1/4 easier.
-- **Spread:** One standard deviation of misses around the fit
+### Model Pieces
+**Anchor Point:** The expected miss rate of 2% (98% accuracy)
 
-### Expected Result
+**The Slope:** Power law, set so that misses on a chart are expected to be halved for every 25% reduction in D.
 
-The model can also essentially run in reverse to use your level to predict how well you might perform on a chart.
+**Logistic Scatter:** 1 standard deviation of expected misses (between double or half expected).
 
-![curve fit graph](_graphs/Expected%20Linear_LABELS.png)
+**Fade:** steady down-weight of charts well below player level.
 
-This shows up in the Report in a few ways:
-- **Expected Result:** The accuracy % predicted from your D Level for a chart (displayed for both played and unplayed charts).
-- **Below expected:** Played charts at 70%+ of your level where you're furthest under Expected, a good list of replays
-- **Gain at Expected / D Level gain:** Estimated increase to your D Level if a specific result improves
+**Fit:** one dimensional search along the anchor line, so that the pull (after fade and scatter) balance above and below the slope.
+
+Each fit is a loop, where the model solves for D Level with fixed weights (1.0x), recalculates the weights at the new level, repeating fitting and reweighting until the level stops moving.
 
 ### Logistic Scatter
 
-Results won't usually land exactly on the model's line, so the model needs a rule for how far off is typical. I used a logistic scatter, which caps how hard any one result can influence the model. A more normal shape (uncapped) would allow high and low accuracy results to warp the results too much.
+The logistic scatter caps how hard any one result can influence the model. A more normal shape (uncapped) would allow high and low accuracy results to warp the results too much.
 
 ![squish graph](_graphs/Capped%20Scatter_LABELS.png)
 
@@ -62,7 +59,16 @@ As your skill goes up, accuracy (good or bad) on easier charts becomes less usef
 
 ![fade graph](_graphs/Fade%20Weights_LABELS.png)
 
-Each fit search is a loop, where the fit solves for D Level with fixed weights (1.0x), recalculates the weights at the new level, repeating fitting and reweighting until the level stops moving.
+### Expected Result
+
+Because of the slope, the model can essentially run in reverse to use your level to predict how well you might perform on a chart.
+
+![curve fit graph](_graphs/Expected%20Linear_LABELS.png)
+
+This shows up in the Report in a few ways:
+- **Expected Result:** The accuracy % predicted from your D Level for a chart (displayed for both played and unplayed charts).
+- **Below expected:** Played charts at 70%+ of your level where you're furthest under Expected, a good list of replays
+- **Gain at Expected / D Level gain:** Estimated increase to your D Level if a specific result improves
 
 ## D Level compared to osu!'s pp
 
@@ -72,7 +78,7 @@ If you've played **osu!**, you'll be familiar with **performance points (pp)**. 
 
 **D Level is a moving measurement:** A fitted estimate based on best recorded results, on the same D scale from fretwork. Playing more can raise it, but typically just makes the estimate more certain. One excellent play barely moves it, easy charts stop counting once you've outgrown them, and it falls whenever new results come in below what it expects.
 
-D Level is a bit more comparable to Etterna's skill rating. Chart difficulty (MSD) and player rating share the same scale, accuracy is the measure of performance, and your rating is found by searching for a level that fits your best results. The main difference is that Etterna's fit excludes results below a threshold, meaning it can't really go down. D Level counts results on both sides of the fit so new plays can drop your Level.
+D Level is a bit more comparable to **Etterna's skill rating.** Chart difficulty (MSD) and player rating share the same scale, accuracy is the measure of performance, and your rating is found by searching for a level that fits your best results. The main difference is that Etterna's fit excludes results below a threshold, meaning it can't really go down. D Level counts results on both sides of the fit so new charts can drop your Level.
 
 ## Limitations
 
