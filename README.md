@@ -12,8 +12,12 @@ This tool isn't affiliated with Clone Hero, YARG or their developers. Chart, Mid
 
 ## 1. Setup
 
-1. Install **Python** and required libraries using `pip install -r requirements.txt` or `install_libraries.bat`: numpy, pandas, openpyxl, mido, tqdm
-2. Open `settings.py` and set `LIBRARY_PATH` to your song folder: ex. `LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"` (make sure to keep the r and the quotes on Windows!)
+1. Install **Python** and required libraries using `pip install -r requirements.txt` or `install_libraries.bat`:
+
+    numpy, pandas, openpyxl, mido, tqdm
+3. Open `settings.py` and set `LIBRARY_PATH` to your song folder:
+
+   ex. `LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"` (make sure to keep the r and the quotes on Windows!)
 
 Score files should be located automatically on Windows, Mac, and Linux.
 
@@ -39,7 +43,7 @@ A few new folders & files are created during the initial run. Keep your snapshot
 | `caches/` | The library caches & any parsing errors |
 | `reports/` | The reports, open them up and review your progress |
 
-**Windows Task Scheduler:** you can create a task that runs `python` with the arguments `-m d_level clonehero` or `-m d_level yarg` with *Start in* set to the script folder to run it on a regular cadence.
+**Windows Task Scheduler:** you can create a task that runs `python` with the arguments `-m d_level clonehero` or `-m d_level yarg` with *Start in* set to the script folder to run updates on a regular cadence.
 
 ## 3. The Report
 
@@ -47,8 +51,8 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 
 | Tab | What it shows |
 | --- | --- |
-| Summary | Headline numbers reflecting your library/play history: Songs, FCs, plays/playtime, and D Level, as well as some tables tracking how much of the library is played and how well (stars/note%) |
-| Charts | Same header as summary, but with graphs describing D Level change over time, as well as library performance/completion |
+| Charts | Summary header, with a graph describing D Level change over time, plus some library performance/completion graphs |
+| Summary | Summary numbers with some tables tracking how much of the library is played and how well (stars/note%) |
 | Session | What changed in the most recent snapshot song by song & through D Level, if below Expert will also let you know when you're ready to move up a level |
 | Targets (at Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
 | Target (below Expert) | **Step up to [next level]:** 15 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level reaches the typical (median) official chart at your current level |
