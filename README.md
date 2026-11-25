@@ -4,6 +4,8 @@ A report builder that tracks 5-Fret Guitar skill progress over time in **Clone H
 
 ![Report Example](_graphs/reportexample.png)
 
+[Explainer Video](https://www.youtube.com/watch?v=jjli-x-4Pcw)
+
 The tracker reads your song library using a modified version of [fretwork](https://github.com/Staycation44/fretwork), your game's score files using custom parsers, fits scores against difficulty using a simple model, and writes a spreadsheet with the results.
 
 **D Level** = The D rating of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
