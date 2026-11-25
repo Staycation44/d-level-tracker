@@ -2,9 +2,9 @@
 
 A report builder that tracks 5-Fret Guitar skill progress over time in **Clone Hero** & **YARG** using [fretwork](https://github.com/Staycation44/fretwork)'s D difficulty ratings to calculate a player's **D Level**, estimating typical performance against score history for a given song library.
 
-![Report Example](_graphs/reportexample.png)
-
 [Explainer Video](https://www.youtube.com/watch?v=jjli-x-4Pcw)
+
+![Report Example](_graphs/reportexample.png)
 
 The tracker reads your song library using a modified version of [fretwork](https://github.com/Staycation44/fretwork), your game's score files using custom parsers, fits scores against difficulty using a simple model, and writes a spreadsheet with the results.
 
