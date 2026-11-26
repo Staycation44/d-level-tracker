@@ -10,7 +10,7 @@ The tracker reads your song library using a modified version of [fretwork](https
 
 **D Level** = The D rating of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
 
-This tool isn't affiliated with Clone Hero, YARG or their developers. Chart, Midi, SNG files are supported, yargsongs & rb3cons are excluded from the cache.
+Chart, Midi, & SNG files are supported, yargsongs & rb3cons are excluded from the cache.
 
 ## 1. Setup
 
@@ -54,12 +54,12 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 | Tab | What it shows |
 | --- | --- |
 | Charts | Summary header, with a graph describing D Level change over time, plus some library performance/completion graphs |
-| Summary | Summary numbers with some tables tracking how much of the library is played and how well (stars/note%) |
-| Session | What changed in the most recent snapshot song by song & through D Level, if below Expert will also let you know when you're ready to move up a level |
-| Targets (at Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
+| Summary | Summary header, plus some tables tracking how much of the library is played and how well (data behind the charts) |
+| Session | What changed in the most recent snapshot, if below Expert will also let you know when you're ready to move up a level |
+| Targets (Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
 | Target (below Expert) | **Step up to [next level]:** 15 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level reaches the typical (median) official chart at your current level |
-| Playlists |  **Next up:** 25 unplayed charts around your D Level **Below expected:** 25 played charts furthest below Expected %, replay targets to improve D Level |
-| EMHX Detail | One tab per active level containing the complete library in song rows sorted by D |
+| Playlists |  **Next up:** 25 unplayed charts around your D Level, **Below expected:** 25 played charts furthest below Expected %, replay targets to improve D Level |
+| EMHX Detail | One tab per active level containing the complete library, song rows sorted by D |
 
 ## 4. Settings
 
@@ -68,14 +68,11 @@ Only `LIBRARY_PATH` is required:
 | Setting | What it does |
 | --- | --- |
 | `LIBRARY_PATH` | Your song folder |
+| `YARG_LIBRARY_PATH` | The song folder YARG reads, if it isn't the shared `LIBRARY_PATH` |
 | `SCOREDATA_PATH` | Clone Hero's `scoredata.bin`, if it isn't in the default place |
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
 | `YARG_SCORES_PATH` | YARG's `scores.db`, if it isn't in the default place |
 | `YARG_PROFILE` | The YARG profile(s) to report: `None` for main profile, a single `"Profile"`, a list `["Player1", "Lefty"]`, or `"all"` (every profile w/ enough guitar plays) |
-| `YARG_MIN_PLAYS` | The guitar play count to include a profile in `"all"` (default 20) |
-| `YARG_LIBRARY_PATH` | The song folder YARG reads, if it isn't the shared `LIBRARY_PATH` |
-| `WORKING_LEVEL` | `"auto"` (the level you've been playing), or a specific level |
-| `DETAIL_LEVELS` | Which EMHX levels get a Detail tab: `"auto"`, a specific level, or a list |
 
 ## 5. Third-party credits
 
