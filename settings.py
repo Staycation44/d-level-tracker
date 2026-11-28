@@ -18,7 +18,7 @@ Defaults find each game's scores on a typical install
 
 # Your primary songs folder - set this before updating
 # standard CH library r"C:\Users\<user>\Documents\Clone Hero\Songs"
-LIBRARY_PATH = r"M:\Rhythm Game Songs"
+LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"
 
 
 # -----------
