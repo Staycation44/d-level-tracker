@@ -1,5 +1,5 @@
 """
-INSTRUMENTS: Truncated instrument defitions
+INSTRUMENTS: Truncated instrument definitions
 lead guitar (five-fret), its .mid track names, .chart sections and .mid pitch blocks per level
 song.ini difficulty tag and open-note support (from TheNathannator's GuitarGame_ChartFormats documentation)
 """

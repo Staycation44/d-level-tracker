@@ -3,7 +3,7 @@ SETTINGS: Set your main CH library / a YARG specific library + some other option
 
 UPDATING THE REPORT
 Clone Hero and YARG are separate updates, each with its own report:
-    update_clonehero.bat   OR   python -m d_level clonehero    =>    reports/clonehero_report.xlsx
+    update_cch.bat   OR   python -m d_level clonehero    =>    reports/clonehero_report.xlsx
     update_yarg.bat        OR   python -m d_level yarg         =>    reports/yarg_<profile>_report.xlsx
 
 Only LIBRARY_PATH is required
@@ -45,7 +45,7 @@ SCOREDATA_PATH = None
 # Each profile gets a separate report (reports/yarg_<profile>_report.xlsx)
 YARG_PROFILE = None
 
-# Which YARG build's scores to read - "auto" ( build with recent plays), "nightly", or "release"
+# Which YARG build's scores to read - "auto" (build with recent plays), "nightly", or "release"
 # Standard locations:
 #   Windows  %USERPROFILE%\AppData\LocalLow\YARC\YARG\<build>\scores\scores.db
 #   macOS    ~/Library/Application Support/YARC/YARG/<build>/scores/scores.db

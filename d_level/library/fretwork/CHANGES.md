@@ -1,6 +1,6 @@
 # Changes from fretwork v1.2.3
 
-What changed in the bundled copy fo fretwork (`d_level/library/fretwork/`).
+What changed in the bundled copy of fretwork (`d_level/library/fretwork/`).
 
 Based on [fretwork](https://github.com/Staycation44/fretwork/) v1.2.3 (SysEx open fix), D values & formula are stable, but caching has been modified to focus on Lead 5 Fret Guitar & to add scoring details.
 

@@ -231,7 +231,7 @@ def _basis(fitted):
     v, se = fitted['value'], fitted['se']
     return v * math.exp(-MARGIN * se) if not (math.isnan(v) or math.isnan(se)) else float('nan')
 
-# pre-expert signal to move up EMHX levls, none at expert
+# pre-expert signal to move up EMHX levels, none at expert
 # previous: the fit at the previous snapshot, for Step Up
 def step_up(working, fitted, lives, previous=None):
     if working not in official.STEP_UP:
