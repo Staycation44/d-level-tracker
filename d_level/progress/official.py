@@ -6,9 +6,9 @@ CalcTier is fretwork's tier of a D, about one tier per 20% more D
 Step up tab
 A player is told they are ready for the next level when D level hits the assigned threshold
 The threshold is set at the median D of the current level's official lead guitar charts:
-    Easy to Medium      3.43 D      (was 3.33)
-    Medium to Hard      5.43 D      (was 5.06)
-    Hard to Expert      8.16 D      (was 6.85)
+    Easy to Medium      3.43 D
+    Medium to Hard      5.43 D
+    Hard to Expert      8.16 D
 """
 
 import math
