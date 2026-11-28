@@ -8,7 +8,7 @@ PLAYLISTS: the chart lists built around D level
     Step up             Charts you are expected to be able to hit ~95%, just around and beyond your level
                         only songs charted at your current EMH level are listed, disappears once expert is reached
                         an all-FC record (no D level shown) is read from its floor, the hardest FC's D
-    Below expected      Fully weighted played charts (0.7x D level+) whose result are furthest below Expected
+    Below expected      Played charts (above 0.5x D level) whose results are furthest below Expected
     Next up             Unplayed charts nearest your D level (Expected ~97-98%), easiest first
 """
 
@@ -36,6 +36,16 @@ def _ready_line(level):
 
 def _expected(c, level):
     return d_model.expected(c["D"], level, c.get("notes"))
+
+
+# stored result D (scaled for speed)
+def _play_d(c):
+    return d_model.effective_d(c["D"], c["current"].get("speed"))
+
+
+# a play's fade weight in the fit at this D level
+def _fade_weight(play_d, level):
+    return float(d_model.weights(np.array([math.log(play_d)]), math.log(level))[0])
 
 
 def _row(c):
@@ -150,6 +160,7 @@ def misses_vs_expected(d, notes, pct, fc, speed, level, exact=None):
     return float(mid - (d_model.ANCHOR + d_model.SLOPE * math.log(d / level)))
 
 
+# every played chart the fit still weights), ranked by misses beyond Expected x fade weight
 def below_expected(charts, main, yd, game):
     level = yd.value
     columns = ["Title", "Artist", "Charter", TIER, "D", "Expected", "Now", GAIN]
@@ -158,22 +169,24 @@ def below_expected(charts, main, yd, game):
         return targets.TargetResult(title, "", None, None, pd.DataFrame(), lines=[_no_level_line(yd)],
                                     sections=[], left=0, in_summary=False, kind=targets.PLAYLIST)
     played = [c for c in charts if c["current"] is not None and c["D"] and join.is_full_speed(c["current"])
-              and c["D"] >= d_model.FADE[1] * level]
+              and _fade_weight(_play_d(c), level) > 0]
     gains = _to_expected(yd, main.level)
     rows = []
     for c in played:
         rec = c["current"]
-        gap = misses_vs_expected(c["D"], c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
+        play_d = _play_d(c)
+        gap = misses_vs_expected(play_d, c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
                                  rec.get("pct_exact"))
         if gap is not None and gap > 0:
-            rows.append({**_row(c), "Expected": d_model.expected_text(_expected(c, level)),
+            e = d_model.expected(play_d, level, c.get("notes"))
+            rows.append({**_row(c), "Expected": d_model.expected_text(e),
                          "Now": targets.now_text(rec, game),
                          GAIN: float(gains[c["song_path"]]) if c["song_path"] in gains.index else None,
-                         "_gap": gap})
-    rows.sort(key=lambda r: -r["_gap"])
+                         "_rank": gap * _fade_weight(play_d, level)})
+    rows.sort(key=lambda r: -r["_rank"])
     table = _frame(rows[:TOP], columns)
     return targets.TargetResult(
-        title, f"played charts at {d_model.FADE[1]}x D level or harder", len(played), len(played) - len(rows),
+        title, f"played charts above {d_model.FADE[0]}x D level", len(played), len(played) - len(rows),
         pd.DataFrame(), left=len(rows), in_summary=False, kind=targets.PLAYLIST,
         lines=[f"{len(rows):,} of {len(played):,} results near your level are below Expected"],
         sections=[(f"{len(table)} played charts below your Expected %", table, None)])

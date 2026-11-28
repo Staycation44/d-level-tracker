@@ -9,6 +9,8 @@ D Level is fitted to every chart played (same fit across EMHX levels), based on 
 Low D plays drop out as level rises
 
 CH/YARG: plays less than 1.00x speed don't count
+CH/YARG: plays above 1.00x speed count as a harder chart, D x speed ** 0.8 (d_model.effective_d): the plays table's
+         D is that play's D, chart_D the chart's own
 YARG: every chart's best play counts regardless of engine preset (Summary caption names the profile's main preset)
 
 ALL FCs
@@ -36,6 +38,10 @@ MARGIN = 0.5                                        # std errors taken off D lev
 
 FLOOR_MIN_PLAYS = 10                                # an all-FC record shows a D level (Expert) or fires Step Up @ 10 plays
 
+# the plays table's columns
+PLAY_COLUMNS = ['song_path', 'title', 'artist', 'charter', 'key', 'D', 'chart_D', 'speed', 'notes', 'pct', 'fc',
+                'exact', 'result', 'level']
+
 
 # -----------
 # Plays data
@@ -48,6 +54,13 @@ def left_out_text(entry):
     if speed is not None and not pd.isna(speed) and not join.is_full_speed(entry):
         return f"{result} @{int(speed)}%"
     return None
+
+# a counted result as text, with its speed when above 100%
+def play_text(pct, fc, speed=None):
+    result = d_model.result_text(pct, fc)
+    if speed is not None and not pd.isna(speed) and speed > join.FULL_SPEED:
+        return f"{result} @{int(speed)}%"
+    return result
 
 # a level's charts per plays()
 def chart_rows(live):
@@ -83,13 +96,15 @@ def plays(live, score_file, level, left_out=None):
         seen.add(key)
         fc = bool(entry.get('fc'))
         exact = entry.get('pct_exact')
+        speed = entry.get('speed')
         rows.append({'song_path': path, 'title': title, 'artist': artist, 'charter': charter,
-                     'key': key, 'D': float(d), 'notes': float(notes) if notes is not None and not pd.isna(notes)
-                     else np.nan, 'pct': int(entry['pct']), 'fc': fc,
+                     'key': key, 'D': d_model.effective_d(d, speed), 'chart_D': float(d),
+                     'speed': float(speed) if speed is not None and not pd.isna(speed) else np.nan,
+                     'notes': float(notes) if notes is not None and not pd.isna(notes) else np.nan,
+                     'pct': int(entry['pct']), 'fc': fc,
                      'exact': float(exact) if exact is not None and not pd.isna(exact) else np.nan,
-                     'result': d_model.result_text(entry['pct'], fc), 'level': level})
-    cols = ['song_path', 'title', 'artist', 'charter', 'key', 'D', 'notes', 'pct', 'fc', 'exact', 'result', 'level']
-    return pd.DataFrame(rows, columns=cols).set_index('song_path')
+                     'result': play_text(entry['pct'], fc, speed), 'level': level})
+    return pd.DataFrame(rows, columns=PLAY_COLUMNS).set_index('song_path')
 
 # all EMHX level plays, for uniform fit
 def plays_all(lives, score_file, left_out=None):
@@ -107,9 +122,7 @@ def plays_all(lives, score_file, left_out=None):
             t.index = t['level'] + '|' + t['song_path']
             frames.append(t)
     if not frames:
-        cols = ['song_path', 'title', 'artist', 'charter', 'key', 'D', 'notes', 'pct', 'fc', 'exact', 'result',
-                'level']
-        return pd.DataFrame(columns=cols)
+        return pd.DataFrame(columns=PLAY_COLUMNS)
     return pd.concat(frames)
 
 # D level history, ordered + all-FC record rules
@@ -186,7 +199,7 @@ def moved(before, after, limit=MOVED_ROWS, left_out=None):
         rows.append({'Moved D level': now - d_model.value(reverted),
                      'Level': str(a.get('level', '')).title() or None,
                      'Title': a['title'], 'Artist': a['artist'],
-                     'Charter': a['charter'], 'D': a['D'],
+                     'Charter': a['charter'], 'D': a['chart_D'],
                      'Expected': d_model.expected_text(d_model.expected(a['D'], now, a['notes'])),
                      'Before': b['result'] if b is not None else (left_out or {}).get(path, 'unplayed'),
                      'After': a['result']})
@@ -251,7 +264,7 @@ TREND_COLUMNS = ['Snapshot', 'Level', 'D level', 'Change', 'Plays counted']
 def _same_plays(a, b):
     if len(a) != len(b) or set(a.index) != set(b.index):
         return False
-    cols = ['pct', 'fc', 'exact']
+    cols = ['pct', 'fc', 'exact', 'speed']
     return a[cols].sort_index().fillna(-1).equals(b[cols].sort_index().fillna(-1))
 
 # D level history points (snapshot for CH, day for YARG) -> (label, score file, kind, index in files or None)

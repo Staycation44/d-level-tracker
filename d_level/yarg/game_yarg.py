@@ -94,8 +94,12 @@ def caption(info, level):
 
 # play time
 def plays_and_seconds(score_file, info, length):
-    mine = scores_yarg.plays_of(info['db'].plays, info.get('player'))
+    mine = [p for p in scores_yarg.plays_of(info['db'].plays, info.get('player'))
+            if p.instrument in scores_yarg.INST_CODE]
     return len(mine), sum(length.get(p.sha1, 0.0) * 100 / max(p.speed, 1) for p in mine)
+
+def play_scopes(_score_file):
+    return None
 
 # profile picking: the profiles a run reports -> [name], or [None] for the one with the most guitar plays
 # YARG_PROFILE: None (most plays) / a name / a list of names / or "all" (every named profile with YARG_MIN_PLAYS)

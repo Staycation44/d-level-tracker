@@ -15,6 +15,8 @@ Clone Hero specifics:
 
 The unanalyzed table gets the same MD5 keys
 
+PLAYS: scoredata.bin keeps one play count per song, across every instrument and level (play_scopes)
+
 SNAPSHOTS: compressed copies of CH's score file (scoredata.bin), per session
 Named by the score file's modified time, so a run with no new plays writes nothing
 
@@ -59,6 +61,13 @@ def plays_and_seconds(score_file, _info, length):
         return 0, 0.0
     return (sum(s.plays for s in score_file.songs),
             sum(s.plays * length.get(s.key, 0.0) for s in score_file.songs))
+
+# in CH play count covers every instrument and level
+# defines so Session can tell when a play count rises an OOS inst
+def play_scopes(score_file):
+    if score_file is None:
+        return {}
+    return {s.key: {(e.code, e.difficulty) for e in s.entries} for s in score_file.songs}
 
 # No profiles stored in scoresbin/ext for ch
 def profiles(_settings, _score_path, _paths):

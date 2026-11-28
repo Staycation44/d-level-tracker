@@ -92,7 +92,7 @@ class ReportData:
     your_d: level_fit.DLevel
     passed: int = None              # completed charts
     progress: Progress = None       # targets and the session
-    playtime: dict = None           # {plays, hours}: lifetime, every instrument and level (playtime)
+    playtime: dict = None           # {plays, hours}: lifetime, every inst & level (playtime)
     details: dict = None            # {level: detail frame}, one per Detail tab, in level order
 
     @property

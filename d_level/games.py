@@ -33,7 +33,9 @@ HOOKS = (
     "history_days",             # (info, score_file) -> [(when, ScoreFile)] between snapshots, or ()
     "caption",                  # (info, level) -> the game's part of the report caption
     "plays_and_seconds",        # (score_file, info, {key: seconds}) -> lifetime plays and playtime
-)
+    "play_scopes",              # (score_file) -> {song key: {(instrument code, level index)}} 
+    )                           # CH counts plays per song / YARG counts instrument/chart combo
+
 # Game.scoring (scoring_ch / scoring_yarg): the scoring rules the report reads
 SCORING = (
     "next_star_gap",            # (detail row) -> points to the next star, or None

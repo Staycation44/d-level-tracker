@@ -8,7 +8,7 @@ Each song in the library that changed gets one row:
     Stars up            +star(s) in current snap vs previous
     Accuracy up         +% in current snap vs previous
     Score up            +score in current snap vs previous
-    No new best         play count increase, but no better stars/accuracy/score recorded
+    No new best         play count increase, but no better stars/accuracy/speed/score recorded
 
 WORKING LEVEL: the EMHX level you've been playing, which the report follows
 
@@ -72,16 +72,28 @@ def changes(before, after):
     return sorted(out, key=KINDS.index)
 
 
-def compare(joined, before_file, after_file, game):
+# help exclude OOS plays
+def other_parts(scopes, key, level):
+    if scopes is None or not key:
+        return False
+    own = (score_model.LEAD, LEVELS.index(level))
+    parts = set().union(*(s.get(key, set()) for s in scopes))
+    return bool(parts - {own})
+
+
+def compare(joined, before_file, after_file, game, scopes=None):
     level = joined.level
     b_scores = join.scope_scores(before_file, level)
     a_scores = join.scope_scores(after_file, level)
     rows = []
     for row in joined.live.to_dict("records"):
         key = (row["key"], row["key_alt"])
-        before = targets.rec(join.pick(b_scores, *key)[0])
-        after = targets.rec(join.pick(a_scores, *key)[0])
+        b_entry, b_key = join.pick(b_scores, *key)
+        a_entry, a_key = join.pick(a_scores, *key)
+        before, after = targets.rec(b_entry), targets.rec(a_entry)
         found = changes(before, after)
+        if found == ["No new best"] and other_parts(scopes, a_key or b_key, level):
+            continue
         if not found:
             continue
         rows.append({
@@ -105,7 +117,9 @@ def _counts(df):
 
 # every level's changes, most notable first, then the higher level, then the harder chart
 def compare_all(joins, before_file, after_file, game):
-    frames = [f for f in (compare(j, before_file, after_file, game) for j in joins) if not f.empty]
+    after_scopes = game.hooks.play_scopes(after_file)
+    scopes = None if after_scopes is None else (game.hooks.play_scopes(before_file) or {}, after_scopes)
+    frames = [f for f in (compare(j, before_file, after_file, game, scopes) for j in joins) if not f.empty]
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=COLUMNS + ["_order", "_level"])
     if not df.empty:
         df = df.sort_values(["_order", "_level", "D"], ascending=[True, False, False], kind="stable")

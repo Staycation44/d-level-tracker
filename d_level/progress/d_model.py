@@ -28,6 +28,17 @@ AT D LEVEL 20:
 - A song @ 12 D counts 54%
 - A song @ 10 or less D counts 0%
 
+SPEED
+A play above 100% speed counts as a harder chart:
+
+    D = (N + V) x COV x STAM: 
+        N and V are per-second rates, scale with speed  
+        COV doesn't change
+        STAM = duration ** 0.20, need to be downscaled to account for the new speed
+
+So  D is scalled as D x (speed / 100) ** SPEED_EXP (effective_d)
+
+Plays below 100% speed aren't used for the fit
 
 GAME DIFFERENCES
 Clone Hero keeps only whole percents (rounded down), so each result is read as a range based on NoteCount
@@ -51,11 +62,19 @@ _LO, _HI = math.log(0.5), math.log(500.0)     # D level search range (ln D)
 FADE = (0.5, 0.7)                             # linear scale of contribution from 0% @ 0.5x D Level to 100% at 0.7x D Level
 ROUNDS = 60                                   # the most times the fit is re-weighted by the fade before giving up
 DAMP_AFTER = 20                               # from this round on each step goes halfway, which settles a fit that was flipping
+SPEED_EXP = 0.8                               # D x speed ** 0.8 (1 - STAM 0.20)
 
 
 # --------------
 # D Level model
 # --------------
+
+# a play's D: the chart's D, raised for a play above 100% speed
+def effective_d(d, speed=None):
+    if speed is None or pd.isna(speed) or float(speed) <= 100:
+        return float(d)
+    return float(d) * (float(speed) / 100) ** SPEED_EXP
+
 
 def _one_note(notes):
     notes = np.asarray(notes, dtype=float)
