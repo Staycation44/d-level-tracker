@@ -41,7 +41,8 @@ from d_level.library.fretwork.functions.library_walk import walk_library
 #   3  dropped retrieval codes, and other fretwork specifics
 #   4  drop caching artifacts, BREs added for YARG scoring accuracy
 #   5  tempos and time signatures dropped (missed artifacts)
-CACHE_VERSION = 5
+#   6  song.ini sustain_cutoff_threshold fix
+CACHE_VERSION = 6
 
 NAMES = {"song.ini", "notes.chart", "notes.mid"}  # the files the build reads, for fingerprint
 EXTS = {".sng"}

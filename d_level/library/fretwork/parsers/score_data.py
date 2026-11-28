@@ -4,8 +4,8 @@ SCORE_DATA: the raw data a scoring model needs, shared by the chart and midi par
 
 import numpy as np
 
-# song.ini setting the scoring models needs
-SETTING_TAGS = "sustain_cutoff_threshold"
+# song.ini setting(s) the scoring models need
+SETTING_TAGS = ("sustain_cutoff_threshold",)
 
 # song res & settings tag
 def chart_settings(resolution, ini):
