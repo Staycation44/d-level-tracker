@@ -168,21 +168,22 @@ def below_expected(charts, main, yd, game):
     if math.isnan(level):
         return targets.TargetResult(title, "", None, None, pd.DataFrame(), lines=[_no_level_line(yd)],
                                     sections=[], left=0, in_summary=False, kind=targets.PLAYLIST)
-    played = [c for c in charts if c["current"] is not None and c["D"] and join.is_full_speed(c["current"])
-              and _fade_weight(_play_d(c), level) > 0]
+    weighted = [(c, _fade_weight(_play_d(c), level)) for c in charts
+                if c["current"] is not None and c["D"] and join.is_full_speed(c["current"])]
+    played = [(c, w) for c, w in weighted if w > 0]
     gains = _to_expected(yd, main.level)
     rows = []
-    for c in played:
+    for c, weight in played:
         rec = c["current"]
         play_d = _play_d(c)
-        gap = misses_vs_expected(play_d, c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
+        gap =misses_vs_expected(play_d, c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
                                  rec.get("pct_exact"))
         if gap is not None and gap > 0:
             e = d_model.expected(play_d, level, c.get("notes"))
             rows.append({**_row(c), "Expected": d_model.expected_text(e),
                          "Now": targets.now_text(rec, game),
                          GAIN: float(gains[c["song_path"]]) if c["song_path"] in gains.index else None,
-                         "_rank": gap * _fade_weight(play_d, level)})
+                         "_rank": gap * weight})
     rows.sort(key=lambda r: -r["_rank"])
     table = _frame(rows[:TOP], columns)
     return targets.TargetResult(
