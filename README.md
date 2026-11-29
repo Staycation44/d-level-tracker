@@ -10,7 +10,7 @@ The tracker reads your song library using a modified version of [fretwork](https
 
 **D Level** = The D rating of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
 
-Chart, Midi, & SNG files are supported, yargsongs & rb3cons are excluded from the cache.
+Chart, Midi, .sng & rb3con files are supported, yargsongs are excluded from the cache.
 
 ## 1. Setup
 
@@ -82,7 +82,9 @@ Only `LIBRARY_PATH` is required:
 | coolcarp's [clonehero-score-exporter](https://github.com/coolcarp/clonehero-score-exporter) | GPL-3.0 | Describes an older shape of Clone Hero's `scoredata.bin`. No code was directly reused, this project's score parser was written for the current file format and use case. |
 | [TheNathannator/GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats) | CC0 1.0 | The `.chart`, `.mid` and `song.ini` format reference behind fretwork's parsers |
 | [mdsitton/SngFileFormat](https://github.com/mdsitton/SngFileFormat) | MIT | The `.sng` container spec behind `sng_parser.py` |
-| [YARC-Official/YARG](https://github.com/YARC-Official/YARG) & [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring & star rules, and how it handles BREs. No code from either is included: everything here adapted from reading the source / documentation |
+| [YARC-Official/YARG](https://github.com/YARC-Official/YARG) & [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring & star rules, and how it handles BREs. Also compared for songs.dta guitar diff thresholds. No code from either is included: everything here adapted from reading the source / documentation |
+| [arkem/py360](https://github.com/arkem/py360) | BSD 2-Clause | The STFS block-address math in `rb3con_parser.py` is adapted from py360's `stfs.py`; its copyright notice and license are reproduced in that file |
+| The [Free60 project](https://free60.org/System-Software/Formats/STFS/)'s STFS documentation | Unk | The CON (STFS) package layout behind `rb3con_parser.py`, as credited by py360 |
 
 ## 6. License
 
