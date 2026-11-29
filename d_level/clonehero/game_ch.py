@@ -33,11 +33,17 @@ import sys
 from d_level import score_model
 from d_level.clonehero import scores_ch
 from d_level.errors import LevelError, MissingInputError
+from d_level.library import table
 from d_level.progress import join
 from d_level.score_model import Snapshot, us_stamp
 
+GAME = "clonehero"
+
+
 # read library and unanalyzed tables, copy CH columns into the view, return both as keyed dfs
+# Rock Band song formats (rb3cons, extracted packs) excluded
 def library_view(library, unanalyzed):
+    library, unanalyzed = table.rows_for_game(library, GAME), table.rows_for_game(unanalyzed, GAME)
     df = join.keyed(library, "md5", "md5_alt", as_str=False)
     df["base_score"] = df.get("clonehero_base_score")
     for k in (3, 4, 5, 6, 7):

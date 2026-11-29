@@ -14,9 +14,8 @@ working/state.json records each cache, and is what decides whether to rebuild:
 
     sha256          pkl only opened when its SHA-256 matches state.json
     cache_version   version when built, any other version triggers a rebuild
-    fingerprint     the relative path, size and modified time of every song.ini, notes.chart, notes.mid, and .sng
-                    taken just before the build, a different fingerprint means the library changed
-                    walked the same way the build walks (library_walk), so both see the same folders
+    fingerprint     the relative path, size and modified time of every song.ini, notes.chart, notes.mid, 
+                    .sng, songs.dta, other .mid (extracted Rock Band packs) and possible RB3 CON package
 
     Step 1 of each update (update.py), when the library changes
     running python -m d_level clonehero --rebuild forces a rebuild of the cache
@@ -34,6 +33,7 @@ import pickle
 from d_level.config import PATHS
 from d_level.errors import LevelError
 from d_level.library.fretwork.functions.library_walk import walk_library
+from d_level.library.fretwork.parsers import rb3con_parser
 
 # Cache version history:
 #   1  MD5 + SHA-1 checksums of every notes file - align to games +scoring/note state data
@@ -42,10 +42,11 @@ from d_level.library.fretwork.functions.library_walk import walk_library
 #   4  drop caching artifacts, BREs added for YARG scoring accuracy
 #   5  tempos and time signatures dropped (missed artifacts)
 #   6  song.ini sustain_cutoff_threshold fix
-CACHE_VERSION = 6
+#   7  Rock Band song formats (rb3con, unpacked dtas), note times stored as float32 (cache size reduction)
+CACHE_VERSION = 7
 
-NAMES = {"song.ini", "notes.chart", "notes.mid"}  # the files the build reads, for fingerprint
-EXTS = {".sng"}
+NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta"}  # the files the build reads, for fingerprint
+EXTS = {".sng", ".mid"}
 
 
 class BuildError(LevelError):
@@ -66,7 +67,7 @@ def song_files(search_path):
         dirnames.sort()
         for name in sorted(filenames):
             low = name.lower()
-            if low in NAMES or os.path.splitext(low)[1] in EXTS:
+            if low in NAMES or os.path.splitext(low)[1] in EXTS or rb3con_parser.is_candidate(low):
                 yield pathlib.Path(dirpath, name)
 
 
@@ -84,7 +85,7 @@ def fingerprint(search_path):
         digest.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
         files += 1
         low = path.name.lower()
-        songs += low == "song.ini" or low.endswith(".sng")
+        songs += low == "song.ini" or low.endswith(".sng") or rb3con_parser.is_rb3con_filename(low)
     return {"files": files, "songs": songs, "digest": digest.hexdigest()}
 
 
@@ -165,7 +166,8 @@ def build(library, search_path, paths=PATHS, verbose=False, quiet=False):
         pickle.dump(built, f, protocol=pickle.HIGHEST_PROTOCOL)
     tmp.replace(cache_path)
     entry = {"sha256": sha256_file(cache_path), "built_at": datetime.datetime.now().isoformat(timespec="seconds"),
-             "search_path": str(search_path), "cache_version": CACHE_VERSION, "fingerprint": taken}
+             "search_path": str(search_path), "cache_version": CACHE_VERSION, "fingerprint": taken,
+             "songs": len(built["songs"])}     # songs actually cached (the fingerprint can't count songs inside packages)
     data = _read(paths)
     data["libraries"][library] = entry
     _write(data, paths)

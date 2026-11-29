@@ -17,6 +17,7 @@ Columns
     Clone Hero   clonehero_base_score, clonehero_score_3-7, clonehero_fc_no_sp, clonehero_fc_no_sp_stars, clonehero_solo_bonus_max
     YARG         yarg_note_count (excl BRE notes), yarg_base_score, yarg_fc_no_sp, yarg_score_1-5, yarg_score_gold
     provenance   cache_sha256
+    games        the games that load the song: 'clonehero yarg', or 'yarg' (rb3con, extracted packs)
 
 Each game reads the table through its own view using the game specific values
 
@@ -57,11 +58,27 @@ SHARED_COLS = [
     "song_tier",
     *SCORE_COLS,
     "cache_sha256",
+    "games",
 ]
 
 FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
 UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt",
-                      "title", "artist", "charter", "reason", "error", "message"]
+                      "title", "artist", "charter", "reason", "error", "message", "games"]
+
+# the games that load a song
+ALL_GAMES = "clonehero yarg"
+CONTAINER_GAMES = {"rb3con": "yarg", "rbdta": "yarg"}
+
+
+def games_for(song):
+    return CONTAINER_GAMES.get(song.get("container"), ALL_GAMES)
+
+
+# a game's rows of the library / unanalyzed table (a table without the column is every game's)
+def rows_for_game(df, game):
+    if "games" not in df.columns:
+        return df
+    return df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names)]
 
 # why a song has no row
 NO_PART, UNREADABLE, PARSE_FAILED = "No part", "Unreadable file", "Parse failed"
@@ -163,7 +180,7 @@ def unanalyzed(built, analyzed_paths):
         return {"song_path": song_path, "level": level,
                 "md5": md5s[0], "md5_alt": md5s[1], "sha1": sha1s[0], "sha1_alt": sha1s[1],
                 "title": meta.get("Name"), "artist": meta.get("Artist"), "charter": meta.get("Charter"),
-                "reason": reason, "error": error, "message": message}
+                "reason": reason, "error": error, "message": message, "games": games_for(song)}
 
     out = []
     for level in LEVELS:
@@ -227,6 +244,7 @@ def analyze(built, cache_entry, n_workers=1):
                 "D": nvcov["D"], "remap_diff": remap, "song_tier": tier,
                 **parts[song_path][level],
                 "cache_sha256": cache_entry.get("sha256", ""),
+                "games": games_for(song),
             })
 
 
@@ -263,7 +281,8 @@ def _write(path, columns, rows):
 
 def read_library(path):
     df = pd.read_csv(path, dtype={'md5': str, 'md5_alt': str, 'sha1': str, 'sha1_alt': str,
-                                  'ini_diff': str, 'release': str, 'title': str, 'artist': str, 'charter': str})
+                                  'ini_diff': str, 'release': str, 'title': str, 'artist': str, 
+                                  'charter': str, 'games': str})
     for col in ('title', 'artist', 'charter', 'release'):
         df[col] = df[col].fillna('')
     return df

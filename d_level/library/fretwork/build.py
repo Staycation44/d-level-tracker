@@ -6,10 +6,15 @@ The library is walked once, following symlinked / junctioned folders (each real 
 
 A folder with both notes.mid and notes.chart uses the midi, with the chart as a fallback if the midi can't be parsed
 .sng containers are unpacked in memory / .yargsong (encrypted) is counted but not read
-rb3con dropped in this build for simplicity
+Rock Band songs (YARG only, Clone Hero doesn't load them):
+- RB3 CON packages (rb3con_parser): found by a _rb3con / .rb3con name or by their STFS magic
+- extracted CONs (dta_parser): a songs.dta in a folder named songs, with a folder + .mid per song
+  their songs are keyed '{package or songs.dta path}::{song id}' and carry container = 'rb3con' / 'rbdta'
+  update / upgrade midis (songs_updates, songs_upgrades) aren't read, so YARG keys an updated song differently
 
 Additions to each cached song:
 - checksums (MD5 for Clone Hero, 'sha1:'-prefixed SHA-1 for YARG),
+- container ('rb3con' / 'rbdta' for Rock Band songs, None for song folders and .sng),
 - chart_settings (resolution and the song.ini sustain cutoff), timing,
 - per lead guitar level the score data (ticks, sustains, Star Power, solos, Big Rock Endings)
 
@@ -25,7 +30,9 @@ from d_level.library.fretwork.functions import instruments, library_walk
 from d_level.library.fretwork.parsers import (
     chart_parser,
     ini_parser,
+    dta_parser,
     mid_parser,
+    rb3con_parser,
     sng_parser,
 )
 
@@ -51,7 +58,7 @@ WARNING_KINDS = frozenset({
 
 
 def scan_library(search_path):
-    ini_files, chart_files, mid_files, sng_files = [], [], [], []
+    ini_files, chart_files, mid_files, sng_files, rb3con_files, dta_files = [], [], [], [], [], []
     unsupported = {ext: 0 for ext in UNSUPPORTED_EXTS}
     ini_dirs, note_dirs = set(), set()
 
@@ -67,18 +74,26 @@ def scan_library(search_path):
             elif key == _MID_NAME:
                 mid_files.append(pathlib.Path(dirpath, name))
                 note_dirs.add(dirpath)
+            elif dta_parser.is_rb_pack_dta(dirpath, name):
+                dta_files.append(pathlib.Path(dirpath, name))
+            elif rb3con_parser.is_rb3con_filename(name):
+                rb3con_files.append(pathlib.Path(dirpath, name))
             else:
                 ext = os.path.splitext(name)[1].lower()
                 if ext in SNG_EXTS:
                     sng_files.append(pathlib.Path(dirpath, name))
                 elif ext in unsupported:
                     unsupported[ext] += 1
+                elif rb3con_parser.sniff_rb3con(os.path.join(dirpath, name), ext):
+                    rb3con_files.append(pathlib.Path(dirpath, name))
 
     return {
         'ini': ini_files,
         'chart': chart_files,
         'mid': mid_files,
         'sng': sng_files,
+        'rb3con': rb3con_files,
+        'dta': dta_files,
         'no_ini_folders': len(note_dirs - ini_dirs),
         'unsupported': unsupported,
     }
@@ -134,7 +149,10 @@ def _meta(row):
 
 
 def error_song_key(label):
-    path = pathlib.Path(str(label).split('!')[0])
+    label = str(label).split('!')[0]
+    if '::' in label:               # RB song: '{package or songs.dta path}::{song id}'
+        return label
+    path = pathlib.Path(label)
     if path.name.lower() in (_INI_NAME, _CHART_NAME, _MID_NAME):
         path = path.parent
     return str(path.resolve())
@@ -161,11 +179,18 @@ def build_cache(search_path, errors_path=None):
         scan['sng'], errors)
     ini_rows.update(sng_ini_rows)
 
+    rb3con_rows, rb3con_streams, rb3con_failed, rb3con_bad = rb3con_parser.rb3con_loop(scan['rb3con'], errors)
+    dta_rows, dta_streams, dta_failed, dta_bad = dta_parser.dta_loop(scan['dta'], errors)
+    ini_rows.update(rb3con_rows)
+    ini_rows.update(dta_rows)
+
     if not ini_rows:
         raise ValueError(f"No parseable song files found under {search_path}")
 
     note_index = build_note_index(scan, errors)
     note_index.update(sng_note_streams)
+    note_index.update(rb3con_streams)
+    note_index.update(dta_streams)
     folder_checksums = notes_checksums(scan, errors)
 
     songs = {}
@@ -200,6 +225,7 @@ def build_cache(search_path, errors_path=None):
             'song_path': song_path,
             'meta': _meta(ini_row),
             'source_format': stream['source_format'],
+            'container': stream.get('container'),
             'instruments': song_instruments,
             'checksums': stream.get('checksums') or folder_checksums.get(song_path, {}),
             'chart_settings': stream.get('chart_settings'),
@@ -223,6 +249,25 @@ def build_cache(search_path, errors_path=None):
             'errors': errors_by_song.get(song_path, []),
         }
 
+    # Rock Band songs that failed inside a package that opened, or packages that couldn't be read at all
+    for container, failed in ((rb3con_parser.CONTAINER, rb3con_failed), (dta_parser.CONTAINER, dta_failed)):
+        for song_path, meta_row in failed.items():
+            if song_path not in songs:
+                unparsed[song_path] = {'song_path': song_path, 'meta': _meta(meta_row), 'checksums': {},
+                                       'container': container, 'errors': errors_by_song.get(song_path, [])}
+    for package in rb3con_bad:
+        meta_row, checksums = rb3con_parser.rb3con_unparsed(package)
+        if meta_row is not None:
+            unparsed[package] = {'song_path': package, 'meta': _meta(meta_row), 'checksums': checksums,
+                                 'container': rb3con_parser.CONTAINER,
+                                 'errors': errors_by_song.get(error_song_key(package), [])}
+    for package in dta_bad:
+        unparsed[package] = {'song_path': package,
+                             'meta': {'Name': str(pathlib.Path(package).parent.parent.name), 'Artist': 'unk',
+                                      'Charter': 'unk', 'Release': 'Custom', 'Difficulty': {}},
+                             'checksums': {}, 'container': dta_parser.CONTAINER,
+                             'errors': errors_by_song.get(error_song_key(package), [])}
+
     built = {'songs': songs, 'unparsed': unparsed}
 
     failures = [row for row in errors if not is_warning(row)]
@@ -232,6 +277,10 @@ def build_cache(search_path, errors_path=None):
     print(f"    Song.ini count        {folder_ini_count}")
     if scan['sng']:
         print(f"    .sng count            {len(scan['sng'])}")
+    if scan['rb3con']:
+        print(f"    rb3con count          {len(scan['rb3con'])} ({len(rb3con_rows)} songs)")
+    if scan['dta']:
+        print(f"    songs.dta count       {len(scan['dta'])} ({len(dta_rows)} songs)")
     if scan['no_ini_folders']:
         print(f"    Chart/mid, no ini     {scan['no_ini_folders']}")
     for ext, count in scan['unsupported'].items():

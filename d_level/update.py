@@ -65,6 +65,15 @@ def summary_lines(result):
             lines.append("  This session: " + ", ".join(f"{n} {k[0].lower() + k[1:]}" for k, n in moved.items()))
     return lines
 
+# songs in the cache: the count recorded at build, else the fingerprint's song files (caches <v7)
+def _song_count(entry, current):
+    return (entry or {}).get("songs", current["songs"])
+
+# songs this game loads that couldn't be read, each counted once (unanalyzed.csv has a row per level)
+def _unreadable_songs(game, library, paths):
+    df = table.rows_for_game(table.read_unanalyzed(paths.table("unanalyzed", library)), game.key)
+    return df.loc[df["reason"].isin((table.UNREADABLE, table.PARSE_FAILED)), "song_path"].nunique()
+
 # song cache + library table, up to date
 def prepare(game, rebuild=False, settings=None, paths=PATHS, build_fn=cache.build, verbose=False, quiet=False):
     say = (lambda *a: None) if quiet else print
@@ -85,13 +94,13 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, build_fn=cache.buil
         say(f"Building the song cache ({reason}) ...")
         began = time.time()
         try:
-            build_fn(library, library_folder, paths, verbose=verbose, quiet=quiet)
+            built = build_fn(library, library_folder, paths, verbose=verbose, quiet=quiet)
         except cache.BuildError as exc:
             raise cache.BuildError(f"\n{exc}\n") from exc
-        say(f"  {current['songs']:,} songs cached in {_elapsed(began)}")
+        say(f"  {_song_count(built, current):,} songs cached in {_elapsed(began)}")
         steps.append("build")
     else:
-        say(f"Library unchanged ({current['songs']:,} songs)")
+        say(f"Library unchanged ({_song_count(cache.recorded(library, paths), current):,} songs)")
 
     # Analyze/Table: library csv
     latest = cache.recorded(library, paths)
@@ -100,7 +109,7 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, build_fn=cache.buil
         say("Analyzing charts ...")
         began = time.time()
         _path, _flags, summary = table.run(library, paths=paths, quiet=not verbose)
-        unread = summary["unanalyzed"].get(table.UNREADABLE, 0) + summary["unanalyzed"].get(table.PARSE_FAILED, 0)
+        unread = _unreadable_songs(game, library, paths)
         say(f"  {summary['rows']:,} charts in {_elapsed(began)}"
             + (f" ({unread:,} songs couldn't be read - see working/{paths.table('unanalyzed', library).name})"
                if unread else ""))
