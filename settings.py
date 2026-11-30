@@ -3,7 +3,7 @@ SETTINGS: Set your main CH library / a YARG specific library + some other option
 
 UPDATING THE REPORT
 Clone Hero and YARG are separate updates, each with its own report:
-    update_cch.bat   OR   python -m d_level clonehero    =>    reports/clonehero_report.xlsx
+    update_ch.bat   OR   python -m d_level clonehero    =>    reports/clonehero_report.xlsx
     update_yarg.bat        OR   python -m d_level yarg         =>    reports/yarg_<profile>_report.xlsx
 
 Only LIBRARY_PATH is required
