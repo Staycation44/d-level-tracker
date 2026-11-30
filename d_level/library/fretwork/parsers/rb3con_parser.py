@@ -46,6 +46,7 @@ NON_CON_EXTS = frozenset({
     '.sng', '.yargsong', '.zip', '.rar', '.7z', '.exe', '.dll',
     '.dtb', '.hdr', '.ark', '.vgs', '.voc', '.milo_ps2', '.bmp_ps2', '.png_ps2', '.fac', '.icn', '.ipu', '.dtx',
     '.milo_xbox', '.png_xbox', '.pan', '.edat', '.csv', '.pkl', '.db', '.bin', '.gz',
+    '.milo_ps3', '.png_ps3',
 })
 
 

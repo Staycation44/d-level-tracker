@@ -10,7 +10,7 @@ The tracker reads your song library using a modified version of [fretwork](https
 
 **D Level** = The D rating of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
 
-Chart, Midi, .sng & rb3con files are supported, yargsongs are excluded from the cache.
+Chart, Midi, .sng, rb3con, extracted con & pkg files are supported, yargsongs are excluded from the cache.
 
 ## 1. Setup
 
