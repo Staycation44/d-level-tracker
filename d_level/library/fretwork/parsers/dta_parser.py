@@ -6,6 +6,7 @@ An extracted CON (what YARG loads as an "unpacked" CON) is a songs.dta in a fold
     <pack>/songs/<shortname>/<shortname>.mid
 
 PS3 packages (.pkg) use the same layout, with .mid.edat
+thanks to Supersonicboss1 for getting this started!
 
 Only that layout is read: a songs.dta anywhere else (unpacked GH2 ARKs, Onyx DIY config/ folders) is skipped
 
