@@ -3,7 +3,7 @@ SETTINGS: Set your main CH library / a YARG specific library + some other option
 
 UPDATING THE REPORT
 Clone Hero and YARG are separate updates, each with its own report:
-    update_cch.bat   OR   python -m d_level clonehero    =>    reports/clonehero_report.xlsx
+    update_ch.bat   OR   python -m d_level clonehero    =>    reports/clonehero_report.xlsx
     update_yarg.bat        OR   python -m d_level yarg         =>    reports/yarg_<profile>_report.xlsx
 
 Only LIBRARY_PATH is required
@@ -18,7 +18,7 @@ Defaults find each game's scores on a typical install
 
 # Your primary songs folder - set this before updating
 # standard CH library r"C:\Users\<user>\Documents\Clone Hero\Songs"
-LIBRARY_PATH = r"M:\Rhythm Game Songs"
+LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"
 
 
 # -----------

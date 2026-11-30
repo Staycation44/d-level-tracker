@@ -67,7 +67,7 @@ Because of the slope, the model can essentially run in reverse to use your level
 
 This shows up in the Report in a few ways:
 - **Expected Result:** The accuracy % predicted from your D Level for a chart (displayed for both played and unplayed charts).
-- **Below expected:** Played charts at 50%+ of your level where you're furthest under Expected, a good list of replays
+- **Below expected:** Played charts ≥50% of your level where you're furthest under Expected, a good list of replays
 - **Gain at Expected / D Level gain:** Estimated increase to your D Level if a specific result improves
 
 ## D Level compared to osu!'s pp
