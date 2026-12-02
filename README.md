@@ -19,8 +19,8 @@ Chart, Midi, .sng, rb3con, extracted con & pkg files are supported, yargsongs ar
     numpy, pandas, openpyxl, mido, tqdm
 2. The tracker reads the song folders & score files from CH & YARG's default paths, so for standard installs no changes are needed to `settings.py`
 
-If you have a portable or non-standard install, `settings.py` requires a couple thigns:
-- `CH_PORTABLE_PATH`: the protable install location or the Clone Hero folder holding `settings.ini` if your Documents folder has moved
+If you have a portable or non-standard install, `settings.py` requires a couple things:
+- `CH_PORTABLE_PATH`: the portable install location or the Clone Hero folder holding `settings.ini` if your Documents folder has moved
 - `YARG_DATA_PATH`: YARG's data folder (holding `settings.json` and `scores`) - YARG's "Open Persistent Data Path" button opens it
 
 This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the code to overwrite your library diff tags to display CalcTier in-game, which definitely makes using the tracker easier, but isn't required. Don't worry, it doesn't break leaderboards in CH (they use an MD5 hash of the notes file to confirm charts for validity, not song.ini data).
