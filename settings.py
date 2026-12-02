@@ -5,10 +5,11 @@ Clone Hero and YARG are separate updates, each with its own report:
     update_ch.bat     OR   python -m d_level ch       =>    reports/ch_report.xlsx
     update_yarg.bat   OR   python -m d_level yarg     =>    reports/yarg_<profile>_report.xlsx
 
-Nothing is required: the library is the song folders you've added in Clone Hero and YARG,
-read from each game's own settings, and each game's scores are found where a standard install keeps them
+Nothing is required (unless you have a portable or non-standard install):
+the library pulls song folders you've added in Clone Hero and YARG, read from each game's settings, 
+each game's scores are found where a standard install keeps them
 
-Both updates share one song cache - each report covers the songs in that game's own song folders
+Both updates share one song cache - each report covers the songs in that game's song folders
 """
 
 # ---------
@@ -22,9 +23,7 @@ LIBRARY_GAMES = "both"
 # -----------
 # Clone Hero
 # -----------
-
 # set only when Clone Hero is portable or you have a weird docs location
-
 # None = a standard install:
 #   settings.ini   Documents\Clone Hero (Windows), ~/Clone Hero (macOS), ~/.clonehero (Linux)
 #   scores         %USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero\scoredata.bin (Windows)
@@ -36,7 +35,6 @@ CH_PORTABLE_PATH = None
 # -----
 # YARG
 # -----
-
 # The YARG profile(s) to report:
 #   None = the profile with the most guitar plays
 #   "Player1" = a specific profile in quotes
@@ -75,5 +73,5 @@ WORKING_LEVEL = "auto"
 DETAIL_LEVELS = "auto"
 
 # Read these song folder(s) instead of the ones Clone Hero and YARG list
-# Scores only match songs the games themselves load - leave this None unless testing
+# Scores only match songs the games themselves load - this was for some tests
 OVERRIDE_LIBRARY_PATH = None
