@@ -1,21 +1,23 @@
 """
 UPDATE: the pipeline, inputs -> analysis -> outputs, for one game: run it after a play session, or on a schedule
 
-    python -m d_level clonehero                         # the Clone Hero update (mirrors update_ch.bat)
+    python -m d_level ch                                # the Clone Hero update (mirrors update_ch.bat)
     python -m d_level yarg                              # the YARG update (mirrors update_yarg.bat)
     python -m d_level yarg --profile Player1 Player2    # these YARG profiles, one report each (or --profile all)
-    python -m d_level clonehero --rebuild               # rebuild the song cache even if library state is unchanged
-    python -m d_level clonehero --scores FILE           # report a specific score file (no snapshot)
-    python -m d_level clonehero --level easy            # report this level (default: the working level)
-    python -m d_level clonehero -v                      # the full detailed report
+    python -m d_level ch --rebuild                      # rebuild the song cache even if library state is unchanged
+    python -m d_level ch --scores FILE                  # report a specific score file (no snapshot)
+    python -m d_level ch --level easy                   # report this level (default: the working level)
+    python -m d_level ch -v                             # the full detailed report
     python -m d_level help                              # the command list
 
 This is also the command line: python -m d_level runs main().
 
 STEPS
 1.  song cache: rebuilt on first run, when missing, cache version changes, or the library changed (via fingerprint)
+    the library is the song folders Clone Hero and YARG list (library/folders.py), shared by both updates
 2.  Analysis: analyzes the cache when library table missing, from different cache, missing columns/levels
 3.  Output: writes the spreadsheet to reports/ & saves a snapshot of the score file when it has changed
+    each game's report covers the songs in its own song folders
 
 For >1 YARG profiles (a list or "all") steps 1-2 run once and step 3 runs per profile, printing separate profile-tagged files
 """
@@ -29,11 +31,14 @@ import time
 
 from d_level import __version__, games, report
 from d_level.config import PATHS, load_settings
-from d_level.errors import LevelError, MissingInputError, SetupError
+from d_level.errors import LevelError, MissingInputError
 from d_level.levels import LEVELS
-from d_level.library import cache, table
+from d_level.library import cache, folders, table
 from d_level.progress import session
 from d_level.score_model import us_stamp
+
+# the one library both games share
+LIBRARY = "main"
 
 
 def _elapsed(began):
@@ -65,39 +70,45 @@ def summary_lines(result):
             lines.append("  This session: " + ", ".join(f"{n} {k[0].lower() + k[1:]}" for k, n in moved.items()))
     return lines
 
-# songs in the cache: the count recorded at build, else the fingerprint's song files (caches <v7)
+# songs in the cache: the count recorded at build, else the fingerprint's song files
 def _song_count(entry, current):
     return (entry or {}).get("songs", current["songs"])
 
+# a game's own song folders (None: every song counts for it)
+def _game_roots(game, settings):
+    return folders.library_folders(settings).game_roots.get(game.cli)
+
 # songs this game loads that couldn't be read, each counted once (unanalyzed.csv has a row per level)
-def _unreadable_songs(game, library, paths):
-    df = table.rows_for_game(table.read_unanalyzed(paths.table("unanalyzed", library)), game.key)
+def _unreadable_songs(game, library, paths, game_roots=None):
+    df = table.rows_for_game(table.read_unanalyzed(paths.table("unanalyzed", library)), game.hooks.GAME, game_roots)
     return df.loc[df["reason"].isin((table.UNREADABLE, table.PARSE_FAILED)), "song_path"].nunique()
 
 # song cache + library table, up to date
 def prepare(game, rebuild=False, settings=None, paths=PATHS, build_fn=cache.build, verbose=False, quiet=False):
     say = (lambda *a: None) if quiet else print
-    library_folder = game.library_path(settings)
-    if not library_folder:
-        raise SetupError("Set LIBRARY_PATH in settings.py to your library's location"
-                         + (f" (or {game.library_setting} to {game.name}'s)" if game.library_setting else ""))
-
-    library = game.library_name(settings)
-    steps = []
     say(f"D Level Tracker {__version__} - {game.name} update")
+    found = folders.library_folders(settings)
+    say(f"Songs from: {found.source}")
+    for note in found.notes:
+        say(f"  {note}")
+
+    library = LIBRARY
+    steps = []
 
     # Build: song cache
-    reason, current = cache.needs_build(library, library_folder, paths)
+    reason, current = cache.needs_build(library, found.roots, paths)
     if rebuild:
         reason = "rebuild requested"
     if reason:
         say(f"Building the song cache ({reason}) ...")
         began = time.time()
         try:
-            built = build_fn(library, library_folder, paths, verbose=verbose, quiet=quiet)
+            built = build_fn(library, found.roots, paths, verbose=verbose, quiet=quiet)
         except cache.BuildError as exc:
             raise cache.BuildError(f"\n{exc}\n") from exc
         say(f"  {_song_count(built, current):,} songs cached in {_elapsed(began)}")
+        if built.get("duplicates"):
+            say(f"  Duplicates skipped: {built['duplicates']:,} (same chart in more than one place)")
         steps.append("build")
     else:
         say(f"Library unchanged ({_song_count(cache.recorded(library, paths), current):,} songs)")
@@ -109,7 +120,7 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, build_fn=cache.buil
         say("Analyzing charts ...")
         began = time.time()
         _path, _flags, summary = table.run(library, paths=paths, quiet=not verbose)
-        unread = _unreadable_songs(game, library, paths)
+        unread = _unreadable_songs(game, library, paths, found.game_roots.get(game.cli))
         say(f"  {summary['rows']:,} charts in {_elapsed(began)}"
             + (f" ({unread:,} songs couldn't be read - see working/{paths.table('unanalyzed', library).name})"
                if unread else ""))
@@ -132,7 +143,7 @@ def print_details(result):
         since = f"  ({r.since_last:{signed}} this session)" if r.since_last else ""
         print(f"  target  {r.name[:30]:<30} {fmt(r.met):>5} / {fmt(r.total):<5}{since}")
 
-# summary/charts caption
+# Charts tab caption
 def caption_for(game, scores, level, now=None):
     now = now or datetime.datetime.now()
     parts = [game.hooks.caption(scores.info, level), f"Report {us_stamp(now)}", scores.note]
@@ -142,12 +153,12 @@ def caption_for(game, scores, level, now=None):
 def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, profile=games.UNSET):
     settings = settings or load_settings()
     game = games.get(game).for_settings(settings, profile)
-    name = game.library_name(settings)
-    library_path = paths.table("library", name)
+    library_path = paths.table("library", LIBRARY)
     if not library_path.exists():
         raise MissingInputError(f"Library table not found at {library_path} - run: {game.command}")
     library, unanalyzed = game.hooks.library_view(table.read_library(library_path),
-                                                  table.read_unanalyzed(paths.table("unanalyzed", name)))
+                                                  table.read_unanalyzed(paths.table("unanalyzed", LIBRARY)),
+                                                  _game_roots(game, settings))
     report_path = paths.reports / game.report_name()
 
     scores = game.read_scores(score_path, settings, paths)
@@ -206,13 +217,13 @@ def run_profiles(game, rebuild=False, score_path=None, settings=None, paths=PATH
     return steps, done, failed
 
 
-USAGE = """usage: python -m d_level clonehero | yarg [options]
+USAGE = """usage: python -m d_level ch | yarg [options]
 
-  clonehero   Rebuild the song cache if library changed, analyze, write the spreadsheet for CH
+  ch          Rebuild the song cache if library changed, analyze, write the spreadsheet for Clone Hero
   yarg        Rebuild the song cache if library changed, analyze, write the spreadsheet for YARG
   help        this message
 
-options (python -m d_level clonehero -h for details): --rebuild, --scores FILE, --level LEVEL, -v
+options (python -m d_level ch -h for details): --rebuild, --scores FILE, --level LEVEL, -v
 yarg also takes --profile NAME [NAME ...] or --profile all"""
 
 
@@ -241,7 +252,7 @@ def main(argv=None):
     if not argv or argv[0] in ("help", "-h", "--help"):
         print(USAGE)
         if not argv:
-            raise SystemExit("\nChoose a run: python -m d_level clonehero, or python -m d_level yarg")
+            raise SystemExit("\nChoose a run: python -m d_level ch, or python -m d_level yarg")
         return
     game = argv[0]
     if game not in games.GAMES:

@@ -90,7 +90,7 @@ def charts_for(joined, score_file):
             "song_path": row["song_path"], "key": row["key"], "title": row.get("title", ""), "notes": row.get("note_count"),
             "artist": row.get("artist", ""), "charter": row.get("charter", ""), "D": row.get("D"),
             "group": official.song_or_chart_tier(row.get("song_tier"), row.get("D")),
-            "current": rec(join.pick(current, row["key"], row["key_alt"])[0]),
+            "current": rec(join.pick(current, row["key"], row["key_alt"], row.get("copy_keys") or ())[0]),
             "base": as_int(row.get("base_score")),
             "thresholds": {k: as_int(row.get(f"score_{k}")) for k in (3, 4, 5, 6, 7) if as_int(row.get(f"score_{k}"))},
             "fc_no_sp": as_int(row.get("fc_no_sp")),
@@ -182,12 +182,11 @@ def evaluate(target, charts, game):
     return TargetResult(name=target.name, scope=SCOPE,
                         total=len(scoped), met=met, remaining=remaining[columns], by_group=by_group, axis=label)
 
-# charts that met a target between two evaluations of it
-def goal_moves(before, after):
-    if before.remaining.empty:
-        return {}
-    now = set(after.remaining["SongPath"]) if not after.remaining.empty else set()
-    return {path: after.name for path in before.remaining["SongPath"] if path not in now}
+# charts that meet a target now but didn't before
+def goal_moves(target, before, after):
+    met_before = {c["song_path"] for c in before if meets(target, c["current"])}
+    return {c["song_path"]: target.name for c in after
+            if meets(target, c["current"]) and c["song_path"] not in met_before}
 
 
 # -------------------

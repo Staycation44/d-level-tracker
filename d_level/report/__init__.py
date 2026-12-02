@@ -9,12 +9,11 @@ changed and writes the report.xlsx, in two passes:
     write_spreadsheet   writes it, one module per tab
 
 Tabs in this order:
-    Summary         headline strip, then Progress, Accuracy, Targets and D level            summary_tab.py
-    Charts          star and accuracy mix, coverage, notes hit, D level over time           charts_tab.py
-    Session         what changed between the two newest snapshots, and what moved D level   session_tab.py
-    Targets         Expert: CH: 5★ 6★ 7★ FC  / YARG: 5★, Gold, FC, Step-up (below X)      target_tabs.py
-    Playlists       Next up (X only), Below expected                                        target_tabs.py
-    EMHX Detail     every chart at that level joined to its score, hardest D first          detail_tab.py
+    Charts          Summary header, D level over time, coverage, stars, star and accuracy mix   summary_tab.py, charts_tab.py
+    Session         what changed between the two newest snapshots, and what moved D level       session_tab.py
+    Targets         Expert: CH: 5★ 6★ 7★ FC  / YARG: 5★, Gold, FC, Step-up (below X)          target_tabs.py
+    Playlists       Next up (X only), Below expected                                            target_tabs.py
+    EMHX Detail     every chart at that level joined to its score, hardest D first              detail_tab.py
 """
 
 import dataclasses
@@ -30,7 +29,6 @@ from d_level.report import charts_tab, detail_tab, session_tab, summary_tab, tar
 from d_level.report.detail_tab import report_frames
 from d_level.report.summary_tab import count_passed, fc_count, summary_tables
 from d_level.report.theme import (
-    ACCENT,
     CALCTIER,
     CHARTS_BLUE,
     GOLD,
@@ -88,7 +86,7 @@ class ReportData:
     warning: str
     joined: join.Joined
     detail: pd.DataFrame            # every row in the spreadsheet's column names
-    tables: dict                    # Summary's tables
+    tables: dict                    # the Charts tab's tables
     your_d: level_fit.DLevel
     passed: int = None              # completed charts
     progress: Progress = None       # targets and the session
@@ -177,7 +175,6 @@ def _write_tabs(data, out_path, details):
     game, progress = data.game, data.progress
     with pd.ExcelWriter(out_path, engine='openpyxl') as writer:
         spreadsheet = writer.book
-        summary_sheet = spreadsheet.create_sheet('Summary')
         for name, (_level, out) in details.items():
             out.to_excel(writer, sheet_name=name, index=False)
 
@@ -195,18 +192,15 @@ def _write_tabs(data, out_path, details):
                 + summary_tab.your_d_headline(data.your_d))
         # header caption
         caption = "   |   ".join(p for p in (summary_tab.library_line(data.joined.counts), data.caption) if p)
-        geometry = summary_tab.write_summary(summary_sheet, data.page_title, kpis, caption, data.warning, data.tables)
-        band = summary_tab.band_width(kpis, data.tables)     # Progress, Targets and D level bands all this wide
-        geometry['targets'] = summary_tab.write_summary_targets(summary_sheet, geometry, progress.results, band)
-        geometry['your_d'] = summary_tab.write_your_d_trend(summary_sheet, geometry, data.your_d.trend, band)
-        charts_tab.add_charts(spreadsheet, geometry, game, data.page_title, data.tables, kpis, caption, data.warning)
+        charts_tab.add_charts(spreadsheet, data.your_d.trend, game, data.page_title, data.tables, kpis, caption,
+                              data.warning)
 
         for name, (_level, out) in details.items():
             detail_tab.write_detail(writer.sheets[name], game, len(out))
 
         # tab order and color
         star_tabs = [n for n, r in zip(target_sheets, progress.results) if r.kind == targets.STAR]
-        colors = { 'Charts': CHARTS_BLUE, 'Summary': ACCENT, 'Session': VIOLET,
+        colors = {'Charts': CHARTS_BLUE, 'Session': VIOLET,
                   **{n: (GOLD if n in star_tabs else TEAL) for n in target_sheets},
                   **{name: LEVEL_COLORS[level] for name, (level, _out) in details.items()}}
         order = [n for n in colors if n in spreadsheet.sheetnames]

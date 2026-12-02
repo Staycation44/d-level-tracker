@@ -2,7 +2,7 @@
 
 What changed in the bundled copy of fretwork (`d_level/library/fretwork/`).
 
-Based on [fretwork](https://github.com/Staycation44/fretwork/) v1.2.x, D values & formula are stable, but caching has been modified to focus on Lead 5 Fret Guitar & to add scoring details.
+Based on [fretwork](https://github.com/Staycation44/fretwork/) v1.3, D values & formula are stable, but caching has been modified to focus on Lead 5 Fret Guitar & to add scoring details.
 
 ## Dropped from the cache
 
@@ -17,5 +17,5 @@ Based on [fretwork](https://github.com/Staycation44/fretwork/) v1.2.x, D values 
 
 | Added | Detail |
 | --- | --- |
-| `checksums` | MD5 for CH & SHA-1 for YARG (note hashes to key scores per game) |
 | Score data | `ticks`, `sustain` & associated ini settings, `sustain_lanes`, `star_power`, `solos`, and .mid `BREs` (for YARG accuracy) |
+| `settings` (per song and per copy) | the `song.ini` scoring settings (`sustain_cutoff_threshold`, `multiplier_note`, `hopo_frequency`), compared across copies of a chart |

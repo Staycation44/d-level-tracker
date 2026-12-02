@@ -1,41 +1,40 @@
 """
-SETTINGS: Set your main CH library / a YARG specific library + some other options
-
+SETTINGS:
 UPDATING THE REPORT
 Clone Hero and YARG are separate updates, each with its own report:
-    update_ch.bat   OR   python -m d_level clonehero    =>    reports/clonehero_report.xlsx
-    update_yarg.bat        OR   python -m d_level yarg         =>    reports/yarg_<profile>_report.xlsx
+    update_ch.bat     OR   python -m d_level ch       =>    reports/ch_report.xlsx
+    update_yarg.bat   OR   python -m d_level yarg     =>    reports/yarg_<profile>_report.xlsx
 
-Only LIBRARY_PATH is required
+Nothing is required (unless you have a portable or non-standard install):
+the library pulls song folders you've added in Clone Hero and YARG, read from each game's settings, 
+each game's scores are found where a standard install keeps them
 
-The Clone Hero and YARG sections only matter for that game's specific updates
-Defaults find each game's scores on a typical install
+Both updates share one song cache - each report covers the songs in that game's song folders
 """
 
-# ----------
-# REQUIRED
-# ----------
+# ---------
+# LIBRARY
+# ---------
 
-# Your primary songs folder - set this before updating
-# standard CH library r"C:\Users\<user>\Documents\Clone Hero\Songs"
-LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"
+# which games to scan: "both" (Clone Hero + YARG), "ch", or "yarg"
+LIBRARY_GAMES = "both"
 
 
 # -----------
 # Clone Hero
 # -----------
-
-# Clone Hero's score file. None searches the default install locations:
-#   Windows  %USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero\scoredata.bin
-#   macOS    ~/Library/Application Support/com.srylain.CloneHero/scoredata.bin
-#   Linux    ~/.config/unity3d/srylain Inc_/Clone Hero/scoredata.bin
-SCOREDATA_PATH = None
+# set only when Clone Hero is portable or you have a weird docs location
+# None = a standard install:
+#   settings.ini   Documents\Clone Hero (Windows), ~/Clone Hero (macOS), ~/.clonehero (Linux)
+#   scores         %USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero\scoredata.bin (Windows)
+#                  ~/Library/Application Support/com.srylain.CloneHero/scoredata.bin (macOS)
+#                  ~/.config/unity3d/srylain Inc_/Clone Hero/scoredata.bin (Linux)
+CH_PORTABLE_PATH = None
 
 
 # -----
 # YARG
 # -----
-
 # The YARG profile(s) to report:
 #   None = the profile with the most guitar plays
 #   "Player1" = a specific profile in quotes
@@ -45,19 +44,17 @@ SCOREDATA_PATH = None
 # Each profile gets a separate report (reports/yarg_<profile>_report.xlsx)
 YARG_PROFILE = None
 
-# Which YARG build's scores to read - "auto" (build with recent plays), "nightly", or "release"
+# Which YARG build's scores to report - "auto" (build with recent plays), "nightly", or "release"
 # Standard locations:
 #   Windows  %USERPROFILE%\AppData\LocalLow\YARC\YARG\<build>\scores\scores.db
 #   macOS    ~/Library/Application Support/YARC/YARG/<build>/scores/scores.db
 #   Linux    ~/.config/unity3d/YARC/YARG/<build>/scores/scores.db
 YARG_BUILD = "auto"
 
-# YARG's score database location, if non-standard
-YARG_SCORES_PATH = None
-
-# The song folder YARG reads, if it isn't LIBRARY_PATH
-# None = one shared folder, setting this creates a separate yarg cache and working/yarg_library.csv
-YARG_LIBRARY_PATH = None
+# YARG's data folder, if YARG keeps it somewhere non-standard
+# (the folder holding settings.json and scores\ - YARG's "Open Persistent Data Path" button opens it)
+# None = the standard places (launcher nightly / release, or a portable download)
+YARG_DATA_PATH = None
 
 
 # ========================================================================
@@ -74,3 +71,7 @@ WORKING_LEVEL = "auto"
 # Which levels get a Detail tab
 # auto is your working level + next higher
 DETAIL_LEVELS = "auto"
+
+# Read these song folder(s) instead of the ones Clone Hero and YARG list
+# Scores only match songs the games themselves load - this was for some tests
+OVERRIDE_LIBRARY_PATH = None

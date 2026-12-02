@@ -1,4 +1,4 @@
-"""python -m d_level clonehero | yarg -> update.py
+"""python -m d_level ch | yarg -> update.py
 
 Python and the libraries are checked first, for a terminal message rather than a traceback
 """

@@ -50,14 +50,14 @@ if (_HEAD.size, _SONG.size, _BLOCK.size) != (8, 20, 16):
 
 
 def _entry(raw, where):
-    code, difficulty, pct, speed, stars, flag, score = raw
+    code, difficulty, pct, speed, stars, _flag, score = raw
     fc = pct == FC_SENTINEL
     if not fc and pct > 100:
         raise ScoreFormatError(f"{where}: percent {pct} is above 100 and not the FC value {FC_SENTINEL}")
     if stars > 7:
         raise ScoreFormatError(f"{where}: stars {stars} outside 0-7")
     return score_model.ScoreEntry(code=code, difficulty=difficulty, percent=100 if fc else pct, fc=fc,
-                      percent_raw=pct, speed=speed, stars=stars, flag=flag, score=score)
+                      percent_raw=pct, speed=speed, stars=stars, score=score)
 
 
 def parse_bytes(data):
@@ -109,6 +109,12 @@ def read_stable(path, attempts=5, pause=0.2):
 def parse_file(path):
     return parse_bytes(read_stable(path)[0])
 
-# per os default location (settings.SCOREDATA_PATH overrides)
+# per os default location
 def default_scoredata_path():
     return score_model.game_data_folder("srylain Inc_", "Clone Hero", "com.srylain.CloneHero") / "scoredata.bin"
+
+# CH_PORTABLE_PATH\GameData\scoredata.bin
+def scoredata_path(portable=None):
+    if portable and (pathlib.Path(portable) / "GameData").is_dir():
+        return pathlib.Path(portable) / "GameData" / "scoredata.bin"
+    return default_scoredata_path()

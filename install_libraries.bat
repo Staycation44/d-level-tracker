@@ -15,7 +15,7 @@ if errorlevel 1 (
     echo Install failed... Check that a recent Python version is installed, then run this again
 ) else (
     echo.
-    echo Libraries installed! Set LIBRARY_PATH in settings.py, then run update_ch.bat or update_yarg.bat
+    echo Libraries installed! Ready to run update_ch.bat / update_yarg.bat
 )
 echo.
 pause

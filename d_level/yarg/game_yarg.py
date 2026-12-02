@@ -14,11 +14,12 @@ YARG specifics:
     solo_bonus_max     0: YARG's thresholds already include the solo term
 
 The unanalyzed table gets the same key columns
+Only songs in YARG's own song folders are in its view
 
 SNAPSHOTS: SQLite backups of YARG's scores.db, one per session (Backups is YARG's snapshot reader)
 
-    snapshots/yarg_nightly/yarg_2026-10-18T2130.db.gz       one folder per YARG build, named by the newest play
-    snapshots/yarg/                                         a YARG_SCORES_PATH outside YARG's nightly/release folders
+    snapshots/yarg_nightly/yarg_2026-10-18T2130.db.gz       one folder per launcher build, named by the newest play
+    snapshots/yarg/                                         a portable download's scores, or YARG_DATA_PATH's
 
 A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing.
 List and load are shared in d_level/score_model.py
@@ -43,15 +44,21 @@ import pandas as pd
 from d_level import levels, score_model
 from d_level.config import PATHS
 from d_level.errors import LevelError, MissingInputError, SetupError
+from d_level.library import table
 from d_level.progress import join
 from d_level.yarg import scores_yarg, scoring_yarg
+
+GAME = "yarg"
 
 
 def _num(df, col):
     return pd.to_numeric(df[col], errors="coerce") if col in df else pd.Series(np.nan, index=df.index)
 
 # read library and unanalyzed tables, copy YARG columns into the view, return both as keyed dfs
-def library_view(library, unanalyzed):
+# songs outside YARG's song folders are left out
+def library_view(library, unanalyzed, game_roots=None):
+    library = table.rows_for_game(library, GAME, game_roots) if game_roots is not None else library
+    unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots) if game_roots is not None else unanalyzed
     df = join.keyed(library, "sha1", "sha1_alt")
     df["note_count"] = _num(df, "yarg_note_count").fillna(_num(df, "note_count"))
     base = _num(df, "yarg_fc_no_sp")
@@ -228,9 +235,18 @@ def read_backup(gz_path):
 # read snapshots
 # ---------
 
-# nightly or release
+# nightly or release, or "" (a portable download or YARG_DATA_PATH): snapshots/yarg/
 def snapshot_folder(root, build):
     return pathlib.Path(root) / (f"yarg_{build}" if build else "yarg")
+
+
+# the scores.db a run reads
+def score_db(settings):
+    if settings.YARG_DATA_PATH:
+        path = pathlib.Path(settings.YARG_DATA_PATH) / "scores" / "scores.db"
+        return path, "", [path]
+    path, build = scores_yarg.default_db_path(settings.YARG_BUILD)
+    return path, build, [p for _b, p in scores_yarg.db_candidates(settings.YARG_BUILD)]
 
 
 _LIVE = {}                      # the score database as read during this run: {file key: [Database, digest or None]}
@@ -247,7 +263,9 @@ def live_database(path):
 
 
 def live_digest(path):
-    entry = _LIVE[_file_key(path)]
+    entry = _LIVE.get(_file_key(path))
+    if entry is None:
+        raise LevelError("YARG saved new scores while the update was reading them - run the update again")
     if entry[1] is None:
         entry[1] = entry[0].digest()
     return entry[1]
@@ -300,16 +318,15 @@ def save_snapshot(path, folder, reader):
 SCORE_ERRORS = (scores_yarg.YargFormatError, OSError, sqlite3.Error)
 
 
-def _no_scores(path):
-    return MissingInputError(f"No YARG score database at {path} and no YARG snapshots yet - set "
-                             f"YARG_SCORES_PATH or YARG_BUILD in settings.py (YARG writes scores.db once "
-                             f"you finish a song)")
+def _no_scores(checked):
+    return MissingInputError("YARG scores not found\nChecked:\n" + "\n".join(f"  {p}" for p in checked)
+                             + "\nYARG data somewhere else: set YARG_DATA_PATH in settings.py")
 
 
 # the newest backup that can be read, as a database (the live one is missing) -> (snapshot, Database)
-def _newest_database(path, folder):
+def _newest_database(path, folder, checked=None):
     if Backups().newest(folder) is None:
-        raise _no_scores(path)
+        raise _no_scores(checked or [path])
     snap, db = score_model.newest_readable(folder, Backups(), lambda s: read_backup(s.path))
     if snap is None:
         raise LevelError(f"No YARG score database at {path}, and none of the snapshots in {folder} can be read")
@@ -320,14 +337,10 @@ def current_database(score_path=None, settings=None, snapshot_root=None):
     try:
         if score_path:
             return live_database(pathlib.Path(score_path))
-        configured = settings.YARG_SCORES_PATH
-        if configured:
-            path, build = pathlib.Path(configured), scores_yarg.build_of(configured)
-        else:
-            path, build = scores_yarg.default_db_path(settings.YARG_BUILD)
+        path, build, checked = score_db(settings)
         if path.is_file():
             return live_database(path)
-        return _newest_database(path, snapshot_folder(snapshot_root or PATHS.snapshots, build))[1]
+        return _newest_database(path, snapshot_folder(snapshot_root or PATHS.snapshots, build), checked)[1]
     except SCORE_ERRORS as exc:
         raise LevelError(f"YARG scores: {exc}")
 
@@ -343,18 +356,13 @@ def read_current(score_path=None, settings=None, snapshot_root=None, reader=Back
             when = f", newest play {score_model.us_stamp(db.last_played)}" if db.last_played else ""
             return (scores_yarg.score_file(db, player), f"Scores from {path.name}{when}", "",
                     {"db": db, "player": player, "build": db.build, "snapshot_dir": None, "reader": None})
-        configured = settings.YARG_SCORES_PATH
-        if configured:
-            path = pathlib.Path(configured)
-            build = scores_yarg.build_of(path)
-        else:
-            path, build = scores_yarg.default_db_path(settings.YARG_BUILD)
+        path, build, checked = score_db(settings)
         folder = snapshot_folder(snapshot_root or PATHS.snapshots, build)
         if path.is_file():
             db, snap, _written = save_snapshot(path, folder, reader)
             warning = ""
         else:
-            snap, db = _newest_database(path, folder)
+            snap, db = _newest_database(path, folder, checked)
             warning = f"YARG score database not found at {path} - reporting last snapshot"
         player = db.player_ids(profile)
         scores_at = f"Snapshot {score_model.us_stamp(snap.taken)}" if db.last_played else "no plays yet"

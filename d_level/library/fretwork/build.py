@@ -1,8 +1,8 @@
 """
-BUILD: parses every song under a song folder into a cache for library build
+BUILD: parses every song in the song folders into a cache for library build
 
 Lead guitar is extracted at every level (Easy, Medium, Hard, Expert) / no other part is read
-The library is walked once, following symlinked / junctioned folders (each real folder once) and matching song.ini / notes.* names case-insensitively
+The song folders are walked once, following symlinked / junctioned folders (each real folder once) and matching song.ini / notes.* names case-insensitively
 
 A folder with both notes.mid and notes.chart uses the midi, with the chart as a fallback if the midi can't be parsed
 .sng containers are unpacked in memory / .yargsong (encrypted) is counted but not read
@@ -26,7 +26,7 @@ import hashlib
 import os
 import pathlib
 
-from d_level.library.fretwork.functions import instruments, library_walk
+from d_level.library.fretwork.functions import duplicates, instruments, library_walk
 from d_level.library.fretwork.parsers import (
     chart_parser,
     ini_parser,
@@ -57,12 +57,17 @@ WARNING_KINDS = frozenset({
 })
 
 
-def scan_library(search_path):
+# 'found_at' maps each song folder / container file
+def scan_library(roots):
     ini_files, chart_files, mid_files, sng_files, rb3con_files, dta_files = [], [], [], [], [], []
     unsupported = {ext: 0 for ext in UNSUPPORTED_EXTS}
     ini_dirs, note_dirs = set(), set()
+    found_at = {}
 
-    for dirpath, _dirnames, filenames in library_walk.walk_library(search_path):
+    def found(path):
+        found_at.setdefault(str(pathlib.Path(path).resolve()), str(path))
+
+    for dirpath, _dirnames, filenames in library_walk.walk_library(roots):
         for name in filenames:
             key = name.lower()
             if key == _INI_NAME:
@@ -76,16 +81,23 @@ def scan_library(search_path):
                 note_dirs.add(dirpath)
             elif dta_parser.is_rb_pack_dta(dirpath, name):
                 dta_files.append(pathlib.Path(dirpath, name))
+                found(dta_files[-1])
             elif rb3con_parser.is_rb3con_filename(name):
                 rb3con_files.append(pathlib.Path(dirpath, name))
+                found(rb3con_files[-1])
             else:
                 ext = os.path.splitext(name)[1].lower()
                 if ext in SNG_EXTS:
                     sng_files.append(pathlib.Path(dirpath, name))
+                    found(sng_files[-1])
                 elif ext in unsupported:
                     unsupported[ext] += 1
                 elif rb3con_parser.sniff_rb3con(os.path.join(dirpath, name), ext):
                     rb3con_files.append(pathlib.Path(dirpath, name))
+                    found(rb3con_files[-1])
+
+    for dirpath in ini_dirs | note_dirs:
+        found(dirpath)
 
     return {
         'ini': ini_files,
@@ -96,7 +108,13 @@ def scan_library(search_path):
         'dta': dta_files,
         'no_ini_folders': len(note_dirs - ini_dirs),
         'unsupported': unsupported,
+        'found_at': found_at,
     }
+
+
+# song_path
+def found_at_for(scan, song_path):
+    return scan['found_at'].get(str(song_path).split('::', 1)[0], str(song_path))
 
 
 def build_note_index(scan, errors):
@@ -148,6 +166,10 @@ def _meta(row):
     return {k: row[k] for k in META_KEYS} | {'Difficulty': row['Difficulty']}
 
 
+def _settings(row):
+    return dict((row or {}).get('ScoreSettings') or {})
+
+
 def error_song_key(label):
     label = str(label).split('!')[0]
     if '::' in label:               # RB song: '{package or songs.dta path}::{song id}'
@@ -162,18 +184,100 @@ def is_warning(row):
     return row[1] in WARNING_KINDS
 
 
-def build_cache(search_path, errors_path=None):
-    if not pathlib.Path(search_path).is_dir():
-        raise ValueError(f"Song folder not found: {search_path}")
+# -----------
+# duplicates
+# -----------
+
+def _kind(path, record=None):
+    return "pack" if (record or {}).get('container') else duplicates.kind_of(path)
+
+
+def _copy_record(scan, path, checksums, settings, kind):
+    return {'path': path, 'found_at': found_at_for(scan, path), 'kind': kind,
+            'checksums': dict(checksums or {}), 'settings': dict(settings or {})}
+
+
+# pass 1 - song folders, before parsing
+def skip_duplicate_folders(scan, ini_rows, errors):
+    checksums = notes_checksums(scan, errors)
+    files_by_folder = {}
+    for notes_file in scan['mid'] + scan['chart']:
+        files_by_folder.setdefault(str(pathlib.Path(notes_file).parent.resolve()), []).append(notes_file)
+
+    candidates = []
+    for folder, files in files_by_folder.items():
+        if folder not in ini_rows:
+            continue  # no song.ini: not a song
+        notes = duplicates.game_notes_file(files)
+        sha1 = checksums.get(folder, {}).get(duplicates.sha1_key(pathlib.PurePath(str(notes)).name)) if notes else ""
+        candidates.append(duplicates.Candidate(folder, sha1 or "", "folder"))
+
+    groups = duplicates.group(candidates)
+    dropped = duplicates.skipped(groups)
+    copies = {kept: [_copy_record(scan, other, checksums.get(other), _settings(ini_rows.get(other)), "folder")
+                     for other in others]
+              for kept, others in groups.items()}
+
+    def keep(notes_file):
+        return str(pathlib.Path(notes_file).parent.resolve()) not in dropped
+
+    scan['mid'] = [f for f in scan['mid'] if keep(f)]
+    scan['chart'] = [f for f in scan['chart'] if keep(f)]
+    return {folder: sums for folder, sums in checksums.items() if folder not in dropped}, copies
+
+
+# a parsed song's key: SHA-1 of the notes file
+def song_key(song):
+    checksums = song.get('checksums') or {}
+    name = 'notes.chart' if song.get('source_format') == 'chart' else 'notes.mid'
+    return checksums.get(duplicates.sha1_key(name), "")
+
+
+# an unparsed song's key: its midi's SHA-1, else chart's
+def unparsed_key(record):
+    checksums = record.get('checksums') or {}
+    return checksums.get('sha1:notes.mid') or checksums.get('sha1:notes.chart') or ""
+
+
+# pass 2 - every song and unparsed song
+def skip_duplicate_songs(scan, songs, unparsed, copies):
+    candidates = [duplicates.Candidate(path, song_key(song), _kind(path, song)) for path, song in songs.items()]
+    candidates += [duplicates.Candidate(path, unparsed_key(rec), _kind(path, rec), parsed=False)
+                   for path, rec in unparsed.items()]
+    groups = duplicates.group(candidates)
+    for kept, others in groups.items():
+        for other in others:
+            record = songs.pop(other, None) or unparsed.pop(other)
+            copies.setdefault(kept, []).append(_copy_record(scan, other, record.get('checksums'),
+                                                            record.get('settings'), _kind(other, record)))
+            copies[kept].extend(copies.pop(other, []))
+    return len(duplicates.skipped(groups))
+
+
+# ------
+# build
+# ------
+
+def build_cache(roots, errors_path=None):
+    roots = library_walk.library_roots(roots)
+    missing = [root for root in roots if not root.is_dir()]
+    if missing:
+        raise ValueError(f"Song folder not found: {missing[0]}")
+    if not roots:
+        raise ValueError("No song folders to read")
 
     errors = []
 
-    print(f"\nBuilding the song cache for {search_path}")
+    print(f"\nBuilding the song cache for {', '.join(str(r) for r in roots)}")
 
-    scan = scan_library(search_path)
+    scan = scan_library(roots)
 
     ini_rows = ini_parser.ini_loop(scan['ini'], errors)
     folder_ini_count = len(ini_rows)
+
+    # duplicates, pass 1: folders holding the same notes file
+    folder_checksums, copies = skip_duplicate_folders(scan, ini_rows, errors)
+    dropped_folders = sum(len(c) for c in copies.values())
 
     sng_ini_rows, sng_note_streams = sng_parser.sng_loop(
         scan['sng'], errors)
@@ -185,13 +289,12 @@ def build_cache(search_path, errors_path=None):
     ini_rows.update(dta_rows)
 
     if not ini_rows:
-        raise ValueError(f"No parseable song files found under {search_path}")
+        raise ValueError(f"No parseable song files found in {', '.join(str(r) for r in roots)}")
 
     note_index = build_note_index(scan, errors)
     note_index.update(sng_note_streams)
     note_index.update(rb3con_streams)
     note_index.update(dta_streams)
-    folder_checksums = notes_checksums(scan, errors)
 
     songs = {}
     instrument_counts = {
@@ -213,23 +316,20 @@ def build_cache(search_path, errors_path=None):
                     'meta': _meta(ini_row),
                     'checksums': folder_checksums[song_path],
                     'errors': errors_by_song.get(song_path, []),
+                    'settings': _settings(ini_row),
                 }
             continue
-
-        song_instruments = stream['instruments']
-        for instrument_key, levels in song_instruments.items():
-            for level_key in levels:
-                instrument_counts[instrument_key][level_key] += 1
 
         songs[song_path] = {
             'song_path': song_path,
             'meta': _meta(ini_row),
             'source_format': stream['source_format'],
             'container': stream.get('container'),
-            'instruments': song_instruments,
+            'instruments': stream['instruments'],
             'checksums': stream.get('checksums') or folder_checksums.get(song_path, {}),
             'chart_settings': stream.get('chart_settings'),
             'timing': stream.get('timing'),
+            'settings': _settings(ini_row),
         }
 
     for sng_file in scan['sng']:
@@ -247,6 +347,7 @@ def build_cache(search_path, errors_path=None):
             'meta': _meta(meta_row),
             'checksums': checksums,
             'errors': errors_by_song.get(song_path, []),
+            'settings': _settings(meta_row),
         }
 
     # Rock Band songs that failed inside a package that opened, or packages that couldn't be read at all
@@ -254,21 +355,36 @@ def build_cache(search_path, errors_path=None):
         for song_path, meta_row in failed.items():
             if song_path not in songs:
                 unparsed[song_path] = {'song_path': song_path, 'meta': _meta(meta_row), 'checksums': {},
-                                       'container': container, 'errors': errors_by_song.get(song_path, [])}
+                                       'container': container, 'errors': errors_by_song.get(song_path, []),
+                                       'settings': _settings(meta_row)}
     for package in rb3con_bad:
         meta_row, checksums = rb3con_parser.rb3con_unparsed(package)
         if meta_row is not None:
             unparsed[package] = {'song_path': package, 'meta': _meta(meta_row), 'checksums': checksums,
                                  'container': rb3con_parser.CONTAINER,
-                                 'errors': errors_by_song.get(error_song_key(package), [])}
+                                 'errors': errors_by_song.get(error_song_key(package), []),
+                                 'settings': _settings(meta_row)}
     for package in dta_bad:
         unparsed[package] = {'song_path': package,
                              'meta': {'Name': str(pathlib.Path(package).parent.parent.name), 'Artist': 'unk',
                                       'Charter': 'unk', 'Release': 'Custom', 'Difficulty': {}},
                              'checksums': {}, 'container': dta_parser.CONTAINER,
-                             'errors': errors_by_song.get(error_song_key(package), [])}
+                             'errors': errors_by_song.get(error_song_key(package), []), 'settings': {}}
 
-    built = {'songs': songs, 'unparsed': unparsed}
+    # duplicates, pass 2
+    dropped_songs = skip_duplicate_songs(scan, songs, unparsed, copies)
+    for records in (songs, unparsed):
+        for song_path, record in records.items():
+            record['found_at'] = found_at_for(scan, song_path)
+            record['copies'] = copies.get(song_path, [])
+
+    for song in songs.values():
+        for instrument_key, levels in song['instruments'].items():
+            for level_key in levels:
+                instrument_counts[instrument_key][level_key] += 1
+
+    duplicate_count = dropped_folders + dropped_songs
+    built = {'songs': songs, 'unparsed': unparsed, 'duplicates': duplicate_count}
 
     failures = [row for row in errors if not is_warning(row)]
     warnings = [row for row in errors if is_warning(row)]
@@ -288,6 +404,7 @@ def build_cache(search_path, errors_path=None):
             print(f"    {ext + ' (unsupported)':<22}{count}")
     print(f"    Errors (not read)     {len(failures)}")
     print(f"    Warnings (read)       {len(warnings)}")
+    print(f"    Duplicates skipped    {duplicate_count}")
     print(f"    Cached songs          {len(songs)}")
     if unparsed:
         print(f"    Unparsed (hashed)     {len(unparsed)}")

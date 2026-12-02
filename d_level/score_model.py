@@ -47,7 +47,6 @@ class ScoreEntry:
     percent_raw: int        # % field as stored (356 for an FC)
     speed: int              # song speed for the score in % (100 = normal)
     stars: int              # raw 0-7
-    flag: int
     score: int
 
 
@@ -165,7 +164,7 @@ def newest_readable(folder, reader, read=None):
     return None, None
 
 
-# write a snapshot: source gzipped to dest via a .tmp 
+# write a snapshot: source gzipped to dest via a .tmp
 # mtime is stamped inside the gzip and on the file when given
 def write_gz(dest, source, inner_name, mtime=None):
     dest = pathlib.Path(dest)

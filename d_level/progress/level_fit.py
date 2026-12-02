@@ -71,7 +71,8 @@ def chart_rows(live):
 
     return [row for row in zip(
         column('song_path', None), column('D', None), column('note_count', None), column('key', ''),
-        column('key_alt', ''), column('title', ''), column('artist', ''), column('charter', ''))
+        column('key_alt', ''), column('title', ''), column('artist', ''), column('charter', ''),
+        column('copy_keys', ()))
         if not (row[1] is None or pd.isna(row[1]) or row[1] <= 0)]
 
 
@@ -84,8 +85,9 @@ def chart_rows_all(lives):
 def plays(live, score_file, level, left_out=None):
     by_key = join.scope_scores(score_file, level)
     rows, seen = [], set()
-    for path, d, notes, k, alt, title, artist, charter in (live if isinstance(live, list) else chart_rows(live)):
-        entry, key = join.pick(by_key, k, alt)
+    for path, d, notes, k, alt, title, artist, charter, copies in (live if isinstance(live, list)
+                                                                    else chart_rows(live)):
+        entry, key = join.pick(by_key, k, alt, copies)
         if entry is None or entry.get('pct') is None or key in seen:
             continue
         why = left_out_text(entry)

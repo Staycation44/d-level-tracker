@@ -1,5 +1,5 @@
 """
-CHARTS: the Charts tab, drawn from Summary's tables, and the chart helpers every tab uses:
+CHARTS: Summary header + charts showing library coverage, star mix, accuracy mix, and D level history
 - dark chart frames
 - titles & axes
 - series colors
@@ -275,7 +275,8 @@ def history_chart(data, trend):
     return dark_chart(line, title, FULL_W, FULL_H)
 
 
-def add_charts(spreadsheet, geometry, game, page_title, tables, kpis, caption, warning):
+# trend: D level over time (level_fit.DLevel.trend); tables: summary_tab.summary_tables
+def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warning):
     star_colors = [STAR_COLORS[game.key].get(v, GRAY) for v in game.star_values]
     charts = spreadsheet.create_sheet('Charts')
     data = spreadsheet.create_sheet(CHART_DATA)
@@ -284,32 +285,32 @@ def add_charts(spreadsheet, geometry, game, page_title, tables, kpis, caption, w
     for r, height in STRIP_HEIGHTS.items():
         charts.row_dimensions[r].height = height
 
+    # Chart data: D level history (column A on), stars (PIE_COL), then the mixes and coverage side by side (MIX_COL on)
+    blocks, col = {}, MIX_COL
+    for key in ('star_mix', 'accuracy_mix', 'coverage'):
+        blocks[key] = write_data_table(data, tables[key], 1, col)
+        col = blocks[key]['last_col'] + 2
+
     # D level history
     row = TOP
-    g = geometry.get('your_d')
-    trend = g.get('trend') if g is not None else None
     if trend is not None and len(trend):
         place_chart(charts, history_chart(data, trend), LEFT, row, FULL_W, FULL_H)
         row += FULL_H + GAP
 
     # coverage by CalcTier, songs by stars
     half = (HALF_W, HALF_H)
-    coverage = tier_bar(spreadsheet['Summary'], geometry['coverage'], 2, 3, 'stacked', [PLAYED_COLOR, UNPLAYED_COLOR],
+    coverage = tier_bar(data, blocks['coverage'], 2, 3, 'stacked', [PLAYED_COLOR, UNPLAYED_COLOR],
                         'Coverage by CalcTier', 'Charts', size=half)
     place_chart(charts, coverage, LEFT, row, HALF_W, HALF_H)
     place_chart(charts, stars_pie(data, tables['stars'], game), RIGHT, row, HALF_W, HALF_H)
     row += HALF_H + GAP
 
-    # the star and accuracy mixes by CalcTier, from Chart data
-    mixes, col = {}, MIX_COL
-    for key in ('star_mix', 'accuracy_mix'):
-        mixes[key] = write_data_table(data, tables[key], 1, col)
-        col = mixes[key]['last_col'] + 2
-    g = mixes['star_mix']
+    # the star and accuracy mixes by CalcTier
+    g = blocks['star_mix']
     star_mix = tier_bar(data, g, 2, 1 + len(game.star_values), 'percentStacked', star_colors,
                         'Star mix by CalcTier', 'Share of played', '0%', rows_end=g['last_row'] - 1, size=half)
     place_chart(charts, star_mix, LEFT, row, HALF_W, HALF_H)
-    g = mixes['accuracy_mix']
+    g = blocks['accuracy_mix']
     accuracy = tier_bar(data, g, 2, 1 + len(ACCURACY_ORDER), 'percentStacked',
                         [ACCURACY_COLORS[name] for name in ACCURACY_ORDER], 'Accuracy mix by CalcTier',
                         'Share of played', '0%', rows_end=g['last_row'] - 1, size=half)

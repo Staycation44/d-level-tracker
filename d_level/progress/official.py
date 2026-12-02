@@ -19,17 +19,13 @@ from d_level.progress import d_model
 # Step up's list targets, and counts, next-level charts whose Expected % is 95+
 READY_AT = 95
 
-# median D of each level's official lead guitar charts
-OFFICIAL_MEDIAN = {"easy": 3.43, "medium": 5.43, "hard": 8.16}
+# the median D of each level's official lead guitar charts
+STEP_UP = {"easy": 3.43, "medium": 5.43, "hard": 8.16}
 
 
 # D level / chart D ratio where Expected is ready_at% (Step up's list is built around this line)
 def ready_ratio(ready_at):
     return math.exp((math.log2(100 - ready_at) - d_model.ANCHOR) / d_model.SLOPE)
-
-
-# D level that signals the next level up, from each level
-STEP_UP = dict(OFFICIAL_MEDIAN)
 
 
 # ---------

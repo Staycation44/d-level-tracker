@@ -1,5 +1,6 @@
 """
 INI_PARSER: song.ini metadata: name, artist, charter, lead guitar diff, and release icon tag
+plus the song.ini scoring settings (ScoreSettings), compared across copies of the same chart by the library table
 """
 
 import pathlib
@@ -18,6 +19,9 @@ SOURCE_FILES = [
     "rb.txt",          # Rock Band officials
     "sources.txt",     # Clone Hero community icons list
 ]
+
+# song.ini settings that change a chart's score, as written in song.ini (None when absent)
+SCORE_SETTING_KEYS = ("sustain_cutoff_threshold", "multiplier_note", "hopo_frequency")
 
 _RELEASE_SOURCES = None
 
@@ -84,6 +88,7 @@ def ini_metadata_from_pairs(ini, song_path):
         'Charter': charter,
         'Difficulty': difficulties,
         'Release': release,
+        'ScoreSettings': {key: ini.get(key) for key in SCORE_SETTING_KEYS},
     }
 
 

@@ -4,26 +4,28 @@ TABLE: fretwork ANALYZE modified to build the library csv from the cache
 One row per song per level for lead guitar (Easy to Expert), written to working/library.csv
 
 other outputs:
-    yarg_library.csv          for a separate YARG library, when defined
-    flags.csv                 duplicate charts, charts with no notes
+    flags.csv                 duplicate charts, charts with no notes, copies with different scoring settings
     unanalyzed.csv            every song with no row at a level, with its checksums + why
 
 Columns
     identity     song_path, md5, md5_alt, sha1, sha1_alt, level
-    metadata     title, artist, charter, release, ini_diff
+    metadata     title, artist, charter, release
     chart        note_count, duration_s, sp_phrases
-    difficulty   D (fretwork formula calc), remap_diff
+    difficulty   D (fretwork formula calc)
     position     song_tier (Expert CalcTier)
     Clone Hero   clonehero_base_score, clonehero_score_3-7, clonehero_fc_no_sp, clonehero_fc_no_sp_stars, clonehero_solo_bonus_max
     YARG         yarg_note_count (excl BRE notes), yarg_base_score, yarg_fc_no_sp, yarg_score_1-5, yarg_score_gold
     provenance   cache_sha256
-    games        the games that load the song: 'clonehero yarg', or 'yarg' (rb3con, extracted packs)
+    games        the games that load the song: 'ch yarg', or 'yarg' (rb3con, extracted packs)
+    copies       found_at (where the walk found the song), copy_keys (D5s and SHA-1s)
 
 Each game reads the table through its own view using the game specific values
+A game's view keeps only the songs in its own song folders
 
 HASHES: MD5 for CH / SHA1 for YARG
 """
 
+import builtins
 import concurrent.futures
 import csv
 import os
@@ -52,33 +54,76 @@ SCORE_COLS = ("sp_phrases", *CH_COLS, *YARG_COLS)
 
 SHARED_COLS = [
     "song_path", "md5", "md5_alt", "sha1", "sha1_alt", "level",
-    "title", "artist", "charter", "release", "ini_diff",
+    "title", "artist", "charter", "release",
     "note_count", "duration_s",
-    "D", "remap_diff",
+    "D",
     "song_tier",
     *SCORE_COLS,
     "cache_sha256",
     "games",
+    "found_at", "copy_keys",
 ]
 
 FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
 UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt",
-                      "title", "artist", "charter", "reason", "error", "message", "games"]
+                      "title", "artist", "charter", "reason", "error", "message", "games", "found_at", "copy_keys"]
 
 # the games that load a song
-ALL_GAMES = "clonehero yarg"
+ALL_GAMES = "ch yarg"
 CONTAINER_GAMES = {"rb3con": "yarg", "rbdta": "yarg"}
+
+# found_at holds several paths: '|' can't be in a Windows path
+PATH_SEP = "|"
 
 
 def games_for(song):
     return CONTAINER_GAMES.get(song.get("container"), ALL_GAMES)
 
 
+# the song's found_at, then each copy's found_at and path
+def found_at_text(song):
+    paths = [song.get("found_at") or song.get("song_path") or ""]
+    for copy in song.get("copies") or ():
+        paths += [copy.get("found_at") or "", copy.get("path") or ""]
+    return PATH_SEP.join(dict.fromkeys(p for p in paths if p))
+
+
+# every copy's MD5s and SHA-1s (the .sng container MD5 included), minus the row's own keys
+def copy_keys(song, own=()):
+    own = {k for k in own if k}
+    keys = [value for copy in song.get("copies") or () for value in (copy.get("checksums") or {}).values()]
+    return " ".join(k for k in dict.fromkeys(keys) if k and k not in own)
+
+
+def _norm(path):
+    return os.path.normcase(os.path.normpath(str(path).split("::", 1)[0]))
+
+
+# a boolean per row: any of the row's paths under one of the game's folders
+def _under(df, game_roots):
+    roots = [_norm(root) for root in game_roots]
+    memo = {}
+
+    def inside(path):
+        if path not in memo:
+            p = _norm(path)
+            memo[path] = any(p == r or p.startswith(r.rstrip("\\/") + os.sep) for r in roots)
+        return memo[path]
+
+    songs = df["song_path"].fillna("").astype(str) if "song_path" in df else pd.Series("", index=df.index)
+    found = df["found_at"].fillna("").astype(str) if "found_at" in df else pd.Series("", index=df.index)
+    return pd.Series([any(inside(p) for p in [song, *found_at.split(PATH_SEP)] if p)
+                      for song, found_at in zip(songs, found)], index=df.index, dtype=bool)
+
+
 # a game's rows of the library / unanalyzed table (a table without the column is every game's)
-def rows_for_game(df, game):
-    if "games" not in df.columns:
+# game_roots: that game's own song folders - None when every song counts for it (one game, or OVERRIDE_LIBRARY_PATH)
+def rows_for_game(df, game, game_roots=None):
+    if "games" in df.columns:
+        df = df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names)]
+    if game_roots is None:
         return df
-    return df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names)]
+    return df[_under(df, game_roots)]
 
 # why a song has no row
 NO_PART, UNREADABLE, PARSE_FAILED = "No part", "Unreadable file", "Parse failed"
@@ -133,6 +178,21 @@ def score_columns(entry, song):
     return {c: facts[c] for c in SCORE_COLS}
 
 
+# copies whose song.ini scoring settings differ from the kept song's -> flag rows (scored with the kept song's)
+def copy_settings_flags(song_path, song, md5):
+    mine = song.get("settings") or {}
+    flags = []
+    for copy in song.get("copies") or ():
+        theirs = copy.get("settings") or {}
+        differ = sorted(k for k in set(mine) | set(theirs) if (mine.get(k) or None) != (theirs.get(k) or None))
+        if differ:
+            detail = ", ".join(f"{k} {theirs.get(k) or '-'} (kept: {mine.get(k) or '-'})" for k in differ)
+            flags.append(("CopySettings", song_path, "", md5,
+                          f"copy {copy.get('path')} has different song.ini scoring settings: {detail} - "
+                          f"scored with the kept copy's"))
+    return flags
+
+
 # -------------------
 # per-chart details
 # --------------------
@@ -164,12 +224,17 @@ def chart_parts(songs, n_workers=1):
 # songs without a row
 # --------------------
 
+def _file_error(kind):
+    cls = getattr(builtins, kind, None)
+    return isinstance(cls, type) and issubclass(cls, (OSError, EOFError))
+
+
 def classify_failure(errors):
     kinds = {k for k, _ in errors}
     text = " ".join(m for _, m in errors)
     if "No recognized instrument" in text or "Available tracks" in text:
         return NO_PART
-    if kinds & {"EOFError", "OSError"}:
+    if any(_file_error(kind) for kind in kinds):
         return UNREADABLE
     return PARSE_FAILED
 
@@ -180,7 +245,8 @@ def unanalyzed(built, analyzed_paths):
         return {"song_path": song_path, "level": level,
                 "md5": md5s[0], "md5_alt": md5s[1], "sha1": sha1s[0], "sha1_alt": sha1s[1],
                 "title": meta.get("Name"), "artist": meta.get("Artist"), "charter": meta.get("Charter"),
-                "reason": reason, "error": error, "message": message, "games": games_for(song)}
+                "reason": reason, "error": error, "message": message, "games": games_for(song),
+                "found_at": found_at_text(song), "copy_keys": copy_keys(song, (*md5s, *sha1s))}
 
     out = []
     for level in LEVELS:
@@ -210,15 +276,15 @@ def analyze(built, cache_entry, n_workers=1):
     for song_path, song in sorted(built["songs"].items()):
         md5, md5_alt = md5_pair(song)
         sha1, sha1_alt = sha1_pair(song)
+        flags.extend(copy_settings_flags(song_path, song, md5))
         meta = song["meta"]
         charted = song["instruments"].get(CACHE_PART, {})
         if not charted:
             continue
         expert = charted.get("expert")
         expert_calc = chart_metrics(expert) if expert else None
-        remap = tier = None
-        if expert_calc is not None:
-            remap, tier = fret_formula.anchor_remap_tier(expert_calc[0])
+        tier = fret_formula.calc_tier(expert_calc[1]["D"]) if expert_calc is not None else None
+        found_at, keys = found_at_text(song), copy_keys(song, (md5, md5_alt, sha1, sha1_alt))
 
         for level in LEVELS:
             entry = charted.get(level)
@@ -238,13 +304,13 @@ def analyze(built, cache_entry, n_workers=1):
                 "level": level,
                 "title": meta.get("Name"), "artist": meta.get("Artist"), "charter": meta.get("Charter"),
                 "release": meta.get("Release"),
-                "ini_diff": (meta.get("Difficulty") or {}).get(CACHE_PART),
                 "note_count": metrics["NoteCount"],
                 "duration_s": metrics["DurationS"],
-                "D": nvcov["D"], "remap_diff": remap, "song_tier": tier,
+                "D": nvcov["D"], "song_tier": tier,
                 **parts[song_path][level],
                 "cache_sha256": cache_entry.get("sha256", ""),
                 "games": games_for(song),
+                "found_at": found_at, "copy_keys": keys,
             })
 
 
@@ -281,10 +347,11 @@ def _write(path, columns, rows):
 
 def read_library(path):
     df = pd.read_csv(path, dtype={'md5': str, 'md5_alt': str, 'sha1': str, 'sha1_alt': str,
-                                  'ini_diff': str, 'release': str, 'title': str, 'artist': str, 
-                                  'charter': str, 'games': str})
-    for col in ('title', 'artist', 'charter', 'release'):
-        df[col] = df[col].fillna('')
+                                  'release': str, 'title': str, 'artist': str,
+                                  'charter': str, 'games': str, 'found_at': str, 'copy_keys': str})
+    for col in ('title', 'artist', 'charter', 'release', 'found_at', 'copy_keys'):
+        if col in df:
+            df[col] = df[col].fillna('')
     return df
 
 
@@ -315,13 +382,13 @@ def table_stale(library="main", paths=PATHS):
         return "no library table yet"
     if not unanalyzed_path.exists():
         return "no unanalyzed table yet"
-    if _header(library_path) != SHARED_COLS:
+    if _header(library_path) != SHARED_COLS or _header(unanalyzed_path) != UNANAL_COLS:
         return "library table written by another version"
     if set(LEVELS) != set(read_library(library_path)["level"]) | set(read_unanalyzed(unanalyzed_path)["level"]):
         return "the library table doesn't cover every level yet"
     return ""
 
-# library main / yarg
+# the library table from the song cache
 def run(library="main", paths=PATHS, quiet=False):
     loaded = cache.load(library, paths)
     if loaded is None:

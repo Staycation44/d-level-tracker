@@ -2,7 +2,6 @@ snapshots/
 caches/
 working/
 reports/
-graphs/
 __pycache__/
 .vscode/
 .DS_Store

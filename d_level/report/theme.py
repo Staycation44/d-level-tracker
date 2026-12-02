@@ -21,7 +21,6 @@ FONT_NAME = 'Segoe UI' if platform.system() == 'Windows' else 'Arial'
 BG = '1E1E1E'
 ROW_ALT = '272727'
 HEADER_BG = '454545'
-SECTION_BG = '2C2C2C'
 TEXT = 'E2E4E8'
 MUTED = '8B9099'
 ACCENT = '7AB8FF'
@@ -46,7 +45,6 @@ SLATE = '3A3F47'
 BG_FILL = PatternFill('solid', fgColor=BG)
 ALT_FILL = PatternFill('solid', fgColor=ROW_ALT)
 HEADER_FILL = PatternFill('solid', fgColor=HEADER_BG)
-SECTION_FILL = PatternFill('solid', fgColor=SECTION_BG)
 
 
 def font(**kw):
@@ -57,7 +55,6 @@ TEXT_FONT = font(color=TEXT)
 BOLD_FONT = font(color=TEXT, bold=True)
 HEADER_FONT = font(color=WHITE, bold=True)
 TITLE_FONT = font(color=ACCENT, bold=True, size=12)
-SECTION_FONT = font(color=ACCENT, bold=True, size=13)
 PAGE_TITLE_FONT = font(color=TEXT, bold=True, size=16)
 NOTE_FONT = font(color=MUTED, italic=True, size=9)
 LINE_FONT = NOTE_FONT
@@ -81,7 +78,7 @@ ACCURACY_COLORS = {'FC': RANKS[0], '100': RANKS[1], '99': RANKS[2],
 GROUP_COLORS = {'Complete': PLAYED_COLOR, 'Incomplete': GRAY, 'Unplayed': UNPLAYED_COLOR}     # target tabs' bars
 YOUR_D_COLOR = GOLD
 
-# Summary's headline strip, color per group (header / separator)
+# the Summary header, color per group (header / separator)
 HEADLINE_GROUPS = {'songs': ('24364F', BLUE), 'fc': ('463C1C', GOLD),
                    'plays': ('35304F', VIOLET), 'level': ('1E4441', TEAL)}
 
@@ -209,10 +206,3 @@ def write_table(worksheet, df, row, col, title, percent_columns=(), note=None, b
 
     return {'header_row': header_row, 'first_row': first_row, 'last_row': last_row,
             'col': col, 'last_col': last_col, 'bottom': bottom}
-
-
-def write_section(worksheet, row, label, width):
-    for c in range(1, width + 1):
-        worksheet.cell(row=row, column=c).fill = SECTION_FILL
-    worksheet.cell(row=row, column=1, value=label).font = SECTION_FONT
-    worksheet.row_dimensions[row].height = 22
