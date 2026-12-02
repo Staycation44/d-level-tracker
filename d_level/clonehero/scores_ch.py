@@ -109,6 +109,12 @@ def read_stable(path, attempts=5, pause=0.2):
 def parse_file(path):
     return parse_bytes(read_stable(path)[0])
 
-# per os default location (settings.SCOREDATA_PATH overrides)
+# per os default location
 def default_scoredata_path():
     return score_model.game_data_folder("srylain Inc_", "Clone Hero", "com.srylain.CloneHero") / "scoredata.bin"
+
+# CH_PORTABLE_PATH\GameData\scoredata.bin
+def scoredata_path(portable=None):
+    if portable and (pathlib.Path(portable) / "GameData").is_dir():
+        return pathlib.Path(portable) / "GameData" / "scoredata.bin"
+    return default_scoredata_path()

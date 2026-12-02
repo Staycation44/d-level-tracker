@@ -1,7 +1,8 @@
 """
 YARG_SCORES: YARG's scores.db, read into the same ScoreFile shape as Clone Hero's scoredata.bin
 
-YARG keeps every play in a SQLite database (written by sqlite-net), in its data folder (nightly & release are separate)
+YARG keeps every play in a SQLite database (written by sqlite-net), in its data folder 
+(nightly & release are separate, a portable download keeps its own in the root folder)
 
     GameRecords (one row per play):
     - Date (.NET ticks of local time)
@@ -116,12 +117,25 @@ def preset_name(preset):
 # locating the db
 # -----------------
 
-def data_folder(build):
-    return score_model.game_data_folder("YARC", "YARG", pathlib.Path("YARC", "YARG")) / build
+# YARG's data root
+def data_root():
+    return score_model.game_data_folder("YARC", "YARG", pathlib.Path("YARC", "YARG"))
 
-# version selection (nightly/release)
+
+# a build's data folder: nightly / release, or "" for a portable install
+def data_folder(build):
+    return data_root() / build if build else data_root()
+
+
+# every standard scores.db checked for a YARG_BUILD -> [(build, path)]
+def db_candidates(build="auto"):
+    builds = BUILDS + ("",) if build == "auto" else (build,)
+    return [(b, data_folder(b) / "scores" / "scores.db") for b in builds]
+
+
+# version selection (nightly/release, or a portable install's): "auto" is the newest scores.db
 def default_db_path(build="auto"):
-    candidates = [(b, data_folder(b) / "scores" / "scores.db") for b in (BUILDS if build == "auto" else (build,))]
+    candidates = db_candidates(build)
     found = [(p.stat().st_mtime, b, p) for b, p in candidates if p.is_file()]
     if not found:
         b, p = candidates[0]

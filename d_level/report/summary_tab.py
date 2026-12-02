@@ -1,5 +1,5 @@
 """
-SUMMARY: the Summary tab, its tables, developed and written
+SUMMARY: the report's summary header strip and the tables behind the Charts tab
 
 headline KPIs, Progress, Targets and D level sections
 """
@@ -27,27 +27,10 @@ from d_level.report.theme import (
     WARN_FONT,
     YOUR_D_CHANGE,
     YOUR_D_DECIMALS,
-    YOUR_D_FORMATS,
     paint_canvas,
     put_label,
     style_header_cell,
-    write_section,
-    write_table,
 )
-
-HISTOGRAM_FLOOR = 85
-
-
-def histogram_bucket(pct_floor, fc):
-    if fc:
-        return 'FC'
-    if pct_floor < HISTOGRAM_FLOOR:
-        return f'<{HISTOGRAM_FLOOR}%'
-    return f'{int(pct_floor)}%'
-
-
-HISTOGRAM_ORDER = (['FC'] + [f'{p}%' for p in range(100, HISTOGRAM_FLOOR - 1, -1)]
-                   + [f'<{HISTOGRAM_FLOOR}%'])
 
 
 def share(part, whole):
@@ -62,17 +45,6 @@ def count_passed(completed):
     return sum(targets.passes({'speed': speed}) for speed in completed['Speed'])
 
 
-# D level snapshots shown (most recent)
-TREND_ROWS = 10
-
-# the tables on Summary: title, percent columns, bold last row
-# (star_mix and accuracy_mix are chart data only, drawn on the Charts tab)
-SUMMARY_TABLES = {
-    'coverage': ('Coverage by CalcTier', ('Played %',), False),
-    'stars': ('Songs by Stars', ('% completed', '% of songs'), False),
-    'histogram': ('Notes hit, completed songs', ('% completed', 'Cumulative %'), False),
-}
-
 # Step up message
 READY_TAG = ': Ready!'
 
@@ -84,10 +56,6 @@ def step_up_label(r, short=True):
 
 def ready_font(rec, _column):
     return SESSION_BEST_FONT if str(rec['Target']).endswith(READY_TAG) else None
-
-
-def summary_label(r):
-    return step_up_label(r) if r.kind == targets.STEP_UP else r.name
 
 
 # Step up's row measures how close you are to the threshold
@@ -164,9 +132,9 @@ def your_d_headline(yd):
     return [('D level', v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
             ('D delta', yd.change, YOUR_D_CHANGE, 'level')]
 
-# summary/charts header with KPIs
+# Summary header with KPIs
 def write_headline(worksheet, page_title, kpis, caption, warning):
-    paint_canvas(worksheet, {'A': 17}, 12)
+    paint_canvas(worksheet, {'A': 17, 'D': 16}, 12)
     put_label(worksheet, 1, 1, page_title, PAGE_TITLE_FONT)
     put_label(worksheet, 2, 1, caption, NOTE_FONT)
     if warning:
@@ -193,60 +161,6 @@ def write_headline(worksheet, page_title, kpis, caption, warning):
     worksheet.freeze_panes = 'A6'
 
 
-def _left_width(tables):
-    return max(len(tables['coverage'].columns), len(tables['stars'].columns))
-
-# fixed width
-def band_width(kpis, tables):
-    return max(_left_width(tables) + 1 + len(tables['histogram'].columns), len(kpis))
-
-
-def write_summary(worksheet, page_title, kpis, caption, warning, tables):
-    write_headline(worksheet, page_title, kpis, caption, warning)
-    left_width = _left_width(tables)
-    geometry = {}
-
-    def place(key, row, col):
-        title, pcts, bold_last = SUMMARY_TABLES[key]
-        geometry[key] = write_table(worksheet, tables[key], row, col, title, pcts, bold_last=bold_last,
-                                    default_align='center')
-        return geometry[key]
-
-    # combined progress section
-    row = 7
-    write_section(worksheet, row, 'Progress', band_width(kpis, tables))
-    coverage = place('coverage', row + 2, 1)
-    place('stars', coverage['bottom'] + 2, 1)
-    place('histogram', row + 2, 1 + left_width + 1)
-    return geometry
-
-
-def write_summary_targets(worksheet, geometry, results, band):
-    row = max(g['bottom'] for g in geometry.values()) + 2
-    write_section(worksheet, row, 'Targets', band)
-    results = [r for r in results if r.in_summary]
-    table = pd.DataFrame([{'Target': summary_label(r), **target_values(r),
-                           'Complete %': share(r.met, r.total) if r.met is not None and r.total else None}
-                          for r in results])[['Target', 'Complete', 'Of', 'Complete %', 'Remaining']]
-    g = write_table(worksheet, table, row + 1, 1, None, ('Complete %',), default_align='center', font=ready_font)
-    format_target_rows(worksheet, g, table, results)
-    return g
-
-
-def write_your_d_trend(worksheet, geometry, trend, band):
-    row = max(g['bottom'] for g in geometry.values()) + 2
-    shown = trend.tail(TREND_ROWS)
-    label = f'D level (newest {len(shown)} of {len(trend)})' if len(trend) > len(shown) else 'D level'
-    write_section(worksheet, row, label, band)
-    shown = shown.iloc[::-1]                     # newest first; the chart draws from the trend, not these cells
-    shown = shown.assign(Snapshot=shown['Snapshot'].map(short_stamp)).rename(columns={'Snapshot': 'Scores at'})
-    shown.insert(list(shown.columns).index('D level') + 1, CALCTIER, [tier_position(v) for v in shown['D level']])
-    g = write_table(worksheet, shown, row + 1, 1, None, formats={**YOUR_D_FORMATS, CALCTIER: TIER_FORMAT},
-                    default_align='center')
-    g['trend'] = trend
-    return g
-
-
 # -------
 # Tables
 # -------
@@ -265,20 +179,6 @@ def star_table(completed, songs, game):
     unplayed = songs - len(completed)
     rows.append({'Stars': 'Unplayed', 'Songs': unplayed, '% completed': None,
                  '% of songs': share(unplayed, songs), 'FCs': None})
-    return pd.DataFrame(rows)
-
-
-def notes_hit_table(completed):
-    buckets = [histogram_bucket(p, fc) for p, fc in zip(completed['Pct'], completed['FC'])]
-    counts = pd.Series(buckets).value_counts() if buckets else pd.Series(dtype=int)
-    running = 0
-    rows = []
-    for name in HISTOGRAM_ORDER:
-        count = int(counts.get(name, 0))
-        running += count
-        rows.append({'Notes hit': name, 'Songs': count,
-                     '% completed': share(count, len(completed)),
-                     'Cumulative %': share(running, len(completed))})
     return pd.DataFrame(rows)
 
 
@@ -304,11 +204,11 @@ def mix_table(live, column, values, labeler=str):
     return pd.DataFrame(rows + [counts('All', live[live['Played']])])
 
 
+# tables written unformatted to hidden Chart data tab
 def summary_tables(j, live, game):
     return {
         'coverage': coverage_table(live),
         'stars': star_table(j.completed, j.counts['songs'], game),
         'star_mix': mix_table(live, 'Stars', game.star_values, game.star_label),
-        'histogram': notes_hit_table(j.completed),
         'accuracy_mix': mix_table(live, 'Accuracy', ACCURACY_ORDER),
     }

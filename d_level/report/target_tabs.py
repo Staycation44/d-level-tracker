@@ -27,6 +27,14 @@ TARGET_WIDTHS = {'Title': 40, 'Artist': 24, 'Charter': 18,
                  'D': 9, CALCTIER: 10, 'Now': 16, 'Needs': 40}
 TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
 
+NOW_WIDTH = (16, 30) # Now column range
+
+
+# Now column width (sped up results fix)
+def now_width(*frames):
+    longest = max((len(str(v)) for df in frames if df is not None and 'Now' in df for v in df['Now']), default=0)
+    return max(NOW_WIDTH[0], min(NOW_WIDTH[1], round(longest * 1.1) + 3))
+
 
 def sheet_name(name, taken):
     clean = ''.join(ch for ch in name if ch not in '[]:*?/\\').strip() or 'Target'
@@ -53,7 +61,8 @@ def _is_d(name):
 def write_list_tab(worksheet, r, suffix=''):
     first = next((df for _t, df, _n in r.sections if len(df.columns)), None)
     columns = list(first.columns) if first is not None else ['Title']
-    paint_canvas(worksheet, {get_column_letter(i): LIST_WIDTHS.get(name, 9 if _is_d(name) else 11)
+    widths = {**LIST_WIDTHS, 'Now': now_width(*(df for _t, df, _n in r.sections))}
+    paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 9 if _is_d(name) else 11)
                              for i, name in enumerate(columns, start=1)}, 11)
     put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
     row = 2
@@ -85,7 +94,8 @@ def write_target_tab(worksheet, r, suffix=''):
         return write_list_tab(worksheet, r, suffix)
     cols = [c for c in TARGET_LIST_COLUMNS if c in r.remaining]
     remaining = r.remaining[cols]
-    paint_canvas(worksheet, {get_column_letter(i): TARGET_WIDTHS.get(name, 11)
+    widths = {**TARGET_WIDTHS, 'Now': now_width(remaining.head(TARGET_ROWS))}
+    paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 11)
                              for i, name in enumerate(remaining.columns, start=1)}, 11)
 
     put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)

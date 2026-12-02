@@ -14,10 +14,11 @@ Clone Hero specifics:
     solo_bonus_max     clonehero_solo_bonus_max (subtracted from score before comparing)
 
 The unanalyzed table gets the same MD5 keys
+Only songs in Clone Hero's own song folders are in its view (table.rows_for_game)
 
 PLAYS: scoredata.bin keeps one play count per song, across every instrument and level (play_scopes)
 
-SNAPSHOTS: compressed copies of CH's score file (scoredata.bin), per session
+SNAPSHOTS: compressed copies of CH's score file (scoredata.bin), per session, in snapshots/clonehero/
 Named by the score file's modified time, so a run with no new plays writes nothing
 
 List and load are shared with YARG in score_model.py
@@ -37,13 +38,14 @@ from d_level.library import table
 from d_level.progress import join
 from d_level.score_model import Snapshot, us_stamp
 
-GAME = "clonehero"
+GAME = "ch"
 
 
 # read library and unanalyzed tables, copy CH columns into the view, return both as keyed dfs
-# Rock Band song formats (rb3cons, extracted packs) excluded
-def library_view(library, unanalyzed):
-    library, unanalyzed = table.rows_for_game(library, GAME), table.rows_for_game(unanalyzed, GAME)
+# Rock Band song formats (rb3cons, extracted packs) excluded and songs outside Clone Hero's song folders
+def library_view(library, unanalyzed, game_roots=None):
+    library = table.rows_for_game(library, GAME, game_roots)
+    unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots)
     df = join.keyed(library, "md5", "md5_alt", as_str=False)
     df["base_score"] = df.get("clonehero_base_score")
     for k in (3, 4, 5, 6, 7):
@@ -85,7 +87,7 @@ def snapshot_reader(_profile=None):
 # ch scores with fallbacks
 def read_scores(score_path, settings, paths, _reader):
     folder = paths.snapshots_ch
-    score_file, note, warning = read_current(score_path, settings.SCOREDATA_PATH, folder)
+    score_file, note, warning = read_current(score_path, settings.CH_PORTABLE_PATH, folder)
     return score_model.Scores(score_file, note, warning, folder)
 
 
@@ -145,27 +147,27 @@ def save_file(score_path, folder):
 
 # read the current scores, either from a live file or the newest snapshot
 # a score file that can't be read is a LevelError
-def read_current(score_path, configured, folder):
+def read_current(score_path, portable, folder):
     try:
-        return _read_current(score_path, configured, folder)
+        return _read_current(score_path, portable, folder)
     except (scores_ch.ScoreFormatError, OSError) as exc:
         raise LevelError(f"Clone Hero scores: {exc}")
 
 
 # -> (score file, the header's Snapshot part, warning)
-def _read_current(score_path, configured, folder):
+def _read_current(score_path, portable, folder):
     if score_path:
         path = pathlib.Path(score_path)
         sf = scores_ch.parse_file(path)
         modified = datetime.datetime.fromtimestamp(path.stat().st_mtime)
         return sf, f"Scores from {path.name} {us_stamp(modified)}", ""
-    path = pathlib.Path(configured) if configured else scores_ch.default_scoredata_path()
+    path = scores_ch.scoredata_path(portable)
     if path.is_file():
         sf, snap, _written = save_file(path, folder)
         return sf, f"Snapshot {us_stamp(snap.taken)}", ""
     if newest(folder) is None:
-        raise MissingInputError(f"No score file at {path} and no snapshots yet - set SCOREDATA_PATH in settings.py "
-                                f"(Clone Hero writes scoredata.bin once you finish a song)")
+        raise MissingInputError(f"Clone Hero scores not found\nChecked:\n  {path}\n"
+                                f"Portable Clone Hero: set CH_PORTABLE_PATH in settings.py")
     snap, sf = score_model.newest_readable(folder, sys.modules[__name__])
     if snap is None:
         raise LevelError(f"No score file at {path} and no readable snapshots")

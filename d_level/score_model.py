@@ -165,7 +165,7 @@ def newest_readable(folder, reader, read=None):
     return None, None
 
 
-# write a snapshot: source gzipped to dest via a .tmp 
+# write a snapshot: source gzipped to dest via a .tmp
 # mtime is stamped inside the gzip and on the file when given
 def write_gz(dest, source, inner_name, mtime=None):
     dest = pathlib.Path(dest)

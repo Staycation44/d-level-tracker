@@ -87,7 +87,7 @@ def compare(joined, before_file, after_file, game, scopes=None):
     a_scores = join.scope_scores(after_file, level)
     rows = []
     for row in joined.live.to_dict("records"):
-        key = (row["key"], row["key_alt"])
+        key = (row["key"], row["key_alt"], row.get("copy_keys") or ())
         b_entry, b_key = join.pick(b_scores, *key)
         a_entry, a_key = join.pick(a_scores, *key)
         before, after = targets.rec(b_entry), targets.rec(a_entry)

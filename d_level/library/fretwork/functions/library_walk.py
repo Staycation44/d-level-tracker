@@ -9,21 +9,51 @@ import os
 import pathlib
 
 
-def walk_library(search_path):
+def _as_list(paths):
+    if paths is None:
+        return []
+    if isinstance(paths, (str, os.PathLike)):
+        return [paths]
+    return list(paths)
+
+
+def _key(path):
+    return os.path.normcase(str(path))
+
+
+def _inside(path, other):
+    inner, outer = _key(path), _key(other).rstrip("\\/")
+    return inner.startswith(outer + os.sep) or (os.altsep is not None and inner.startswith(outer + os.altsep))
+
+
+# one or more song folders
+def library_roots(paths):
+    resolved, seen = [], set()
+    for path in _as_list(paths):
+        root = pathlib.Path(path).resolve()
+        if _key(root) not in seen:
+            seen.add(_key(root))
+            resolved.append(root)
+    return [root for root in resolved if not any(other != root and _inside(root, other) for other in resolved)]
+
+
+# every folder under one or more song folders
+def walk_library(paths):
     seen = set()
-    for dirpath, dirnames, filenames in os.walk(search_path, followlinks=True):
-        try:
-            st = os.stat(dirpath)
-        except OSError:
-            dirnames[:] = []
-            continue
-        if st.st_ino:
-            key = (st.st_dev, st.st_ino)
-            if key in seen:     # symlink cycle, or a second link to an already-walked folder
+    for root in _as_list(paths):
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
+            try:
+                st = os.stat(dirpath)
+            except OSError:
                 dirnames[:] = []
                 continue
-            seen.add(key)
-        yield dirpath, dirnames, filenames
+            if st.st_ino:
+                key = (st.st_dev, st.st_ino)
+                if key in seen:     # symlink cycle, or a second link to an already-walked folder
+                    dirnames[:] = []
+                    continue
+                seen.add(key)
+            yield dirpath, dirnames, filenames
 
 
 # relative path -> the existing file / folder, each part matched case-insensitively, or None

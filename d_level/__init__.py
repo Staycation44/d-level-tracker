@@ -11,6 +11,6 @@ d_level/         Shared code for both games
 
 import pathlib
 
-__version__ = "0.9.3"
+__version__ = "0.9.4"
 
 PROJECT_DIR = pathlib.Path(__file__).resolve().parent.parent

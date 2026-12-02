@@ -17,11 +17,11 @@ Chart, Midi, .sng, rb3con, extracted con & pkg files are supported, yargsongs ar
 1. Install **Python** and required libraries using `pip install -r requirements.txt` or `install_libraries.bat`:
 
     numpy, pandas, openpyxl, mido, tqdm
-3. Open `settings.py` and set `LIBRARY_PATH` to your song folder:
+2. The tracker reads the song folders & score files from CH & YARG's default paths, so for standard installs no changes are needed to `settings.py`
 
-   ex. `LIBRARY_PATH = r"C:\Users\<user>\Documents\Clone Hero\Songs"` (make sure to keep the r and the quotes on Windows!)
-
-Score files should be located automatically on Windows, Mac, and Linux.
+If you have a portable or non-standard install, `settings.py` requires a couple thigns:
+- `CH_PORTABLE_PATH`: the protable install location or the Clone Hero folder holding `settings.ini` if your Documents folder has moved
+- `YARG_DATA_PATH`: YARG's data folder (holding `settings.json` and `scores`) - YARG's "Open Persistent Data Path" button opens it
 
 This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the code to overwrite your library diff tags to display CalcTier in-game, which definitely makes using the tracker easier, but isn't required. Don't worry, it doesn't break leaderboards in CH (they use an MD5 hash of the notes file to confirm charts for validity, not song.ini data).
 
@@ -29,12 +29,12 @@ This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the c
 
 | Game | Command |
 | --- | --- |
-| Clone Hero | `python -m d_level clonehero` *or* `update_ch.bat` |
+| Clone Hero | `python -m d_level ch` *or* `update_ch.bat` |
 | YARG | `python -m d_level yarg` *or* `update_yarg.bat` |
 
 Run an update after each session and check the report for your progress. The .bats are the easiest method, but you can also run the commands in your preferred terminal.
 
-The first run builds the fretwork song cache of your library, which takes <1 min per 3,000 songs. After that an updated report should take a few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
+The first run builds the fretwork song cache of your library, which takes ~1 min per 3,000 songs. After that an updated report should take a few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
 
 A few new folders & files are created during the initial run. Keep your snapshots safe, YARG can maintain history due to the structure of its scores, but if you delete the CH snaps you will lose your history.
 
@@ -42,10 +42,10 @@ A few new folders & files are created during the initial run. Keep your snapshot
 | --- | --- |
 | `snapshots/` | A compressed copy of your score files from each run/game |
 | `working/` | The data used to build the spreadsheet |
-| `caches/` | The library caches & any parsing errors |
+| `caches/` | The library cache & any parsing errors |
 | `reports/` | The reports, open them up and review your progress |
 
-**Windows Task Scheduler:** you can create a task that runs `python` with the arguments `-m d_level clonehero` or `-m d_level yarg` with *Start in* set to the script folder to run updates on a regular cadence.
+**Windows Task Scheduler:** you can create a task that runs `python` with the arguments `-m d_level ch` or `-m d_level yarg` with *Start in* set to the script folder to run updates on a regular cadence.
 
 ## 3. The Report
 
@@ -54,7 +54,6 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 | Tab | What it shows |
 | --- | --- |
 | Charts | Summary header, with a graph describing D Level change over time, plus some library performance/completion graphs |
-| Summary | Summary header, plus some tables tracking how much of the library is played and how well (data behind the charts) |
 | Session | What changed in the most recent snapshot, if below Expert will also let you know when you're ready to move up a level |
 | Targets (Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
 | Target (below Expert) | **Step up to [next level]:** 15 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level reaches the typical (median) official chart at your current level |
@@ -63,15 +62,14 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 
 ## 4. Settings
 
-Only `LIBRARY_PATH` is required:
+Nothing is required on standard installs:
 
 | Setting | What it does |
 | --- | --- |
-| `LIBRARY_PATH` | Your song folder |
-| `YARG_LIBRARY_PATH` | The song folder YARG reads, if it isn't the shared `LIBRARY_PATH` |
-| `SCOREDATA_PATH` | Clone Hero's `scoredata.bin`, if it isn't in the default place |
+| `LIBRARY_GAMES` | set game libraries: `"both"` (default), `"ch"` or `"yarg"` (pulls from both release & nightly) |
+| `CH_PORTABLE_PATH` | Clone Hero portable install's folder, or the folder holding CH's `settings.ini` if Documents has moved |
+| `YARG_DATA_PATH` | YARG's data folder, if it isn't in the default place (used for both song folders and scores) |
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
-| `YARG_SCORES_PATH` | YARG's `scores.db`, if it isn't in the default place |
 | `YARG_PROFILE` | The YARG profile(s) to report: `None` for main profile, a single `"Profile"`, a list `["Player1", "Lefty"]`, or `"all"` (every profile w/ enough guitar plays) |
 
 ## 5. Third-party credits

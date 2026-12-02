@@ -9,15 +9,16 @@ Where every pipeline file lives:
         clonehero/        INPUT    scoredata_<time>.bin.gz
         yarg_nightly/     INPUT    yarg_<time>.db.gz
         yarg_release/     INPUT    yarg_<time>.db.gz
-        yarg/             INPUT    yarg_<time>.db.gz, when YARG_SCORES_PATH isn't in a nightly/release folder
+        yarg/             INPUT    yarg_<time>.db.gz, from a portable YARG download or YARG_DATA_PATH
     working/                       rebuilt when needed / used in production of reports
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
         flags.csv         WORKING  d not rising flags
         state.json        WORKING  library status hashed/counts - check for rebuild
-        yarg_library.csv  WORKING  separate YARG library when set/needed
-    reports/              OUTPUT   clonehero_report.xlsx, yarg_<profile>_report.xlsx
+    reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
+
+The song folders come from Clone Hero's and YARG's own settings (library/folders.py), one library for both games
 """
 
 import dataclasses
@@ -28,7 +29,10 @@ import sys
 from d_level import PROJECT_DIR
 from d_level.errors import SetupError
 from d_level.levels import LEVELS
+from d_level.library.fretwork.functions import song_folders
 from d_level.yarg.scores_yarg import BUILDS
+
+LIBRARY_GAMES = ("both", "ch", "yarg")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -78,18 +82,28 @@ PATHS = Paths(PROJECT_DIR)
 # defaults / overwritten by settings on load
 @dataclasses.dataclass(frozen=True)
 class Settings:
-    LIBRARY_PATH: str = None            # required by the update; None here so a missing one is reported there
-    SCOREDATA_PATH: str = None
-    YARG_BUILD: str = "auto"            # "auto", "nightly" or "release"
-    YARG_SCORES_PATH: str = None
-    YARG_PROFILE: object = None         # None, a profile name, a list of names, or "all"
-    YARG_MIN_PLAYS: int = 20            # "all" reports the profiles with at least this many guitar plays
-    YARG_LIBRARY_PATH: str = None
-    WORKING_LEVEL: str = "auto"         # "auto" or a level
-    DETAIL_LEVELS: object = "auto"      # "auto", a level, or a list of levels
+    LIBRARY_GAMES: str = "both"             # "both", "ch" or "yarg": whose song folders make the library
+    CH_PORTABLE_PATH: str = None            # Clone Hero somewhere non-standard (portable, or a moved Documents folder)
+    YARG_DATA_PATH: str = None              # YARG's data folder, if non-standard
+    YARG_BUILD: str = "auto"                # "auto", "nightly" or "release" (which scores are reported)
+    YARG_PROFILE: object = None             # None, a profile name, a list of names, or "all"
+    YARG_MIN_PLAYS: int = 20                # "all" reports the profiles with at least this many guitar plays
+    WORKING_LEVEL: str = "auto"             # "auto" or a level
+    DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
+    OVERRIDE_LIBRARY_PATH: object = None    # Advanced: song folder(s) override
 
 
 def _check(settings):
+    if settings.LIBRARY_GAMES not in LIBRARY_GAMES:
+        raise SetupError(f"settings.py: LIBRARY_GAMES must be \"both\", \"ch\" or \"yarg\", not {settings.LIBRARY_GAMES!r}")
+    override = settings.OVERRIDE_LIBRARY_PATH
+    paths = override if isinstance(override, (list, tuple)) else [override]
+    if override is not None and not (paths and all(isinstance(p, str) and p.strip() for p in paths)):
+        raise SetupError(f"settings.py: OVERRIDE_LIBRARY_PATH must be None, a folder, or a list of folders, "
+                         f"not {override!r}")
+    problem = song_folders.check_location_settings("settings.py", settings.CH_PORTABLE_PATH, settings.YARG_DATA_PATH)
+    if problem:
+        raise SetupError(problem)
     if settings.WORKING_LEVEL != "auto" and settings.WORKING_LEVEL not in LEVELS:
         raise SetupError(f"settings.py: WORKING_LEVEL {settings.WORKING_LEVEL!r}: expected \"auto\" or one of "
                          f"{', '.join(LEVELS)}")
@@ -129,6 +143,7 @@ def load_settings(path=None):
     module = _module(path)
     values = {f.name: getattr(module, f.name) for f in dataclasses.fields(Settings) if hasattr(module, f.name)}
     values["YARG_BUILD"] = values.get("YARG_BUILD") or "auto"
+    values["LIBRARY_GAMES"] = values.get("LIBRARY_GAMES") or "both"
     settings = Settings(**values)
     _check(settings)
     return settings

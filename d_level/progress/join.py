@@ -6,6 +6,7 @@ Scores join based on game specific checksums (MD5 for CH, SHA1 for YARG)
     - a score matching nothing is counted or shown (deleted songs with scores)
     - only lead guitar at known EMHX levels is joined
     - .sng songs are joined using the notes checksum under the container (alt checksum)
+    - a score on any copy of a chart joins to its one row, the best one counts (FC, then %, then score)
 
 YARG & CH scores are read into the same score model
 YARG entries also carries a more specific play count, exact % hit, and engine preset
@@ -27,6 +28,10 @@ def is_full_speed(entry):
     speed = entry.get("speed")
     return speed is not None and not pd.isna(speed) and speed >= FULL_SPEED
 
+
+def _split_keys(value):
+    return value.split() if isinstance(value, str) else []
+
 # library csv checksums into game view keys
 def keyed(table, key, alt, as_str=True):
     df = table.copy()
@@ -35,6 +40,7 @@ def keyed(table, key, alt, as_str=True):
             df[col] = ""
     df["key"] = df[key].fillna("").astype(str) if as_str else df[key].fillna("")
     df["key_alt"] = df[alt].fillna("").astype(str) if as_str else df[alt].fillna("")
+    df["copy_keys"] = [_split_keys(v) for v in df["copy_keys"]] if "copy_keys" in df else [[] for _ in range(len(df))]
     return df
 
 # unanalyzed.csv reasons for a song the library has but couldn't read (table.py writes them)
@@ -60,31 +66,44 @@ def scope_scores(score_file, level):
     return scopes[(code, difficulty)]
 
 
-def pick(scores_by_key, key, alt):
-    if key and key in scores_by_key:
-        return scores_by_key[key], key
-    if alt and alt in scores_by_key:
-        return scores_by_key[alt], alt
-    return None, None
+def _rank(entry):
+    return (bool(entry.get("fc")), entry.get("pct") or 0, entry.get("score") or 0)
+
+
+# a row's keys that have a score
+def scored_keys(scores_by_key, key, alt, copies=()):
+    return [k for k in dict.fromkeys([key, alt, *(copies or ())]) if k and k in scores_by_key]
+
+
+# a row's keys that have a score, and the best one
+def pick(scores_by_key, key, alt, copies=()):
+    matched = scored_keys(scores_by_key, key, alt, copies)
+    if not matched:
+        return None, None
+    best = max(matched, key=lambda k: _rank(scores_by_key[k]))
+    return scores_by_key[best], best
 
 
 def join_scope(library, unanalyzed, score_file, level):
     lib = library[library["level"] == level].copy()
     lib["key"] = lib["key"].fillna("")
     lib["key_alt"] = lib["key_alt"].fillna("")
+    if "copy_keys" not in lib:
+        lib["copy_keys"] = [[] for _ in range(len(lib))]
     lib = lib.sort_values(["key", "song_path"])
     lib["Dupe"] = lib["key"].ne("") & lib.duplicated(subset="key", keep="first")
     miss = unanalyzed[unanalyzed["level"] == level].copy()
     for col in ("key", "key_alt"):
         miss[col] = miss[col].fillna("")
+    if "copy_keys" not in miss:
+        miss["copy_keys"] = [[] for _ in range(len(miss))]
 
     by_key = scope_scores(score_file, level)
 
     used, attached = set(), []
-    for path, k, alt in zip(lib["song_path"], lib["key"], lib["key_alt"]):
-        entry, used_key = pick(by_key, k, alt)
-        if used_key:
-            used.add(used_key)
+    for path, k, alt, copies in zip(lib["song_path"], lib["key"], lib["key_alt"], lib["copy_keys"]):
+        entry, _key = pick(by_key, k, alt, copies)
+        used.update(scored_keys(by_key, k, alt, copies))
         attached.append(entry)
 
     detail = lib.copy()
@@ -94,8 +113,8 @@ def join_scope(library, unanalyzed, score_file, level):
         detail[col] = [e[key] if e else None for e in attached]
 
     reason_by_key = {}
-    for k, alt, reason in zip(miss["key"], miss["key_alt"], miss["reason"]):
-        for one in (k, alt):
+    for k, alt, copies, reason in zip(miss["key"], miss["key_alt"], miss["copy_keys"], miss["reason"]):
+        for one in (k, alt, *copies):
             if one:
                 reason_by_key.setdefault(one, reason)
     unmatched = pd.DataFrame([{"Reason": reason_by_key.get(k, "Not in library"), "Stars": entry["stars"],

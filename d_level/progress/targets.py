@@ -90,7 +90,7 @@ def charts_for(joined, score_file):
             "song_path": row["song_path"], "key": row["key"], "title": row.get("title", ""), "notes": row.get("note_count"),
             "artist": row.get("artist", ""), "charter": row.get("charter", ""), "D": row.get("D"),
             "group": official.song_or_chart_tier(row.get("song_tier"), row.get("D")),
-            "current": rec(join.pick(current, row["key"], row["key_alt"])[0]),
+            "current": rec(join.pick(current, row["key"], row["key_alt"], row.get("copy_keys") or ())[0]),
             "base": as_int(row.get("base_score")),
             "thresholds": {k: as_int(row.get(f"score_{k}")) for k in (3, 4, 5, 6, 7) if as_int(row.get(f"score_{k}"))},
             "fc_no_sp": as_int(row.get("fc_no_sp")),
