@@ -31,7 +31,7 @@ import time
 
 from d_level import __version__, games, report
 from d_level.config import PATHS, load_settings
-from d_level.errors import LevelError, MissingInputError, SetupError
+from d_level.errors import LevelError, MissingInputError
 from d_level.levels import LEVELS
 from d_level.library import cache, folders, table
 from d_level.progress import session

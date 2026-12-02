@@ -9,9 +9,9 @@ other outputs:
 
 Columns
     identity     song_path, md5, md5_alt, sha1, sha1_alt, level
-    metadata     title, artist, charter, release, ini_diff
+    metadata     title, artist, charter, release
     chart        note_count, duration_s, sp_phrases
-    difficulty   D (fretwork formula calc), remap_diff
+    difficulty   D (fretwork formula calc)
     position     song_tier (Expert CalcTier)
     Clone Hero   clonehero_base_score, clonehero_score_3-7, clonehero_fc_no_sp, clonehero_fc_no_sp_stars, clonehero_solo_bonus_max
     YARG         yarg_note_count (excl BRE notes), yarg_base_score, yarg_fc_no_sp, yarg_score_1-5, yarg_score_gold
@@ -25,6 +25,7 @@ A game's view keeps only the songs in its own song folders
 HASHES: MD5 for CH / SHA1 for YARG
 """
 
+import builtins
 import concurrent.futures
 import csv
 import os
@@ -53,9 +54,9 @@ SCORE_COLS = ("sp_phrases", *CH_COLS, *YARG_COLS)
 
 SHARED_COLS = [
     "song_path", "md5", "md5_alt", "sha1", "sha1_alt", "level",
-    "title", "artist", "charter", "release", "ini_diff",
+    "title", "artist", "charter", "release",
     "note_count", "duration_s",
-    "D", "remap_diff",
+    "D",
     "song_tier",
     *SCORE_COLS,
     "cache_sha256",
@@ -223,12 +224,17 @@ def chart_parts(songs, n_workers=1):
 # songs without a row
 # --------------------
 
+def _file_error(kind):
+    cls = getattr(builtins, kind, None)
+    return isinstance(cls, type) and issubclass(cls, (OSError, EOFError))
+
+
 def classify_failure(errors):
     kinds = {k for k, _ in errors}
     text = " ".join(m for _, m in errors)
     if "No recognized instrument" in text or "Available tracks" in text:
         return NO_PART
-    if kinds & {"EOFError", "OSError"}:
+    if any(_file_error(kind) for kind in kinds):
         return UNREADABLE
     return PARSE_FAILED
 
@@ -277,9 +283,7 @@ def analyze(built, cache_entry, n_workers=1):
             continue
         expert = charted.get("expert")
         expert_calc = chart_metrics(expert) if expert else None
-        remap = tier = None
-        if expert_calc is not None:
-            remap, tier = fret_formula.anchor_remap_tier(expert_calc[0])
+        tier = fret_formula.calc_tier(expert_calc[1]["D"]) if expert_calc is not None else None
         found_at, keys = found_at_text(song), copy_keys(song, (md5, md5_alt, sha1, sha1_alt))
 
         for level in LEVELS:
@@ -300,10 +304,9 @@ def analyze(built, cache_entry, n_workers=1):
                 "level": level,
                 "title": meta.get("Name"), "artist": meta.get("Artist"), "charter": meta.get("Charter"),
                 "release": meta.get("Release"),
-                "ini_diff": (meta.get("Difficulty") or {}).get(CACHE_PART),
                 "note_count": metrics["NoteCount"],
                 "duration_s": metrics["DurationS"],
-                "D": nvcov["D"], "remap_diff": remap, "song_tier": tier,
+                "D": nvcov["D"], "song_tier": tier,
                 **parts[song_path][level],
                 "cache_sha256": cache_entry.get("sha256", ""),
                 "games": games_for(song),
@@ -344,7 +347,7 @@ def _write(path, columns, rows):
 
 def read_library(path):
     df = pd.read_csv(path, dtype={'md5': str, 'md5_alt': str, 'sha1': str, 'sha1_alt': str,
-                                  'ini_diff': str, 'release': str, 'title': str, 'artist': str,
+                                  'release': str, 'title': str, 'artist': str,
                                   'charter': str, 'games': str, 'found_at': str, 'copy_keys': str})
     for col in ('title', 'artist', 'charter', 'release', 'found_at', 'copy_keys'):
         if col in df:

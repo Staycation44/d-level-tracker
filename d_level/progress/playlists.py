@@ -251,7 +251,7 @@ def all_targets(score_file, main, snaps, game, joins=None, yd=None):
         if previous is not None:
             before = targets.evaluate(t, previous, game)
             result.since_last = result.met - before.met
-            for path, what in targets.goal_moves(before, result).items():
+            for path, what in targets.goal_moves(t, previous, charts).items():
                 newly.setdefault(path, []).append(what)
         results.append(result)
     if joins is not None and yd is not None:

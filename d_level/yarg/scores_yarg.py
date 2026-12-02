@@ -42,6 +42,7 @@ import uuid
 
 from d_level import levels
 from d_level import score_model
+from d_level.library.fretwork.functions.song_folders import yarg_data_root
 
 GOLD = 6
 BUILDS = ("nightly", "release")
@@ -81,7 +82,6 @@ class YargFormatError(ValueError):
 # one players result
 @dataclasses.dataclass(frozen=True)
 class Play:
-    game_id: int
     when: datetime.datetime          # local time, as YARG stores it
     sha1: str                        # lowercase hex
     player: str
@@ -90,8 +90,6 @@ class Play:
     preset: str
     score: int
     stars: int
-    hit: int
-    missed: int
     fc: bool
     percent: float                   # 0-100
     speed: int                       # %, rounded
@@ -117,14 +115,9 @@ def preset_name(preset):
 # locating the db
 # -----------------
 
-# YARG's data root
-def data_root():
-    return score_model.game_data_folder("YARC", "YARG", pathlib.Path("YARC", "YARG"))
-
-
 # a build's data folder: nightly / release, or "" for a portable install
 def data_folder(build):
-    return data_root() / build if build else data_root()
+    return yarg_data_root() / build if build else yarg_data_root()
 
 
 # every standard scores.db checked for a YARG_BUILD -> [(build, path)]
@@ -196,9 +189,9 @@ def _play(row):
     if not 0.0 <= percent <= 1.0 + 1e-9:
         raise YargFormatError(f"{where}: percent {percent} outside 0-1")
     return Play(
-        game_id=game_id, when=ticks_to_datetime(ticks), sha1=checksum.hex(), player=str(player),
+        when=ticks_to_datetime(ticks), sha1=checksum.hex(), player=str(player),
         instrument=int(instrument), difficulty=int(difficulty), preset=str(preset or "").lower(),
-        score=int(score), stars=int(stars), hit=hit, missed=missed, fc=bool(fc), percent=min(percent, 1.0) * 100,
+        score=int(score), stars=int(stars), fc=bool(fc), percent=min(percent, 1.0) * 100,
         speed=int(round((speed if speed is not None else 1.0) * 100)))
 
 
@@ -308,7 +301,7 @@ def best_entry(chart_plays):
     return YargEntry(
         code=code_for(first.instrument), difficulty=level_for(first.difficulty),
         percent=int(by_pct.percent + 1e-9), fc=any(p.fc for p in pool), percent_raw=by_pct.percent,
-        speed=by_pct.speed, stars=max(p.stars for p in pool), flag=0, score=by_score.score,
+        speed=by_pct.speed, stars=max(p.stars for p in pool), score=by_score.score,
         plays=len(chart_plays), preset=by_pct.preset)
 
 

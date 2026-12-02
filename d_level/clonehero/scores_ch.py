@@ -50,14 +50,14 @@ if (_HEAD.size, _SONG.size, _BLOCK.size) != (8, 20, 16):
 
 
 def _entry(raw, where):
-    code, difficulty, pct, speed, stars, flag, score = raw
+    code, difficulty, pct, speed, stars, _flag, score = raw
     fc = pct == FC_SENTINEL
     if not fc and pct > 100:
         raise ScoreFormatError(f"{where}: percent {pct} is above 100 and not the FC value {FC_SENTINEL}")
     if stars > 7:
         raise ScoreFormatError(f"{where}: stars {stars} outside 0-7")
     return score_model.ScoreEntry(code=code, difficulty=difficulty, percent=100 if fc else pct, fc=fc,
-                      percent_raw=pct, speed=speed, stars=stars, flag=flag, score=score)
+                      percent_raw=pct, speed=speed, stars=stars, score=score)
 
 
 def parse_bytes(data):

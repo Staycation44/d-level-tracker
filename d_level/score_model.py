@@ -47,7 +47,6 @@ class ScoreEntry:
     percent_raw: int        # % field as stored (356 for an FC)
     speed: int              # song speed for the score in % (100 = normal)
     stars: int              # raw 0-7
-    flag: int
     score: int
 
 

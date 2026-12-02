@@ -52,7 +52,6 @@ class Located:
     folders: dict           # {game: (Path, ...)} for the games that gave folders
     notes: tuple            # one-line notes about a game that was skipped
     error: str = ""         # set when the run can't go on (the message to print)
-    fatal: bool = False     # True for an unreadable settings file: stop every library
 
 
 def _system():
@@ -243,7 +242,7 @@ def combine(found_list, settings_file):
             file = found.checked[-1][0] if found.checked else SETTINGS_FILE[found.game]
             name = NAMES[found.game]
             return Located({}, (), f"{name}'s {SETTINGS_FILE[found.game]} can't be read: {file}\n"
-                                   f"Close {name} and run again", fatal=True)
+                                   f"Close {name} and run again")
     folders = {f.game: f.folders for f in found_list if f.state == OK}
     if folders:
         notes = []

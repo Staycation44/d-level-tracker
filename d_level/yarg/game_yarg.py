@@ -263,7 +263,9 @@ def live_database(path):
 
 
 def live_digest(path):
-    entry = _LIVE[_file_key(path)]
+    entry = _LIVE.get(_file_key(path))
+    if entry is None:
+        raise LevelError("YARG saved new scores while the update was reading them - run the update again")
     if entry[1] is None:
         entry[1] = entry[0].digest()
     return entry[1]

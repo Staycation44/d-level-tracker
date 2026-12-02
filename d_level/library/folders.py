@@ -12,7 +12,6 @@ The games' own settings files are read by the bundled fretwork's song_folders.py
 
 library_folders(settings) -> Library:
     roots        every listed folder (resolved, duplicates and nested folders dropped), missing ones included
-    present      the ones that exist: what's walked (a missing folder is treated as deleted)
     game_roots   {game: its own listed folders, resolved} - which songs count for which game (table.rows_for_game)
                  None for a game when every song counts for it (one game, or OVERRIDE_LIBRARY_PATH)
     notes        one-line notes: a game skipped, a song folder not found
@@ -34,7 +33,6 @@ OVERRIDE_SOURCE = "OVERRIDE_LIBRARY_PATH (settings.py)"
 @dataclasses.dataclass(frozen=True)
 class Library:
     roots: tuple
-    present: tuple
     game_roots: dict
     notes: tuple
     source: str
@@ -47,10 +45,6 @@ def _key(settings):
     override = settings.OVERRIDE_LIBRARY_PATH
     return (settings.LIBRARY_GAMES, tuple(override) if isinstance(override, (list, tuple)) else override,
             settings.CH_PORTABLE_PATH, settings.YARG_DATA_PATH)
-
-
-def clear():
-    _MEMO.clear()
 
 
 def library_folders(settings):
@@ -92,4 +86,4 @@ def _read(settings):
         raise SetupError("No song folders found\n" + "\n".join(f"  {n}" for n in notes if "not found" in n)
                          + "\nAdd song folders in Clone Hero or YARG - installed somewhere else: set CH_PORTABLE_PATH "
                            "or YARG_DATA_PATH in settings.py")
-    return Library(roots, tuple(present), game_roots, tuple(notes), source)
+    return Library(roots, game_roots, tuple(notes), source)

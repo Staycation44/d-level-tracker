@@ -182,12 +182,11 @@ def evaluate(target, charts, game):
     return TargetResult(name=target.name, scope=SCOPE,
                         total=len(scoped), met=met, remaining=remaining[columns], by_group=by_group, axis=label)
 
-# charts that met a target between two evaluations of it
-def goal_moves(before, after):
-    if before.remaining.empty:
-        return {}
-    now = set(after.remaining["SongPath"]) if not after.remaining.empty else set()
-    return {path: after.name for path in before.remaining["SongPath"] if path not in now}
+# charts that meet a target now but didn't before
+def goal_moves(target, before, after):
+    met_before = {c["song_path"] for c in before if meets(target, c["current"])}
+    return {c["song_path"]: target.name for c in after
+            if meets(target, c["current"]) and c["song_path"] not in met_before}
 
 
 # -------------------

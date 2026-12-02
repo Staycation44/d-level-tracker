@@ -9,7 +9,7 @@ changed and writes the report.xlsx, in two passes:
     write_spreadsheet   writes it, one module per tab
 
 Tabs in this order:
-    Charts          Sumamry header, D level over time, coverage, stars, star and accuracy mix   summary_tab.py, charts_tab.py
+    Charts          Summary header, D level over time, coverage, stars, star and accuracy mix   summary_tab.py, charts_tab.py
     Session         what changed between the two newest snapshots, and what moved D level       session_tab.py
     Targets         Expert: CH: 5★ 6★ 7★ FC  / YARG: 5★, Gold, FC, Step-up (below X)          target_tabs.py
     Playlists       Next up (X only), Below expected                                            target_tabs.py

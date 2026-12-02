@@ -13,7 +13,7 @@ Where every pipeline file lives:
     working/                       rebuilt when needed / used in production of reports
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
-        flags.csv         WORKING  d not rising flags
+        flags.csv         WORKING  duplicate charts, charts with no notes, copies with different scoring settings
         state.json        WORKING  library status hashed/counts - check for rebuild
     reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
