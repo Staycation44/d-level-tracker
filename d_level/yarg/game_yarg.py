@@ -57,8 +57,8 @@ def _num(df, col):
 # read library and unanalyzed tables, copy YARG columns into the view, return both as keyed dfs
 # songs outside YARG's song folders are left out
 def library_view(library, unanalyzed, game_roots=None):
-    library = table.rows_for_game(library, GAME, game_roots) if game_roots is not None else library
-    unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots) if game_roots is not None else unanalyzed
+    library = table.rows_for_game(library, GAME, game_roots)
+    unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots)
     df = join.keyed(library, "sha1", "sha1_alt")
     df["note_count"] = _num(df, "yarg_note_count").fillna(_num(df, "note_count"))
     base = _num(df, "yarg_fc_no_sp")
@@ -99,7 +99,7 @@ def caption(info, level):
         parts.append(f"engine {scores_yarg.preset_name(main)} ({n:,} of {total:,} plays)")
     return "   |   ".join(parts)
 
-# play time
+# play time: five-fret guitar plays only
 def plays_and_seconds(score_file, info, length):
     mine = [p for p in scores_yarg.plays_of(info['db'].plays, info.get('player'))
             if p.instrument in scores_yarg.INST_CODE]
@@ -145,6 +145,7 @@ def read_scores(score_path, settings, paths, reader):
 # ----------
 
 SNAPSHOT_PREFIX, SUFFIX = "yarg_", ".db.gz"
+UNREAD_PREFIX = "unread_"
 
 
 def _file_key(path):
@@ -271,12 +272,12 @@ def live_digest(path):
     return entry[1]
 
 
-# a database this version can't read, backed up
+# a database this version can't read, backed up outside the history
 def keep_unread(path, folder):
     path = pathlib.Path(path)
     try:
         when = datetime.datetime.fromtimestamp(path.stat().st_mtime)
-        dest = pathlib.Path(folder) / f"{SNAPSHOT_PREFIX}{when:%Y-%m-%dT%H%M%S}{SUFFIX}"
+        dest = pathlib.Path(folder) / f"{UNREAD_PREFIX}{SNAPSHOT_PREFIX}{when:%Y-%m-%dT%H%M%S}{SUFFIX}"
         if not dest.exists():
             dest.parent.mkdir(parents=True, exist_ok=True)
             try:
@@ -303,6 +304,9 @@ def save_snapshot(path, folder, reader):
     if last is not None and record.digest == live_digest(path):
         return db, score_model.Snapshot(last.path, last.taken, reader), False
     when = db.last_played or datetime.datetime.fromtimestamp(pathlib.Path(path).stat().st_mtime)
+    newest = Backups().newest(folder)
+    if newest is not None and when <= newest.taken:
+        when = newest.taken + datetime.timedelta(minutes=1)     # plays removed / an older database restored
     for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
         dest = folder / f"{SNAPSHOT_PREFIX}{when.strftime(fmt)}{SUFFIX}"
         if not dest.exists():

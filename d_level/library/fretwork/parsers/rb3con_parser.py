@@ -59,12 +59,6 @@ def is_rb3con_filename(name):
     return any(lname.endswith(suffix) for suffix in FILENAME_SUFFIXES)
 
 
-# a file that could be a package without opening it: a CON suffix, or an extension not on the skip list
-def is_candidate(name):
-    ext = os.path.splitext(name)[1].lower()
-    return is_rb3con_filename(name) or ext not in NON_CON_EXTS
-
-
 # content check for packages without a recognizable suffix (bare hex ids, renamed files, .con / _con)
 def sniff_rb3con(path, ext=None):
     if ext is None:
@@ -360,9 +354,12 @@ def rb3con_loop(files, errors=None, max_workers=None):
 def rb3con_unparsed(path):
     path = pathlib.Path(path)
     try:
-        data = path.read_bytes()
+        with open(path, 'rb') as f:
+            md5 = hashlib.file_digest(f, 'md5').hexdigest()
+            f.seek(0)
+            sha1 = hashlib.file_digest(f, 'sha1').hexdigest()
     except OSError:
         return None, {}
     meta_row = {'SongPath': str(path.resolve()), 'Name': path.name, 'Artist': 'unk', 'Charter': 'unk',
                 'Release': 'Custom', 'Difficulty': {}}
-    return meta_row, {CONTAINER: hashlib.md5(data).hexdigest(), f'sha1:{CONTAINER}': hashlib.sha1(data).hexdigest()}
+    return meta_row, {CONTAINER: md5, f'sha1:{CONTAINER}': sha1}

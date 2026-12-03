@@ -6,7 +6,7 @@ Clone Hero and YARG are separate updates, each with its own report:
     update_yarg.bat   OR   python -m d_level yarg     =>    reports/yarg_<profile>_report.xlsx
 
 Nothing is required (unless you have a portable or non-standard install):
-the library pulls song folders you've added in Clone Hero and YARG, read from each game's settings, 
+the library pulls song folders you've added in Clone Hero and YARG, read from each game's settings,
 each game's scores are found where a standard install keeps them
 
 Both updates share one song cache - each report covers the songs in that game's song folders
@@ -71,7 +71,3 @@ WORKING_LEVEL = "auto"
 # Which levels get a Detail tab
 # auto is your working level + next higher
 DETAIL_LEVELS = "auto"
-
-# Read these song folder(s) instead of the ones Clone Hero and YARG list
-# Scores only match songs the games themselves load - this was for some tests
-OVERRIDE_LIBRARY_PATH = None

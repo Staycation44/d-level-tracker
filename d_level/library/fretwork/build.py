@@ -3,6 +3,7 @@ BUILD: parses every song in the song folders into a cache for library build
 
 Lead guitar is extracted at every level (Easy, Medium, Hard, Expert) / no other part is read
 The song folders are walked once, following symlinked / junctioned folders (each real folder once) and matching song.ini / notes.* names case-insensitively
+Dotfiles (.DS_Store, ._ AppleDouble copies) are skipped
 
 A folder with both notes.mid and notes.chart uses the midi, with the chart as a fallback if the midi can't be parsed
 .sng containers are unpacked in memory / .yargsong (encrypted) is counted but not read
@@ -69,6 +70,8 @@ def scan_library(roots):
 
     for dirpath, _dirnames, filenames in library_walk.walk_library(roots):
         for name in filenames:
+            if name.startswith('.'):        # .DS_Store, ._ AppleDouble copies: never a song file
+                continue
             key = name.lower()
             if key == _INI_NAME:
                 ini_files.append(pathlib.Path(dirpath, name))
@@ -182,6 +185,17 @@ def error_song_key(label):
 
 def is_warning(row):
     return row[1] in WARNING_KINDS
+
+
+# errors -> (failures, warnings): a notes.mid error is a warning when the song's chart fallback read it
+def split_errors(errors):
+    fell_back = {error_song_key(label) for label, kind, _message in errors if kind == 'ChartFallback'}
+    failures, warnings = [], []
+    for row in errors:
+        recovered = (error_song_key(row[0]) in fell_back
+                     and str(row[0]).lower().rsplit('!', 1)[-1].endswith(_MID_NAME))
+        (warnings if is_warning(row) or recovered else failures).append(row)
+    return failures, warnings
 
 
 # -----------
@@ -386,8 +400,7 @@ def build_cache(roots, errors_path=None):
     duplicate_count = dropped_folders + dropped_songs
     built = {'songs': songs, 'unparsed': unparsed, 'duplicates': duplicate_count}
 
-    failures = [row for row in errors if not is_warning(row)]
-    warnings = [row for row in errors if is_warning(row)]
+    failures, warnings = split_errors(errors)
 
     print("\nSong cache complete:")
     print(f"    Song.ini count        {folder_ini_count}")

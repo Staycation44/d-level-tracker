@@ -172,15 +172,15 @@ def _refit(ln_d, low, high, x, cap):
     t = _bisect_capped(ln_d, low, high, weights(ln_d, x), cap)
     return _LO if math.isnan(t) else t
 
-# log scale D level fit + weights used -> (x, weights, settled, pinned)
-# x is where the fit faded around x gives back x, bisected between _LO and the MIN_COUNTED cap, so it always settles
+# log scale D level fit + weights used -> (x, weights, pinned)
+# x is where the fit faded around x gives back x, bisected between _LO and the MIN_COUNTED cap
 # pinned: the plays still push the level up at the cap, so x is a lower bound
 def _solve_checked(ln_d, low, high):
     if not len(ln_d):
-        return float('nan'), np.zeros(0), True, False
+        return float('nan'), np.zeros(0), False
     cap = _cap(ln_d)
     if _refit(ln_d, low, high, cap, cap) >= cap - 1e-12:
-        return cap, weights(ln_d, cap), True, True
+        return cap, weights(ln_d, cap), True
     lo, hi = _LO, cap
     for _ in range(64):
         mid = (lo + hi) / 2
@@ -189,7 +189,7 @@ def _solve_checked(ln_d, low, high):
         else:
             hi = mid
     x = (lo + hi) / 2
-    return x, weights(ln_d, x), True, False
+    return x, weights(ln_d, x), False
 
 # the tail's target (ln D): the hardest play at TAIL_MIN_PCT% or better, at most TAIL_MAX x the cap
 def _tail_top(ln_d, high, cap):
@@ -228,7 +228,7 @@ def _curvature(ln_d, low, high, x, w):
 # bound: D level is a lower bound
 def fit(table):
     out = {'value': float('nan'), 'floor': False, 'bound': False, 'se': float('nan'),
-           'n': 0 if table is None else len(table), 'converged': True}
+           'n': 0 if table is None else len(table)}
     if table is None or table.empty:
         return out
     ln_d, low, high = _arrays(table)
@@ -236,7 +236,7 @@ def fit(table):
     if perfect.all():   # all-FC: the hardest FC's own D
         out.update(value=float(math.exp(ln_d[perfect].max())), floor=True)
         return out
-    x, w, out['converged'], out['bound'] = _solve_checked(ln_d, low, high)
+    x, w, out['bound'] = _solve_checked(ln_d, low, high)
     if not math.isnan(x):
         info = _curvature(ln_d, low, high, x, w)
         if out['bound']:
@@ -297,7 +297,7 @@ def _gains(table, better, better_fc, valid):
     ln_d, low, high = _arrays(table)
     if np.isneginf(low).all():
         return pd.Series(np.nan, index=table.index)
-    x, w, _settled, pinned = _solve_checked(ln_d, low, high)
+    x, w, pinned = _solve_checked(ln_d, low, high)
     if math.isnan(x):
         return pd.Series(np.nan, index=table.index)
     if pinned:      # a bound D level

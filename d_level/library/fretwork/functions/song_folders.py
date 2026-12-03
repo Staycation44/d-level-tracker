@@ -241,8 +241,9 @@ def combine(found_list, settings_file):
         if found.state == UNREADABLE:
             file = found.checked[-1][0] if found.checked else SETTINGS_FILE[found.game]
             name = NAMES[found.game]
-            return Located({}, (), f"{name}'s {SETTINGS_FILE[found.game]} can't be read: {file}\n"
-                                   f"Close {name} and run again")
+            detail = f" ({found.note})" if found.note else ""
+            return Located({}, (), f"{name}'s {SETTINGS_FILE[found.game]} can't be read: {file}{detail}\n"
+                                   f"Close {name} and run again, or fix the file")
     folders = {f.game: f.folders for f in found_list if f.state == OK}
     if folders:
         notes = []

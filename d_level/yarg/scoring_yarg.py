@@ -8,8 +8,9 @@ chords) and the .mid / .chart readers (sustain cutoff).
     notes        50 points per gem, times the combo multiplier
     multiplier   1x for combo 1-9, 2x from 10, 3x from 20, 4x from 30, SP doubles while active
     sustains     ceil(length / (resolution / 25)) points - 25 a beat, whatever the tempo, times the multiplier
+    disjoint     a chord whose lanes differ in length: each lane's sustain scores, and it adds 2 to combo
     cutoff       a sustain shorter than the cutoff is dropped before scoring: song.ini
-                 sustain_cutoff_threshold when set (0 counts as 1), otherwise resolution/3 in .mid and none in .chart
+                 sustain_cutoff_threshold when set (0 counts as 1 in .mid), otherwise resolution/3 in .mid and none in .chart
     base score   every note and sustain of a full combo with no Star Power, multipliers applied (different from CH's 1x)
     solo bonus   up to 100 points per solo note (a chord is one note), nothing below 60% of a solo hit
                  then 100 x hit x (pct - 0.6) / 0.4, rounded down to a multiple of 50
@@ -23,7 +24,7 @@ import math
 
 import numpy as np
 
-from d_level.library.phrases import inside_spans
+from d_level.library.phrases import inside_spans, lane_lengths
 from d_level.yarg.scores_yarg import GOLD
 from d_level.values import is_missing
 
@@ -64,17 +65,6 @@ def stars_for(score, limits):
         else:
             break
     return earned
-
-
-def lane_lengths(entry, n):
-    raw = entry.get("sustain_lanes") or {}
-    items = raw.items() if isinstance(raw, dict) else raw
-    out = {}
-    for idx, lengths in items:
-        idx = int(idx)
-        if 0 <= idx < n:
-            out[idx] = [int(v) for v in (lengths.values() if isinstance(lengths, dict) else lengths)]
-    return out
 
 
 def chart_score(entry, timing, source_format, chart_settings=None):

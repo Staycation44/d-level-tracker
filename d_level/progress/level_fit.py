@@ -180,7 +180,6 @@ class DLevel:
     trend: pd.DataFrame         # level history, oldest first
     session: DLevelSession      # None for <2 snapshots
     step_up: StepUp             # None at Expert
-    converged: bool = True
 
 
 MOVED_COLUMNS = ['Moved D level', 'Level', 'Title', 'Artist', 'Charter', 'D', 'Expected', 'Before', 'After']
@@ -324,7 +323,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
     change = (level_now - previous) if snap_at and not math.isnan(previous) else None
 
     adds = d_model.adds_if_improved(table)
-    session = None
+    moved_session = None
     if len(files) >= 2:
         left_out = {}
         before, after = plays_all(charts, files[-2], left_out), plays_all(charts, files[-1])
@@ -335,7 +334,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
             b_fit, a_fit = fits[at[earlier]], fits[-1]
         else:
             b_fit, a_fit = walk([before, after], [working, working])
-        session = DLevelSession(b_fit['value'], a_fit['value'], at_least(a_fit), moved_rows, n)
+        moved_session = DLevelSession(b_fit['value'], a_fit['value'], at_least(a_fit), moved_rows, n)
 
     by_level = {}
     for lvl in LEVELS:
@@ -349,6 +348,5 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
         by_level[lvl] = {'per_chart': per_chart, 'per_key': per_key}
     return DLevel(value=level_now, floor=at_least(now),
                   change=None if change is None or pd.isna(change) else float(change),
-                  table=table, by_level=by_level, trend=trend, session=session,
-                  step_up=step_up(working, now, lives, fits[snap_at[-1]] if snap_at else None),
-                  converged=bool(now.get('converged', True)))
+                  table=table, by_level=by_level, trend=trend, session=moved_session,
+                  step_up=step_up(working, now, lives, fits[snap_at[-1]] if snap_at else None))

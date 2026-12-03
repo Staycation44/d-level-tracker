@@ -12,7 +12,8 @@ a file with other parts but no lead guitar gives a song with no instruments
 .chart has no Big Rock Endings (YARG reads from .mid)
 The song gets 'chart_settings' and 'timing'
 
-A non-numeric sustain or Star Power field is read as none, with an InvalidEvent warning
+A non-numeric tick, note, sustain or Star Power field skips that line or field, with an InvalidEvent warning
+A non-numeric tempo line is skipped with an InvalidTempo warning
 """
 
 import pathlib
@@ -63,14 +64,20 @@ def parse_chart_text(text):
     return c_dict
 
 
+# -> ({tick: bpm}, [unreadable "tick = marker" lines])
 def _chart_tempos(sync_track):
-    tempos = {}
+    tempos, dropped = {}, []
     for tick, markers in sync_track.items():
-        markers = _as_list(markers)
-        for marker in markers:
+        for marker in _as_list(markers):
             if marker.startswith('B'):
-                tempos[int(tick)] = int(marker.split()[1]) / 1000
-    return tempos
+                parts = marker.split()
+                t = _int_or_none(tick)
+                bpm = _int_or_none(parts[1]) if len(parts) > 1 else None
+                if t is None or bpm is None:
+                    dropped.append(f"{tick} = {marker}")
+                else:
+                    tempos[t] = bpm / 1000
+    return tempos, dropped
 
 
 def _int_or_none(text):
@@ -89,13 +96,20 @@ def _extract_section(section, instrument_key, to_ms_array, invalid=None):
 
     for tick_str, events in section.items():
         events = _as_list(events)
+        tick = _int_or_none(tick_str)
+        if tick is None:
+            invalid.append(f"{tick_str} = {events[0]}")
+            continue
 
         mask = 0
         lengths = {}
         for event in events:
             parts = event.split()
             if len(parts) >= 2 and parts[0] == 'N':
-                n_val = int(parts[1])
+                n_val = _int_or_none(parts[1])
+                if n_val is None:
+                    invalid.append(f"{tick_str} = {event}")
+                    continue
                 if n_val in NOTE_TO_BIT and (allow_opens or n_val != OPEN_NOTE):
                     bit = NOTE_TO_BIT[n_val]
                     mask |= 1 << bit
@@ -109,13 +123,11 @@ def _extract_section(section, instrument_key, to_ms_array, invalid=None):
                 if phrase_type is None or (phrase_type == STAR_POWER_TYPE and phrase_len is None):
                     invalid.append(f"{tick_str} = {event}")
                 elif phrase_type == STAR_POWER_TYPE:
-                    start = int(tick_str)
-                    star_power.append((start, start + phrase_len))
+                    star_power.append((tick, tick + phrase_len))
             elif len(parts) >= 2 and parts[0] == 'E' and parts[1] in ('solo', 'soloend'):
-                solo_markers.append((int(tick_str), parts[1] == 'solo'))
+                solo_markers.append((tick, parts[1] == 'solo'))
 
         if mask:  # skip ticks that only carried modifiers or phrases
-            tick = int(tick_str)
             masks_by_tick[tick] = mask
             lengths_by_tick[tick] = lengths
 
@@ -148,8 +160,9 @@ def _chart_notes_from_dict(c_dict, song_path, warn_label=None, ini=None):
             raise ValueError(f"Missing required section '{required}' in {warn_label}")
 
     tick_res, res_warning = _chart_resolution(c_dict['Song'])
-    raw_tempos = _chart_tempos(c_dict['SyncTrack'])
+    raw_tempos, bad_tempos = _chart_tempos(c_dict['SyncTrack'])
     to_ms_array, warnings = timing.converter(raw_tempos, tick_res, warn_label)
+    warnings += [(warn_label, 'InvalidTempo', f"skipped unreadable tempo line {line!r}") for line in bad_tempos]
     if res_warning:
         warnings.append((warn_label, 'InvalidResolution', res_warning))
     settings = score_data.chart_settings(tick_res, ini)
@@ -172,8 +185,8 @@ def _chart_notes_from_dict(c_dict, song_path, warn_label=None, ini=None):
             stream = _extract_section(section, instrument_key, to_ms_array, invalid)
             if invalid:
                 warnings.append((warn_label, 'InvalidEvent',
-                                 f"[{section_name}] {len(invalid)} line(s) with a non-numeric sustain or phrase "
-                                 f"field read as no sustain / no phrase, first: {invalid[0]!r}"))
+                                 f"[{section_name}] {len(invalid)} line(s) with a non-numeric field "
+                                 f"skipped or read as no sustain / no phrase, first: {invalid[0]!r}"))
             if stream is not None:
                 levels_out[level_key] = stream
 
