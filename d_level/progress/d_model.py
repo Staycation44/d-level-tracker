@@ -28,15 +28,24 @@ AT D LEVEL 20:
 - A song @ 12 D counts 54%
 - A song @ 10 or less D counts 0%
 
+STABILITY FIXES
+FCs:            an FC / 100% can't suggest a D level above FC_MAX_RATIO x the chart's D
+
+MIN_COUNTED:    the fit never rises past the level at which MIN_COUNTED weighted plays,
+                if the plays still push upward, the value is a lower bound (≥ D level)
+
+TAIL:           a bound D level moves from that cap toward the all-FC floor (the hardest song's D),
+                so FCing the last charts raises it smoothly and finishing lands on the bounded floor
+
 SPEED
 A play above 100% speed counts as a harder chart:
 
-    D = (N + V) x COV x STAM: 
-        N and V are per-second rates, scale with speed  
+    D = (N + V) x COV x STAM:
+        N and V are per-second rates, scale with speed
         COV doesn't change
         STAM = duration ** 0.20, need to be downscaled to account for the new speed
 
-So  D is scalled as D x (speed / 100) ** SPEED_EXP (effective_d)
+So  D is scaled as D x (speed / 100) ** SPEED_EXP (effective_d), & speeds above SPEED_CAP count as SPEED_CAP
 
 Plays below 100% speed aren't used for the fit
 
@@ -51,29 +60,33 @@ import math
 import numpy as np
 import pandas as pd
 
-AT = 98                                       # D level % notes hit
-MISS_CUT = 0.25                               # misses double for D 1/3 harder than level, halve for 1/4 easier
-SPREAD = 1.0                                  # how far results scatter around the curve, set @ 1 standard deviation
-SLOPE = 1 / math.log(1 / (1 - MISS_CUT))      # doublings of misses per unit of ln D
-SCALE = SPREAD * math.sqrt(3) / math.pi       # the logistic scale, from stdev
-ANCHOR = math.log2(100 - AT)                  # log2 misses % at D level
-NOTES_DEFAULT = 1000
-_LO, _HI = math.log(0.5), math.log(500.0)     # D level search range (ln D)
-FADE = (0.5, 0.7)                             # linear scale of contribution from 0% @ 0.5x D Level to 100% at 0.7x D Level
-ROUNDS = 60                                   # the most times the fit is re-weighted by the fade before giving up
-DAMP_AFTER = 20                               # from this round on each step goes halfway, which settles a fit that was flipping
-SPEED_EXP = 0.8                               # D x speed ** 0.8 (1 - STAM 0.20)
-
+AT = 98                                             # D level % notes hit
+MISS_CUT = 0.25                                     # misses double for D 1/3 harder than level, halve for 1/4 easier
+SPREAD = 1.0                                        # how far results scatter around the curve, set @ 1 standard deviation
+SLOPE = 1 / math.log(1 / (1 - MISS_CUT))            # doublings of misses per unit of ln D
+SCALE = SPREAD * math.sqrt(3) / math.pi             # the logistic scale, from stdev
+ANCHOR = math.log2(100 - AT)                        # log2 misses % at D level
+NOTES_DEFAULT = 1000                                # the default note count for a chart with a broken note count
+_LO, _HI = math.log(0.5), math.log(500.0)           # D level search range (ln D)
+FADE = (0.5, 0.7)                                   # linear scale of contribution from 0% @ 0.5x D Level to 100% at 0.7x D Level
+SPEED_EXP = 0.8                                     # D x speed ** 0.8 (1 - STAM 0.20)
+SPEED_CAP = 1000                                    # speed limit for effective D
+FC_MAX_RATIO = 2.5                                  # an FC / 100% can't suggest a D level above 2.5x the chart's D
+FC_FLOOR = ANCHOR - SLOPE * math.log(FC_MAX_RATIO)  # log2 miss % expected at that level
+MIN_COUNTED = 40                                    # D level never rests on fewer weighted plays than this
+TAIL_MAX = 1.25                                     # a bound D level's tail cap multiplier
+TAIL_MIN_PCT = 95                                   # only results at this % or better set the tail's target
+_TOL = 1e-9                                         # bisection stop point / performance control
 
 # --------------
 # D Level model
 # --------------
 
-# a play's D: the chart's D, raised for a play above 100% speed
+# a play's D: the chart's D, raised for a play above 100% speed (up to SPEED_CAP)
 def effective_d(d, speed=None):
     if speed is None or pd.isna(speed) or float(speed) <= 100:
         return float(d)
-    return float(d) * (float(speed) / 100) ** SPEED_EXP
+    return float(d) * (min(float(speed), SPEED_CAP) / 100) ** SPEED_EXP
 
 
 def _one_note(notes):
@@ -81,7 +94,7 @@ def _one_note(notes):
     notes = np.where(np.isfinite(notes) & (notes > 0), notes, NOTES_DEFAULT)
     return np.log2(100.0 / notes)
 
-# each stored result as the range of log2(misses %) it allows
+# each stored result as the range of log2(misses %) it allows (an FC's top capped at FC_FLOOR)
 def bounds(pct, fc, notes, exact=None):
     pct = np.asarray(pct, dtype=float)
     fc = np.asarray(fc, dtype=bool)
@@ -94,9 +107,9 @@ def bounds(pct, fc, notes, exact=None):
     with np.errstate(divide='ignore', invalid='ignore'):
         below = np.log2(np.maximum(99 - pct, 0))
         top = np.log2(np.maximum(100 - pct, 1))
-        at = np.log2(np.where(point, missed, 1.0))
+        at = np.maximum(np.log2(np.where(point, missed, 1.0)), FC_FLOOR)   # an exact result reads no better than an FC
     low = np.where(perfect, -np.inf, np.where(pct >= 99, np.where(one < 0, one, -np.inf), below))
-    high = np.where(perfect, np.minimum(one, 0), top)
+    high = np.where(perfect, np.maximum(np.minimum(one, 0), FC_FLOOR), top)
     return np.where(point, at, low), np.where(point, at, high)
 
 
@@ -122,12 +135,12 @@ def _scores(ln_d, low, high, x):
 
 
 # NaN when nothing counts, or when the level lies outside the search range
-def _bisect(ln_d, low, high, w):
-    if not (w > 0).any() or (w * _scores(ln_d, low, high, _HI)).sum() > 0 \
-            or (w * _scores(ln_d, low, high, _LO)).sum() < 0:
+def _bisect(ln_d, low, high, w, lo_x=_LO, hi_x=_HI):
+    if not (w > 0).any() or (w * _scores(ln_d, low, high, hi_x)).sum() > 0 \
+            or (w * _scores(ln_d, low, high, lo_x)).sum() < 0:
         return float('nan')
-    lo, hi = _LO, _HI
-    for _ in range(64):
+    lo, hi = lo_x, hi_x
+    while hi - lo > _TOL:
         mid = (lo + hi) / 2
         if (w * _scores(ln_d, low, high, mid)).sum() > 0:
             lo = mid
@@ -135,29 +148,68 @@ def _bisect(ln_d, low, high, w):
             hi = mid
     return (lo + hi) / 2
 
-# log scale D level fit + weights used, repeated until settled
+# the highest ln(D level) at which MIN_COUNTED weighted plays
+def _cap(ln_d):
+    need = min(MIN_COUNTED, 0.5 * len(ln_d))
+    lo, hi = _LO, _HI
+    while hi - lo > _TOL:
+        mid = (lo + hi) / 2
+        if weights(ln_d, mid).sum() >= need:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def _bisect_capped(ln_d, low, high, w, cap):
+    if not (w > 0).any():
+        return float('nan')
+    if (w * _scores(ln_d, low, high, cap)).sum() > 0:
+        return cap
+    return _bisect(ln_d, low, high, w, _LO, cap)
+
+# the level the plays give when faded around x
+def _refit(ln_d, low, high, x, cap):
+    t = _bisect_capped(ln_d, low, high, weights(ln_d, x), cap)
+    return _LO if math.isnan(t) else t
+
+# log scale D level fit + weights used -> (x, weights, pinned)
+# x is where the fit faded around x gives back x, bisected between _LO and the MIN_COUNTED cap
+# pinned: the plays still push the level up at the cap, so x is a lower bound
 def _solve_checked(ln_d, low, high):
     if not len(ln_d):
-        return float('nan'), np.zeros(0), True
-    w = np.ones(len(ln_d))
-    x = _bisect(ln_d, low, high, w)
-    for round_ in range(ROUNDS):
-        if math.isnan(x):
-            break
-        w = weights(ln_d, x)
-        x2 = _bisect(ln_d, low, high, w)
-        if math.isnan(x2) or abs(x2 - x) < 1e-9:
-            x = x2 if not math.isnan(x2) else x
-            break
-        x = x2 if round_ < DAMP_AFTER else (x + x2) / 2
-    else:
-        return x, weights(ln_d, x), False
-    return x, w, True
+        return float('nan'), np.zeros(0), False
+    cap = _cap(ln_d)
+    if _refit(ln_d, low, high, cap, cap) >= cap - 1e-12:
+        return cap, weights(ln_d, cap), True
+    lo, hi = _LO, cap
+    while hi - lo > _TOL:
+        mid = (lo + hi) / 2
+        if _refit(ln_d, low, high, mid, cap) > mid:
+            lo = mid
+        else:
+            hi = mid
+    x = (lo + hi) / 2
+    return x, weights(ln_d, x), False
 
+# the tail's target (ln D): the hardest play at TAIL_MIN_PCT% or better, at most TAIL_MAX x the cap
+def _tail_top(ln_d, high, cap):
+    good = high <= math.log2(100 - TAIL_MIN_PCT) + 1e-12
+    top = ln_d[good].max() if good.any() else cap
+    return min(top, cap + math.log(TAIL_MAX))
 
-def _solve(ln_d, low, high):
-    x, w, _settled = _solve_checked(ln_d, low, high)
-    return x, w
+# a bound fit's D level (ln): from the cap toward the hardest play's D by share of all FC record
+def _tail(ln_d, low, high, cap, fc_low, fc_high):
+    w = weights(ln_d, cap)
+    push = (w * _scores(ln_d, low, high, cap)).sum()
+    full = (w * _scores(ln_d, fc_low, fc_high, cap)).sum()
+    share = min(max(push / full, 0.0), 1.0) if full > 0 else 0.0
+    return cap + max(_tail_top(ln_d, high, cap) - cap, 0.0) * share
+
+# an all-FC record's bounds for these plays
+def _fc_bounds(table):
+    notes = table['notes'] if 'notes' in table else pd.Series(np.nan, index=table.index)
+    return bounds(np.full(len(table), 100), np.ones(len(table), dtype=bool), notes)
 
 
 def _arrays(table):
@@ -173,20 +225,24 @@ def _curvature(ln_d, low, high, x, w):
             - (w * _scores(ln_d, low, high, x + h)).sum()) / (2 * h)
 
 # D level from a plays table
+# floor: an all-FC record, its D level is the hardest FC's D
+# bound: D level is a lower bound
 def fit(table):
-    out = {'value': float('nan'), 'floor': False, 'se': float('nan'), 'n': 0 if table is None else len(table),
-           'converged': True}
+    out = {'value': float('nan'), 'floor': False, 'bound': False, 'se': float('nan'),
+           'n': 0 if table is None else len(table)}
     if table is None or table.empty:
         return out
     ln_d, low, high = _arrays(table)
-    x, w, out['converged'] = _solve_checked(ln_d, low, high)
+    perfect = np.isneginf(low)
+    if perfect.all():   # all-FC: the hardest FC's own D
+        out.update(value=float(math.exp(ln_d[perfect].max())), floor=True)
+        return out
+    x, w, out['bound'] = _solve_checked(ln_d, low, high)
     if not math.isnan(x):
         info = _curvature(ln_d, low, high, x, w)
+        if out['bound']:
+            x = _tail(ln_d, low, high, x, *_fc_bounds(table))
         out.update(value=math.exp(x), se=1 / math.sqrt(info) if info > 0 else float('nan'))
-        return out
-    perfect = np.isneginf(low)
-    if perfect.any() and perfect.all(): # all-FC: the hardest FC's own D
-        out.update(value=float(math.exp(ln_d[perfect].max())), floor=True)
     return out
 
 def value(table):
@@ -240,9 +296,25 @@ def expected_text(e, floor=None):
 # the D level change if each result were `better` (a whole %, FC where better_fc)
 def _gains(table, better, better_fc, valid):
     ln_d, low, high = _arrays(table)
-    x, w = _solve(ln_d, low, high)
+    if np.isneginf(low).all():
+        return pd.Series(np.nan, index=table.index)
+    x, w, pinned = _solve_checked(ln_d, low, high)
     if math.isnan(x):
         return pd.Series(np.nan, index=table.index)
+    if pinned:      # a bound D level
+        low2, high2 = bounds(better, better_fc, table['notes'])
+        fc_low, fc_high = _fc_bounds(table)
+        wc = weights(ln_d, x)
+        mine = wc * _scores(ln_d, low, high, x)
+        moved = wc * _scores(ln_d, low2, high2, x) - mine
+        full = (wc * _scores(ln_d, fc_low, fc_high, x)).sum()
+        span = max(_tail_top(ln_d, high, x) - x, 0.0)
+        if full <= 0 or span == 0:
+            return pd.Series(np.where(valid, 0.0, np.nan), index=table.index)
+        share = np.clip(mine.sum() / full, 0.0, 1.0)
+        share2 = np.clip((mine.sum() + moved) / full, 0.0, 1.0)
+        gain = math.exp(x + span * share) * np.expm1(span * (share2 - share))
+        return pd.Series(np.where(valid, gain, np.nan), index=table.index)
     curvature = _curvature(ln_d, low, high, x, w)
     now = w * _scores(ln_d, low, high, x)
     low2, high2 = bounds(better, better_fc, table['notes'])  # the better whole percent, read as a range

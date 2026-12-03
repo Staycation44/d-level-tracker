@@ -35,7 +35,7 @@ from d_level.levels import LEVELS, level_above
 
 # most notable first
 KINDS = ["New FC", "Accuracy up", "Stars up", "Score up", "New completion", "New pass", "No new best"]
-COLUMNS = ["Title", "Artist", "Charter", "Level", "Tier", "D", "Before", "After", "Changes"]
+COLUMNS = ["Title", "Artist", "Charter", "Level", "Tier", "D", "Before", "After", "Changes", "SongPath"]
 
 
 # improved results
@@ -101,7 +101,7 @@ def compare(joined, before_file, after_file, game, scopes=None):
             "Charter": row.get("charter", ""), "Level": level.title(),
             "Tier": official.song_or_chart_tier(row.get("song_tier"), row.get("D")), "D": row.get("D"),
             "Before": targets.now_text(before, game), "After": targets.now_text(after, game),
-            "Changes": ", ".join(found),
+            "Changes": ", ".join(found), "SongPath": row["song_path"],
             "_order": KINDS.index(found[0]), "_level": LEVELS.index(level) if level in LEVELS else -1,
         })
     df = pd.DataFrame(rows, columns=COLUMNS + ["_order", "_level"])
@@ -124,13 +124,6 @@ def compare_all(joins, before_file, after_file, game):
     if not df.empty:
         df = df.sort_values(["_order", "_level", "D"], ascending=[True, False, False], kind="stable")
     return df[COLUMNS].reset_index(drop=True), _counts(df)
-
-# key back to song
-def goal_keys(live, newly):
-    if not newly:
-        return {}
-    keyed = live.set_index("song_path")[["title", "artist", "charter", "D"]]
-    return {tuple(keyed.loc[path]): ", ".join(names) for path, names in newly.items() if path in keyed.index}
 
 
 def latest(joins, snaps, game):

@@ -8,18 +8,21 @@ One cache, shared by the Clone Hero & YARG updates, overwritten on each rebuild:
 
 working/state.json records the cache, and is what decides whether to rebuild:
 
-    {"libraries": {"main": {"sha256", "built_at", "search_paths", "cache_version", "fingerprints", "songs",
-                            "duplicates"}}}
+    {"libraries": {"main": {"sha256", "built_at", "search_paths", "cache_version", "fingerprints", "songs", "duplicates", "table"}}}
 
     sha256          pkl only opened when its SHA-256 matches state.json
     search_paths    the song folders read, in order
     cache_version   version when built, any other version triggers a rebuild
-    fingerprints    per song folder: the relative path, size and modified time of every song.ini, notes.chart,
-                    notes.mid, .sng, songs.dta, other .mid (extracted Rock Band packs) and possible RB3 CON package
+    fingerprints    per song folder: the relative path, size and modified time of the files that make songs
+                    (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages), 
+                    read from the folder listing and one stat each - no file is ever opened
     duplicates      copies of a chart skipped by the build
+    table           {"cache_sha256", "version"}: the cache and table version library.csv was analyzed from
+                    (written by table.run, cleared by a rebuild)
 
     Step 1 of each update (update.py), when the library changes
     running python -m d_level ch --rebuild forces a rebuild of the cache
+    (a CON package with an unusual extension isn't in the fingerprint: adding one needs --rebuild)
 """
 
 import contextlib
@@ -49,6 +52,8 @@ CACHE_VERSION = 8
 
 NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta"}  # the files the build reads, for fingerprint
 EXTS = {".sng", ".mid"}
+SUFFIXES = (".mid.edat",)       # PS3 PKG midis in extracted packs (dta_parser reads them)
+CON_EXTS = {"", ".con"}         # how unnamed CON packages are usually named (bare hex ids): counted by size
 
 
 class BuildError(LevelError):
@@ -63,14 +68,15 @@ class UnknownCacheError(LevelError):
 # fingerprint
 # -----------------
 
-# files the build reads
-def song_files(search_path):
-    for dirpath, dirnames, filenames in walk_library(search_path):
-        dirnames.sort()
-        for name in sorted(filenames):
-            low = name.lower()
-            if low in NAMES or os.path.splitext(low)[1] in EXTS or rb3con_parser.is_candidate(low):
-                yield pathlib.Path(dirpath, name)
+# by name: True a song file, False never (no stat)
+def song_kind(name):
+    low = name.lower()
+    if low.startswith("."):
+        return False
+    ext = os.path.splitext(low)[1]
+    if low in NAMES or ext in EXTS or low.endswith(SUFFIXES) or rb3con_parser.is_rb3con_filename(low):
+        return True
+    return None if ext in CON_EXTS else False
 
 
 # {"files": n, "songs": n, "digest": sha256 hex}
@@ -78,16 +84,24 @@ def fingerprint(search_path):
     root = pathlib.Path(search_path)
     digest = hashlib.sha256()
     files = songs = 0
-    for path in song_files(root):
-        try:
-            st = path.stat()
-        except OSError:
-            continue
-        rel = path.relative_to(root).as_posix()
-        digest.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
-        files += 1
-        low = path.name.lower()
-        songs += low == "song.ini" or low.endswith(".sng") or rb3con_parser.is_rb3con_filename(low)
+    for dirpath, dirnames, filenames in walk_library(root):
+        dirnames.sort()
+        for name in sorted(filenames):
+            kind = song_kind(name)
+            if kind is False:
+                continue
+            path = pathlib.Path(dirpath, name)
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            if kind is None and st.st_size < rb3con_parser.STFS_HEADER_SIZE:
+                continue  # too small to be a CON package
+            rel = path.relative_to(root).as_posix()
+            digest.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+            files += 1
+            low = name.lower()
+            songs += low == "song.ini" or low.endswith(".sng") or rb3con_parser.is_rb3con_filename(low)
     return {"files": files, "songs": songs, "digest": digest.hexdigest()}
 
 
@@ -126,12 +140,18 @@ def _write(data, paths):
 def recorded(library, paths=PATHS):
     return _read(paths)["libraries"].get(library)
 
+# the library: which cache, table ver
+def record_table(library, cache_sha, version, paths=PATHS):
+    data = _read(paths)
+    data["libraries"].setdefault(library, {})["table"] = {"cache_sha256": cache_sha, "version": version}
+    _write(data, paths)
+
 # reason for rebuild
 def needs_build(library, roots, paths=PATHS):
     roots = [str(r) for r in roots]
     current = fingerprints(roots)
     entry = recorded(library, paths)
-    if entry is None:
+    if entry is None or "sha256" not in entry:
         return "no song cache for this library yet", current
     if not paths.cache(library).is_file():
         return "the song cache file is missing", current
@@ -195,7 +215,7 @@ def build(library, roots, paths=PATHS, verbose=False, quiet=False):
 def load(library, paths=PATHS):
     entry = recorded(library, paths)
     path = paths.cache(library)
-    if entry is None or not path.is_file():
+    if entry is None or "sha256" not in entry or not path.is_file():
         return None
     actual = sha256_file(path)
     if actual != entry["sha256"]:

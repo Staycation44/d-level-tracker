@@ -49,9 +49,8 @@ def count_passed(completed):
 READY_TAG = ': Ready!'
 
 
-def step_up_label(r, short=True):
-    base = 'Step up' if short else r.name
-    return f"{base}{READY_TAG}" if r.ready else base
+def step_up_label(r):
+    return f"{r.name}{READY_TAG}" if r.ready else r.name
 
 
 def ready_font(rec, _column):
@@ -85,7 +84,7 @@ def target_label(r):
     if r.kind == targets.STAR:
         return f"{r.name} on all played charts"
     if r.kind == targets.STEP_UP:
-        return step_up_label(r, short=False)
+        return step_up_label(r)
     return r.name
 
 # condensed date/time

@@ -10,7 +10,7 @@ The tracker reads your song library using a modified version of [fretwork](https
 
 **D Level** = The D rating of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
 
-Chart, Midi, .sng, rb3con, extracted con & pkg files are supported, yargsongs are excluded from the cache.
+Chart, Midi, .sng, rb3con, extracted CON & PKG files are supported, yargsongs are excluded from the cache.
 
 ## 1. Setup
 
@@ -83,6 +83,11 @@ Nothing is required on standard installs:
 | [YARC-Official/YARG](https://github.com/YARC-Official/YARG) & [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring & star rules, and how it handles BREs. Also compared for songs.dta guitar diff thresholds. No code from either is included: everything here adapted from reading the source / documentation |
 | [arkem/py360](https://github.com/arkem/py360) | BSD 2-Clause | The STFS block-address math in `rb3con_parser.py` is adapted from py360's `stfs.py`; its copyright notice and license are reproduced in that file |
 | The [Free60 project](https://free60.org/System-Software/Formats/STFS/)'s STFS documentation | Unk | The CON (STFS) package layout behind `rb3con_parser.py`, as credited by py360 |
+
+**Special thanks to:**
+Supersonicboss1 (Leo) - helping with exPKG support
+Wyrdough - reminding me I could just read the games' settings files for Library folders, enabling auto-detection
+Okaii - for finding the limits of the model with nearly a full library of FCs
 
 ## 6. License
 

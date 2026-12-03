@@ -124,12 +124,14 @@ def _read_sng(path):
     return metadata, files
 
 
+# the container's MD5 is streamed
 def _checksums(path, files):
-    checksums = {'sng': hashlib.md5(pathlib.Path(path).read_bytes()).hexdigest()}
+    with open(path, 'rb') as f:
+        checksums = {'sng': hashlib.file_digest(f, 'md5').hexdigest()}
     for name in ('notes.mid', 'notes.chart'):
         if name in files:
             checksums[name] = hashlib.md5(files[name]).hexdigest()
-            checksums[f'sha1:{name}'] = hashlib.sha1(files[name]).hexdigest()   # YARG keys on SHA1, not MD5
+            checksums[f'sha1:{name}'] = hashlib.sha1(files[name]).hexdigest()
     return checksums
 
 

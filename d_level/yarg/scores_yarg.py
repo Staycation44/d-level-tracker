@@ -1,7 +1,7 @@
 """
 YARG_SCORES: YARG's scores.db, read into the same ScoreFile shape as Clone Hero's scoredata.bin
 
-YARG keeps every play in a SQLite database (written by sqlite-net), in its data folder 
+YARG keeps every play in a SQLite database, in its data folder
 (nightly & release are separate, a portable download keeps its own in the root folder)
 
     GameRecords (one row per play):
@@ -178,6 +178,8 @@ def _play(row):
     where = f"game {game_id}"
     if not isinstance(checksum, bytes) or len(checksum) != 20:
         raise YargFormatError(f"{where}: song checksum is not a 20-byte SHA-1")
+    if ticks is None or score is None or instrument is None or player is None:
+        raise YargFormatError(f"{where}: missing date, score, instrument or player")
     if stars is None or not 0 <= stars <= GOLD:
         raise YargFormatError(f"{where}: stars {stars} outside 0-5 and Gold (6) - YARG may have started "
                               "awarding a new rank; nothing was read")

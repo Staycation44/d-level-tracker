@@ -14,7 +14,7 @@ Where every pipeline file lives:
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
         flags.csv         WORKING  duplicate charts, charts with no notes, copies with different scoring settings
-        state.json        WORKING  library status hashed/counts - check for rebuild
+        state.json        WORKING  library status hashed/counts, and the table's version - check for rebuild
     reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
 
@@ -33,6 +33,9 @@ from d_level.library.fretwork.functions import song_folders
 from d_level.yarg.scores_yarg import BUILDS
 
 LIBRARY_GAMES = ("both", "ch", "yarg")
+
+# settings.py is loaded under this module name
+SETTINGS_MODULE = "d_level_user_settings"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -90,17 +93,11 @@ class Settings:
     YARG_MIN_PLAYS: int = 20                # "all" reports the profiles with at least this many guitar plays
     WORKING_LEVEL: str = "auto"             # "auto" or a level
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
-    OVERRIDE_LIBRARY_PATH: object = None    # Advanced: song folder(s) override
 
 
 def _check(settings):
     if settings.LIBRARY_GAMES not in LIBRARY_GAMES:
         raise SetupError(f"settings.py: LIBRARY_GAMES must be \"both\", \"ch\" or \"yarg\", not {settings.LIBRARY_GAMES!r}")
-    override = settings.OVERRIDE_LIBRARY_PATH
-    paths = override if isinstance(override, (list, tuple)) else [override]
-    if override is not None and not (paths and all(isinstance(p, str) and p.strip() for p in paths)):
-        raise SetupError(f"settings.py: OVERRIDE_LIBRARY_PATH must be None, a folder, or a list of folders, "
-                         f"not {override!r}")
     problem = song_folders.check_location_settings("settings.py", settings.CH_PORTABLE_PATH, settings.YARG_DATA_PATH)
     if problem:
         raise SetupError(problem)
@@ -127,15 +124,15 @@ def _check(settings):
 
 def _module(path):
     path = pathlib.Path(path or PATHS.settings_file).resolve()
-    loaded = sys.modules.get("settings")
+    loaded = sys.modules.get(SETTINGS_MODULE)
     if loaded is not None and pathlib.Path(getattr(loaded, "__file__", "") or "").resolve() == path:
         return loaded
     if not path.is_file():
         raise SetupError(f"settings.py not found at {path}")
-    spec = importlib.util.spec_from_file_location("settings", path)
+    spec = importlib.util.spec_from_file_location(SETTINGS_MODULE, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    sys.modules["settings"] = module
+    sys.modules[SETTINGS_MODULE] = module
     return module
 
 

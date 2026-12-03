@@ -74,6 +74,7 @@ def _target_font(rec, column):
     return ready_font(rec, column)
 
 
+# goals: {(song path, level title): target names met this session}
 def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
     ys = yd.session if yd is not None else None
     moved_rows = ys.rows if ys is not None else None
@@ -90,8 +91,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
     if len(sess.rows):
         rows = sess.rows.rename(columns={'Tier': CALCTIER})
         goals = goals or {}
-        rows['Targets met'] = [goals.get((t, a, c, d), '') for t, a, c, d in
-                               zip(rows['Title'], rows['Artist'], rows['Charter'], rows['D'])]
+        rows['Targets met'] = [goals.get((path, level), '') for path, level in zip(rows['SongPath'], rows['Level'])]
         rows = rows.assign(_goal=rows['Targets met'].eq('')).sort_values('_goal', kind='stable').drop(columns='_goal')
         rows = _with_chart(rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Changes', CALCTIER, 'Targets met']]
         g = write_table(worksheet, rows, row, 1, 'Charts played', (), formats={'D': D_FORMAT},

@@ -1,4 +1,4 @@
-# Changes from fretwork v1.2.3
+# Changes from fretwork v1.3
 
 What changed in the bundled copy of fretwork (`d_level/library/fretwork/`).
 

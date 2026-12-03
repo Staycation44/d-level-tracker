@@ -41,6 +41,10 @@ from d_level.library import cache
 from d_level.library.fretwork.formulas import fret_density, fret_formula
 from d_level.yarg import scoring_yarg
 
+# Table version history:
+# 1     increment for new scoring rules as needed (expecting gold star thresholds for YARG)
+TABLE_VERSION = 1
+
 PARALLEL_MIN = 40
 
 # scoring data, in library-table order
@@ -66,7 +70,7 @@ SHARED_COLS = [
 
 FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
 UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt",
-                      "title", "artist", "charter", "reason", "error", "message", "games", "found_at", "copy_keys"]
+               "title", "artist", "charter", "reason", "error", "message", "games", "found_at", "copy_keys"]
 
 # the games that load a song
 ALL_GAMES = "ch yarg"
@@ -116,8 +120,7 @@ def _under(df, game_roots):
                       for song, found_at in zip(songs, found)], index=df.index, dtype=bool)
 
 
-# a game's rows of the library / unanalyzed table (a table without the column is every game's)
-# game_roots: that game's own song folders - None when every song counts for it (one game, or OVERRIDE_LIBRARY_PATH)
+# a game's rows of the library / unanalyzed table
 def rows_for_game(df, game, game_roots=None):
     if "games" in df.columns:
         df = df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names)]
@@ -361,18 +364,13 @@ def read_unanalyzed(path):
     return pd.read_csv(path, dtype=str).fillna('')
 
 
-def cache_sha(path):
-    path = pathlib.Path(path)
-    if not path.exists():
-        return None
-    with open(path, newline="", encoding="utf-8") as f:
-        row = next(csv.DictReader(f), None)
-    return row.get("cache_sha256") if row else None
-
-
 def _header(path):
     with open(path, newline="", encoding="utf-8") as f:
         return next(csv.reader(f), [])
+
+
+def _levels(path):
+    return set(pd.read_csv(path, usecols=["level"], dtype=str)["level"].dropna())
 
 # why library needs updates
 def table_stale(library="main", paths=PATHS):
@@ -384,11 +382,12 @@ def table_stale(library="main", paths=PATHS):
         return "no unanalyzed table yet"
     if _header(library_path) != SHARED_COLS or _header(unanalyzed_path) != UNANAL_COLS:
         return "library table written by another version"
-    if set(LEVELS) != set(read_library(library_path)["level"]) | set(read_unanalyzed(unanalyzed_path)["level"]):
+    levels = _levels(library_path) | _levels(unanalyzed_path)
+    if levels and set(LEVELS) != levels:            # an empty library has no levels to cover
         return "the library table doesn't cover every level yet"
     return ""
 
-# the library table from the song cache
+# the library table from the song cache -> its summary (rows, flags, unanalyzed counts)
 def run(library="main", paths=PATHS, quiet=False):
     loaded = cache.load(library, paths)
     if loaded is None:
@@ -401,10 +400,11 @@ def run(library="main", paths=PATHS, quiet=False):
     _write(library_path, SHARED_COLS, rows)
     _write(flags_path, FLAG_COLUMNS, flags)
     _write(unanalyzed_path, UNANAL_COLS, summary.pop("_unanalyzed"))
+    cache.record_table(library, entry.get("sha256"), TABLE_VERSION, paths)
     if not quiet:
         print(f"{summary['rows']:,} charts from {summary['songs']:,} songs -> {library_path}")
         for kind, n in summary["flags"].items():
             print(f"    {kind}: {n}")
         print("    without a row: " + ", ".join(f"{n} {reason.lower()}" for reason, n in summary["unanalyzed"].items()))
         print(f"    flags: {flags_path}")
-    return library_path, flags_path, summary
+    return summary

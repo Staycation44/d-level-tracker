@@ -20,14 +20,14 @@ Not modeled:
 Star Power gains (CH_Opt style)
 Extended sustain edge cases:
 - the multiplier rising during a sustain that outlasts later notes
-- how a chord whose lanes differ in length scores (longest currently)
+- a sustain held while later notes are played scoring on its own
 """
 
 import math
 
 import numpy as np
 
-from d_level.library.phrases import inside_spans
+from d_level.library.phrases import inside_spans, lane_lengths
 from d_level.values import is_missing
 
 STAR_MULTS = {3: 1.0, 4: 2.0, 5: 2.8, 6: 3.6, 7: 4.4}
@@ -85,6 +85,8 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     mult = multipliers(n)
     cutoff = sustain_cutoff(source_format, resolution, chart_settings)
     sus_pts = sustain_points(entry["sustain"].astype(np.int64), resolution, cutoff)
+    for i, lengths in lane_lengths(entry, n).items():
+        sus_pts[i] = sustain_points(np.asarray(lengths, dtype=np.int64), resolution, cutoff).sum()
 
     base = int((NOTE_PTS * gems).sum() + sus_pts.sum())
     fc_no_sp = int((NOTE_PTS * gems * mult).sum() + (sus_pts * mult).sum())

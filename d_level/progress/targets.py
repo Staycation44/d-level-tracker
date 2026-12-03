@@ -18,7 +18,7 @@ from d_level.yarg.scores_yarg import GOLD
 NO_SP = "no SP on chart"
 
 # the tier column's name in tables
-TIER = "Song tier"
+TIER = "CalcTier"
 
 
 def passes(record):
@@ -130,11 +130,7 @@ class TargetResult:
     kind: str = STAR                # STAR, STEP_UP or PLAYLIST
 
 
-def remaining_columns(label=TIER):
-    return ["Target", "Title", "Artist", "Charter", label, "D", "Now", "Needs", "SongPath"]
-
-
-REMAINING_COLUMNS = remaining_columns()
+REMAINING_COLUMNS = ["Target", "Title", "Artist", "Charter", TIER, "D", "Now", "Needs", "SongPath"]
 
 
 def now_text(rec, game):
@@ -148,7 +144,6 @@ def now_text(rec, game):
 
 # every played chart short of the target, nearest first
 def evaluate(target, charts, game):
-    label = TIER
     scoped = [c for c in charts if c["current"] is not None]
     rows, tally = [], {}
     met = 0
@@ -165,22 +160,21 @@ def evaluate(target, charts, game):
         distance, needs = gap(target, c, game)
         rows.append({
             "Target": target.name, "Title": c["title"], "Artist": c["artist"], "Charter": c["charter"],
-            label: c["group"], "D": c["D"],
+            TIER: c["group"], "D": c["D"],
             "Now": now_text(c["current"], game), "Needs": needs, "SongPath": c["song_path"],
             "_played": distance is not None, "_dist": distance if distance is not None else 0.0,
         })
-    columns = remaining_columns(label)
-    remaining = pd.DataFrame(rows, columns=columns + ["_played", "_dist"])
+    remaining = pd.DataFrame(rows, columns=REMAINING_COLUMNS + ["_played", "_dist"])
     if not remaining.empty:
         remaining = remaining.assign(_d=remaining["D"])
         remaining = (remaining.sort_values(["_played", "_dist", "_d"], ascending=[False, True, True])
                      .reset_index(drop=True))
-    by_group = pd.DataFrame([{label: g, **counts} for g, counts in
+    by_group = pd.DataFrame([{TIER: g, **counts} for g, counts in
                              sorted(tally.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))])
     if not by_group.empty:
-        by_group = by_group[[label, "Met", "Short", "Unplayed"]]
+        by_group = by_group[[TIER, "Met", "Short", "Unplayed"]]
     return TargetResult(name=target.name, scope=SCOPE,
-                        total=len(scoped), met=met, remaining=remaining[columns], by_group=by_group, axis=label)
+                        total=len(scoped), met=met, remaining=remaining[REMAINING_COLUMNS], by_group=by_group)
 
 # charts that meet a target now but didn't before
 def goal_moves(target, before, after):

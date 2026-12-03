@@ -35,18 +35,12 @@ from d_level import score_model
 KNOWN_HEADER = bytes.fromhex("41653401")
 FC_SENTINEL = 356
 
-_HEAD = struct.Struct("<4sI")         # header, song count
-_SONG = struct.Struct("<16sB3s")      # checksum, score count, plays (uint24)
-_BLOCK = struct.Struct("<HBHHBII")    # instrument, difficulty, percent, speed, stars, flag, score
-
-
+_HEAD = struct.Struct("<4sI")         # header, song count: 8 bytes
+_SONG = struct.Struct("<16sB3s")      # checksum, score count, plays (uint24): 20 bytes
+_BLOCK = struct.Struct("<HBHHBII")    # instrument, difficulty, percent, speed, stars, flag, score: 16 bytes
 
 class ScoreFormatError(ValueError):
     """scoredata.bin does not match the known layout."""
-
-
-if (_HEAD.size, _SONG.size, _BLOCK.size) != (8, 20, 16):
-    raise ScoreFormatError(f"struct sizes {_HEAD.size}/{_SONG.size}/{_BLOCK.size}, expected 8/20/16")
 
 
 def _entry(raw, where):

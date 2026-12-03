@@ -45,7 +45,7 @@ The model finds the maximum likelihood D Level that fits your miss rate history 
 
 **Fit:** one dimensional search along the anchor line, so that the pull (after fade and scatter) balance above and below the slope.
 
-Each fit is a loop, where the model solves for D Level with fixed weights (1.0x), recalculates the weights at the new level, repeating fitting and reweighting until the level stops moving.
+Since the fade depends on your D Level, the model searches for the point where the level doesn't change with faded weights applied.
 
 ### Logistic Scatter
 
