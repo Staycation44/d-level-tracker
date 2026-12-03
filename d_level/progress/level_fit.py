@@ -9,8 +9,7 @@ D Level is fitted to every chart played (same fit across EMHX levels), based on 
 Low D plays drop out as level rises
 
 CH/YARG: plays less than 1.00x speed don't count
-CH/YARG: plays above 1.00x speed count as a harder chart, D x speed ** 0.8 (d_model.effective_d): the plays table's
-         D is that play's D, chart_D the chart's own
+CH/YARG: plays above 1.00x speed count as a harder chart, D x speed ** 0.8 (capped at 1000%)
 YARG: every chart's best play counts regardless of engine preset (Summary caption names the profile's main preset)
 
 ALL FCs
@@ -144,6 +143,10 @@ def walk(tables, levels=None):
         out.append(f)
     return out
 
+# a fit shown with "≥": an all-FC floor or a lower bound at d_model.MIN_COUNTED
+def at_least(f):
+    return bool(f['floor'] or f.get('bound'))
+
 # pre-expert data
 @dataclasses.dataclass(frozen=True)
 class StepUp:
@@ -162,7 +165,7 @@ class StepUp:
 class DLevelSession:
     before: float
     after: float
-    floor: bool                 # all-FC floor
+    floor: bool                 # "≥": all-FC floor or lower bound
     rows: pd.DataFrame          # plays that moved level, largest effect first
     n: int
 
@@ -170,31 +173,37 @@ class DLevelSession:
 @dataclasses.dataclass(frozen=True)
 class DLevel:
     value: float
-    floor: bool                 # all-FC floor
+    floor: bool                 # "≥": all-FC floor or lower bound
     change: float               # level delta since previous snapshot
     table: pd.DataFrame         # the plays level is fitted to (plays_all)
     by_level: dict              # each played chart's next step and level impact
     trend: pd.DataFrame         # level history, oldest first
     session: DLevelSession      # None for <2 snapshots
     step_up: StepUp             # None at Expert
-    converged: bool = True      # False: the fit was still moving when it stopped (d_model.ROUNDS), so the value is
-                                # the last one reached
+    converged: bool = True
 
 
 MOVED_COLUMNS = ['Moved D level', 'Level', 'Title', 'Artist', 'Charter', 'D', 'Expected', 'Before', 'After']
 
-# plays that impacted D level between 2 plays (largest first)
+# plays that impacted D level between 2 snapshots (largest first)
+# a play is listed if it counted at either D level
 def moved(before, after, limit=MOVED_ROWS, left_out=None):
-    now = d_model.value(after)
-    weight = (d_model.weights(np.log(after['D'].to_numpy(dtype=float)), math.log(now)) if len(after) and now > 0
-              else np.ones(len(after)))
+    now, then = d_model.value(after), d_model.value(before)
+    ln_d = np.log(after['D'].to_numpy(dtype=float)) if len(after) else np.zeros(0)
+
+    def counted(level):
+        if not len(after) or not level > 0:            # no level (NaN)
+            return np.ones(len(after))
+        return d_model.weights(ln_d, math.log(level))
+
+    weight = np.maximum(counted(now), counted(then))
     rows = []
     for (path, a), w in zip(after.iterrows(), weight):
         b = before.loc[path] if path in before.index else None
         if b is not None and b['result'] == a['result']:
             continue
         if w <= 0:
-            continue    # too far below D level to count
+            continue    # too far below D level
         reverted = after.drop(path)
         if b is not None:
             reverted = pd.concat([reverted, before.loc[[path]]])
@@ -305,7 +314,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
         rows.append({'Snapshot': taken, 'Level': lvl.title() if lvl and len(t) else None, 'D level': v,
                      'Change': (v - last) if last is not None and not math.isnan(last) else None,
                      'Plays counted': len(t),
-                     'Bound': '≥' if f['floor'] and not math.isnan(v) else None})
+                     'Bound': '≥' if at_least(f) and not math.isnan(v) else None})
         last = v
     trend = pd.DataFrame(rows, columns=TREND_COLUMNS + ['Bound'])
     if not trend['Bound'].notna().any():
@@ -326,7 +335,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
             b_fit, a_fit = fits[at[earlier]], fits[-1]
         else:
             b_fit, a_fit = walk([before, after], [working, working])
-        session = DLevelSession(b_fit['value'], a_fit['value'], a_fit['floor'], moved_rows, n)
+        session = DLevelSession(b_fit['value'], a_fit['value'], at_least(a_fit), moved_rows, n)
 
     by_level = {}
     for lvl in LEVELS:
@@ -338,7 +347,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
         per_key = per_chart.set_axis(part['key'] if len(part) else per_chart.index) \
             .loc[lambda df: ~df.index.duplicated()]
         by_level[lvl] = {'per_chart': per_chart, 'per_key': per_key}
-    return DLevel(value=level_now, floor=now['floor'],
+    return DLevel(value=level_now, floor=at_least(now),
                   change=None if change is None or pd.isna(change) else float(change),
                   table=table, by_level=by_level, trend=trend, session=session,
                   step_up=step_up(working, now, lives, fits[snap_at[-1]] if snap_at else None),
