@@ -76,6 +76,7 @@ FC_FLOOR = ANCHOR - SLOPE * math.log(FC_MAX_RATIO)  # log2 miss % expected at th
 MIN_COUNTED = 40                                    # D level never rests on fewer weighted plays than this
 TAIL_MAX = 1.25                                     # a bound D level's tail cap multiplier
 TAIL_MIN_PCT = 95                                   # only results at this % or better set the tail's target
+_TOL = 1e-9                                         # bisection stop point / performance control
 
 # --------------
 # D Level model
@@ -139,7 +140,7 @@ def _bisect(ln_d, low, high, w, lo_x=_LO, hi_x=_HI):
             or (w * _scores(ln_d, low, high, lo_x)).sum() < 0:
         return float('nan')
     lo, hi = lo_x, hi_x
-    for _ in range(64):
+    while hi - lo > _TOL:
         mid = (lo + hi) / 2
         if (w * _scores(ln_d, low, high, mid)).sum() > 0:
             lo = mid
@@ -151,7 +152,7 @@ def _bisect(ln_d, low, high, w, lo_x=_LO, hi_x=_HI):
 def _cap(ln_d):
     need = min(MIN_COUNTED, 0.5 * len(ln_d))
     lo, hi = _LO, _HI
-    for _ in range(64):
+    while hi - lo > _TOL:
         mid = (lo + hi) / 2
         if weights(ln_d, mid).sum() >= need:
             lo = mid
@@ -182,7 +183,7 @@ def _solve_checked(ln_d, low, high):
     if _refit(ln_d, low, high, cap, cap) >= cap - 1e-12:
         return cap, weights(ln_d, cap), True
     lo, hi = _LO, cap
-    for _ in range(64):
+    while hi - lo > _TOL:
         mid = (lo + hi) / 2
         if _refit(ln_d, low, high, mid, cap) > mid:
             lo = mid
