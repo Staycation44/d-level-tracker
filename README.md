@@ -85,8 +85,11 @@ Nothing is required on standard installs:
 | The [Free60 project](https://free60.org/System-Software/Formats/STFS/)'s STFS documentation | Unk | The CON (STFS) package layout behind `rb3con_parser.py`, as credited by py360 |
 
 **Special thanks to:**
+
 Supersonicboss1 (Leo) - helping with exPKG support
+
 Wyrdough - reminding me I could just read the games' settings files for Library folders, enabling auto-detection
+
 Okaii - for finding the limits of the model with nearly a full library of FCs
 
 ## 6. License
