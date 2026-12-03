@@ -21,7 +21,7 @@ import pathlib
 
 import pandas as pd
 
-from d_level import games, score_model
+from d_level import bars, games, score_model
 from d_level.errors import LevelError
 from d_level.levels import LEVELS
 from d_level.progress import join, level_fit, playlists, session, targets
@@ -95,28 +95,39 @@ class ReportData:
             fcs=fc_count(completed),
             progress=self.progress, your_d=self.your_d, warning=self.warning)
 
+# the report's steps, in order (the progress bar's ticks)
+STEPS = ("joining scores", "reading snapshots", "D level history", "targets and session", "detail tabs",
+         "writing spreadsheet")
+
+
 # the whole shebang
 def compute_report(library, unanalyzed, score_file, level, caption="", warning="", snapshot_dir=None, game=games.CH,
-                   info=None, detail_levels=None):
+                   info=None, detail_levels=None, steps=bars.SILENT):
     joins = {lvl: join.join_scope(library, unanalyzed, score_file, lvl) for lvl in LEVELS}
     j = joins[level]
     lives = {lvl: joins[lvl].live for lvl in LEVELS}
+    steps.next()
 
     snaps = score_model.list_snapshots(snapshot_dir, game.snapshot_reader) if snapshot_dir else []
     snaps, history, skipped = score_model.load_readable(snaps)     # D level over time reads every snapshot
     warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(skipped)) if w)
     snaps, history = score_model.drop_empty_start(snaps, history)
     days = game.hooks.history_days(info, score_file)
-    yd = level_fit.report_parts(lives, score_file, level, snaps, history, days)
+    steps.next()
+    yd = level_fit.report_parts(lives, score_file, level, snaps, history, days, steps.each)
+    steps.next()
 
     found = playlists.all_targets(score_file, j, snaps, game, joins, yd)
     progress = Progress(list(found.results),
                         session.latest([joins[lvl] for lvl in LEVELS], snaps, game),
                         {(path, level.title()): ", ".join(names) for path, names in found.newly.items()})
+    steps.next()
 
+    # session.detail_levels always includes the working level
     details = {other: report_frames(joins[other], game, yd)
                for other in sorted(set(detail_levels or [level]) | {level}, key=LEVELS.index)}
     detail, live = details[level]
+    steps.next()
     return ReportData(game, level, caption, warning, j, detail,
                       summary_tables(j, live, game), yd,
                       passed=count_passed(j.completed),
@@ -202,8 +213,13 @@ def _write_tabs(data, out_path, details):
 
 # write the spreadsheet for the working level -> ReportSummary
 def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", snapshot_dir=None,
-                 game=games.CH, info=None, detail_levels=None):
-    data = compute_report(library, unanalyzed, score_file, level, caption, warning, snapshot_dir, game, info,
-                          detail_levels)
-    write_spreadsheet(data, out_path)
+                 game=games.CH, info=None, detail_levels=None, quiet=False):
+    steps = bars.Steps(STEPS, quiet)
+    try:
+        data = compute_report(library, unanalyzed, score_file, level, caption, warning, snapshot_dir, game, info,
+                              detail_levels, steps)
+        write_spreadsheet(data, out_path)
+        steps.next()
+    finally:
+        steps.close()
     return data.summary(out_path)

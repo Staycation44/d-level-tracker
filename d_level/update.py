@@ -155,7 +155,7 @@ def caption_for(game, scores, level, now=None):
     return "   |   ".join(p for p in parts if p)
 
 # the report for one game (and YARG profile): library table + scores -> reports/<game>_report.xlsx
-def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, profile=games.UNSET):
+def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, profile=games.UNSET, quiet=False):
     settings = settings or load_settings()
     game = games.get(game).for_settings(settings, profile)
     library_path = paths.table("library", LIBRARY)
@@ -172,12 +172,12 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     level, detail_levels = session.report_levels(settings, scores, game.snapshot_reader, level)
     caption = caption_for(game, scores, level)
     return report.build_report(library, unanalyzed, scores.score_file, level, report_path, caption,
-                               scores.warning, scores.snapshot_dir, game, scores.info, detail_levels)
+                               scores.warning, scores.snapshot_dir, game, scores.info, detail_levels, quiet)
 
 # spreadsheet output
 def produce(game, score_path, settings, paths, verbose, quiet, level, profile=games.UNSET):
     say = (lambda *a: None) if quiet else print
-    result = report_run(game, score_path, paths=paths, settings=settings, level=level, profile=profile)
+    result = report_run(game, score_path, paths=paths, settings=settings, level=level, profile=profile, quiet=quiet)
     if result.warning:
         say(f"Warning: {result.warning}")
     say(f"Report: {result.path.resolve()}")

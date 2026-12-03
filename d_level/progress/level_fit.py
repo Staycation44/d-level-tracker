@@ -127,9 +127,10 @@ def plays_all(lives, score_file, left_out=None):
     return pd.concat(frames)
 
 # D level history, ordered + all-FC record rules
-def walk(tables, levels=None):
+def walk(tables, levels=None, each=None):
     out, last_placed = [], None
-    for t, lvl in zip(tables, levels or [LEVELS[-1]] * len(tables)):
+    pairs = list(zip(tables, levels or [LEVELS[-1]] * len(tables)))
+    for t, lvl in (each(pairs, "D level history") if each else pairs):
         f = d_model.fit(t)
         if f['floor']:
             if last_placed is not None and last_placed > f['value']:
@@ -288,7 +289,7 @@ def history_points(snaps, files, score_file, days=()):
     return [(f"{t:%Y-%m-%d %H:%M}" if t is not None else "this score file", f, k, i) for t, f, k, i in points]
 
 # spreadsheet d level info
-def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
+def report_parts(lives, score_file, working, snaps=(), files=(), days=(), each=None):
     points, tables = [], []
     charts = chart_rows_all(lives)                 # the same charts at every point of the history
     for label, sf, kind, at_file in history_points(snaps, files, score_file, days):
@@ -304,7 +305,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=()):
         points.append((label, sf, kind, at_file))
         tables.append(t)
     levels = point_levels([p[1] for p in points], working)
-    fits = walk(tables, levels or [working] * len(tables))
+    fits = walk(tables, levels or [working] * len(tables), each)
     table, now = tables[-1], fits[-1]
     level_now = now['value']
     rows, last = [], None
