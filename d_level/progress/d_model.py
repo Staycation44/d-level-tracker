@@ -35,7 +35,7 @@ MIN_COUNTED:    the fit never rises past the level at which MIN_COUNTED weighted
                 if the plays still push upward, the value is a lower bound (≥ D level)
 
 TAIL:           a bound D level moves from that cap toward the all-FC floor (the hardest song's D),
-                so FCing the last charts raises it smoothly and finishing lands on the bounded floor
+                so FCing the last charts raises it smoothly and finishing the library lands on the bounded floor
 
 SPEED
 A play above 100% speed counts as a harder chart:
@@ -64,7 +64,7 @@ AT = 98                                             # D level % notes hit
 MISS_CUT = 0.25                                     # misses double for D 1/3 harder than level, halve for 1/4 easier
 SPREAD = 1.0                                        # how far results scatter around the curve, set @ 1 standard deviation
 SLOPE = 1 / math.log(1 / (1 - MISS_CUT))            # doublings of misses per unit of ln D
-SCALE = SPREAD * math.sqrt(3) / math.pi             # the logistic scale, from stdev
+SCALE = SPREAD * math.sqrt(3) / math.pi             # the logistic scale
 ANCHOR = math.log2(100 - AT)                        # log2 misses % at D level
 NOTES_DEFAULT = 1000                                # the default note count for a chart with a broken note count
 _LO, _HI = math.log(0.5), math.log(500.0)           # D level search range (ln D)
@@ -322,15 +322,54 @@ def _gains(table, better, better_fc, valid):
     gain = math.exp(x) * np.expm1((after - now) / curvature) if curvature > 0 else np.full(len(now), np.nan)
     return pd.Series(np.where(valid, gain, np.nan), index=table.index)
 
+# contributions() for a bound D level
+def _bound_contributions(table, ln_d, low, high, x, w, mine):
+    n, h = len(ln_d), 1e-4
+    slope = (weights(ln_d, x + h).sum() - weights(ln_d, x - h).sum()) / (2 * h)     # < 0
+    less_need = 0.5 if 0.5 * n < MIN_COUNTED else 0.0                               # need = min(MIN_COUNTED, n / 2)
+    cap_wo = x + (w - less_need) / slope if slope < 0 else np.full(n, x)
 
-# D level impact on improvement (whole %)
-def adds_if_improved(table):
+    fc_low, fc_high = _fc_bounds(table)
+    full_each = w * _scores(ln_d, fc_low, fc_high, x)
+    full = full_each.sum()
+    share = min(max(mine.sum() / full, 0.0), 1.0) if full > 0 else 0.0
+    with np.errstate(divide='ignore', invalid='ignore'):
+        rest = np.where(full - full_each > 0, (mine.sum() - mine) / (full - full_each), 0.0)
+    share_wo = np.clip(rest, 0.0, 1.0)
+
+    good = high <= math.log2(100 - TAIL_MIN_PCT) + 1e-12
+    tops = np.sort(ln_d[good])[::-1]
+    first = tops[0] if len(tops) else -np.inf
+    second = tops[1] if len(tops) > 1 else -np.inf
+    top_wo = np.where(good & (ln_d >= first), second, first)
+    top_wo = np.minimum(np.where(np.isfinite(top_wo), top_wo, cap_wo), cap_wo + math.log(TAIL_MAX))
+
+    now = x + max(_tail_top(ln_d, high, x) - x, 0.0) * share
+    without = cap_wo + np.maximum(top_wo - cap_wo, 0.0) * share_wo
+    return np.where(w > 0, math.exp(now) - np.exp(without), 0.0)
+
+# each play's current contribution to D level
+# 0 for a faded play
+def contributions(table):
     if table.empty:
         return pd.Series(dtype=float)
-    steps = [next_step(p, f) for p, f in zip(table['pct'], table['fc'])]
-    better = np.array([p if s is None else s for s, p in zip(steps, table['pct'])], dtype=float)
-    return _gains(table, better, table['fc'], np.array([s is not None for s in steps]))
-
+    ln_d, low, high = _arrays(table)
+    if np.isneginf(low).all():
+        out = np.zeros(len(table))
+        top = int(ln_d.argmax())
+        rest = np.delete(ln_d, top)
+        out[top] = math.exp(ln_d[top]) - (math.exp(rest.max()) if len(rest) else 0.0)
+        return pd.Series(out, index=table.index)
+    x, w, pinned = _solve_checked(ln_d, low, high)
+    if math.isnan(x):
+        return pd.Series(np.nan, index=table.index)
+    mine = w * _scores(ln_d, low, high, x)
+    if pinned:      # a bound D level only
+        return pd.Series(_bound_contributions(table, ln_d, low, high, x, w, mine), index=table.index)
+    curvature = _curvature(ln_d, low, high, x, w)
+    if curvature <= 0:
+        return pd.Series(np.nan, index=table.index)
+    return pd.Series(-math.exp(x) * np.expm1(-mine / curvature), index=table.index)
 
 # D level impact of raising each result to its Expected %
 def gains_to_expected(table):

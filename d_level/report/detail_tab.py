@@ -7,6 +7,7 @@ shows the full data for every chart analyzed from the library
 
 import copy
 import dataclasses
+import math
 
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font
@@ -30,6 +31,8 @@ ACCURACY_ORDER = [name for name, _, _ in ACCURACY_BUCKETS] + ['FC']
 
 # don't play these %, too hard
 EXPECTED_FLOOR = 50
+
+CONTRIBUTION = 'D impact'
 
 
 def accuracy_bucket(pct_floor, fc):
@@ -61,9 +64,13 @@ def report_frames(j, game, yd):
     detail['Preset'] = detail['Preset'].map(lambda v: scores_yarg.preset_name(v) if isinstance(v, str) and v else None)
     path, key = detail['SongPath'], detail['Key']
     parts = yd.by_level[j.level]
-    for col, part in (('Next step', 'next_step'), ('D level gain', 'adds')):
-        detail[col] = path.map(parts['per_chart'][part]).fillna(key.map(parts['per_key'][part]))
     level = yd.value
+    contrib = path.map(parts['per_chart']['contribution']).fillna(key.map(parts['per_key']['contribution']))
+    if not math.isnan(level):
+        # OOS play
+        played = detail['Played'].fillna(False).astype(bool)
+        contrib = contrib.mask(played & contrib.isna(), 0.0)
+    detail[CONTRIBUTION] = contrib
     detail['Expected'] = [d_model.expected_text(d_model.expected(d, level, None if is_missing(n) else n),
                                                   EXPECTED_FLOOR)
                           for d, n in zip(detail['D'], detail['Notes'])]
@@ -107,7 +114,7 @@ COLUMNS = [
     Column('Pct', shown='%', width=7, number_format='0"%"'),
     Column('Pct exact', shown='% exact', width=9, number_format='0.00"%"', games=YARG_ONLY),
     Column('FC'), Column('Plays', **SCORE),
-    Column('Expected'), Column('Next step'), Column('D level gain', width=11, number_format='+0.000;-0.000;0.000'),
+    Column('Expected'), Column(CONTRIBUTION, width=11, number_format='+0.000;-0.000;0.000'),
     Column('SongPath', width=70, text=True, hidden=True),
 ]
 
