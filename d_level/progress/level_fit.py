@@ -31,7 +31,7 @@ import pandas as pd
 from d_level.progress import d_model, join, official, session
 from d_level.levels import LEVELS, level_above
 
-MOVED_ROWS = 15                                     # Session: plays listed under "moved"
+MOVED_ROWS = None                                   # Session: plays listed under "moved" (uncapped)
 READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is 95+
 MARGIN = 0.5                                        # std errors taken off D level before it's compared with STEP_UP
 
@@ -177,7 +177,7 @@ class DLevel:
     floor: bool                 # "≥": all-FC floor or lower bound
     change: float               # level delta since previous snapshot
     table: pd.DataFrame         # the plays level is fitted to (plays_all)
-    by_level: dict              # each played chart's next step and level impact
+    by_level: dict              # each played chart's current contribution to D level
     trend: pd.DataFrame         # level history, oldest first
     session: DLevelSession      # None for <2 snapshots
     step_up: StepUp             # None at Expert
@@ -288,6 +288,12 @@ def history_points(snaps, files, score_file, days=()):
     points.sort(key=lambda p: (p[0] is None, p[0] or last, p[2] == 'snapshot'))   # a snapshot after a day at a tie
     return [(f"{t:%Y-%m-%d %H:%M}" if t is not None else "this score file", f, k, i) for t, f, k, i in points]
 
+# each play's current contribution to D level
+def _contributions(table, now):
+    if now['floor'] and len(table) and now['value'] > table['D'].max() * (1 + 1e-9):
+        return pd.Series(0.0, index=table.index)
+    return d_model.contributions(table)
+
 # spreadsheet d level info
 def report_parts(lives, score_file, working, snaps=(), files=(), days=(), each=None):
     points, tables = [], []
@@ -323,7 +329,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=(), each=N
     previous = fits[snap_at[-1]]['value'] if snap_at else float('nan')
     change = (level_now - previous) if snap_at and not math.isnan(previous) else None
 
-    adds = d_model.adds_if_improved(table)
+    contrib = _contributions(table, now)
     moved_session = None
     if len(files) >= 2:
         left_out = {}
@@ -340,9 +346,7 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=(), each=N
     by_level = {}
     for lvl in LEVELS:
         part = table[table['level'] == lvl] if len(table) else table
-        per_chart = pd.DataFrame({'adds': adds.reindex(part.index),
-                                  'next_step': [d_model.next_step_text(p, f) for p, f in zip(part['pct'], part['fc'])]},
-                                 index=part.index)
+        per_chart = pd.DataFrame({'contribution': contrib.reindex(part.index)}, index=part.index)
         per_chart.index = part['song_path'] if len(part) else per_chart.index
         per_key = per_chart.set_axis(part['key'] if len(part) else per_chart.index) \
             .loc[lambda df: ~df.index.duplicated()]

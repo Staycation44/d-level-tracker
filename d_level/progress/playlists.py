@@ -21,8 +21,8 @@ import pandas as pd
 from d_level.progress import d_model, join, level_fit, official, targets
 from d_level.levels import LEVELS, level_above
 
-LIST_SIZE = 15                  # Step up's list size
-TOP = 25                        # Below expected and Next up count
+LIST_SIZE = 25                  # Step up's list size
+TOP = 50                        # Below expected and Next up count
 READY_AT = official.READY_AT
 TIER = targets.TIER
 GAIN = "Gain at Expected"       # the D level a result raised to its Expected % adds (Below expected)
