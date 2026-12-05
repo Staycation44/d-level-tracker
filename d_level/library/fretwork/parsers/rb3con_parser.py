@@ -31,24 +31,11 @@ CONTAINER = 'rb3con'
 
 STFS_MAGICS = (b'CON ', b'LIVE', b'PIRS')
 
-# fast path by name - anything else is found by its STFS magic (sniff_rb3con)
-FILENAME_SUFFIXES = ('_rb3con', '.rb3con')
+# fast path by name -  extensionless files checked for STFS magic
+FILENAME_SUFFIXES = ('_rb3con',)
 
 # _Stfs reads this much header up front, so anything smaller can't be a package
 STFS_HEADER_SIZE = 0x971A
-
-# never opened: covers the bulk of a typical library
-NON_CON_EXTS = frozenset({
-    '.ogg', '.opus', '.mp3', '.wav', '.flac', '.mogg',
-    '.png', '.jpg', '.jpeg', '.bmp', '.webp', '.gif',
-    '.mp4', '.webm', '.avi', '.mkv', '.mov',
-    '.ini', '.chart', '.mid', '.midi', '.txt', '.dta', '.json', '.xml',
-    '.sng', '.yargsong', '.zip', '.rar', '.7z', '.exe', '.dll',
-    '.dtb', '.hdr', '.ark', '.vgs', '.voc', '.milo_ps2', '.bmp_ps2', '.png_ps2', '.fac', '.icn', '.ipu', '.dtx',
-    '.milo_xbox', '.png_xbox', '.pan', '.edat', '.csv', '.pkl', '.db', '.bin', '.gz',
-    '.milo_ps3', '.png_ps3',
-})
-
 
 class Rb3ConError(ValueError):
     """Raised for a malformed/unrecognized rb3con package."""
@@ -59,12 +46,9 @@ def is_rb3con_filename(name):
     return any(lname.endswith(suffix) for suffix in FILENAME_SUFFIXES)
 
 
-# content check for packages without a recognizable suffix (bare hex ids, renamed files, .con / _con)
-def sniff_rb3con(path, ext=None):
-    if ext is None:
-        ext = os.path.splitext(path)[1].lower()
-    if ext in NON_CON_EXTS:
-        return False
+# content check for a package without a _rb3con name: an extensionless file (CON / LIVE / PIRS is a package type, not
+# an extension), only called for those (build.scan_library)
+def sniff_rb3con(path):
     try:
         if os.path.getsize(path) < STFS_HEADER_SIZE:
             return False

@@ -8,13 +8,12 @@ Dotfiles (.DS_Store, ._ AppleDouble copies) are skipped
 A folder with both notes.mid and notes.chart uses the midi, with the chart as a fallback if the midi can't be parsed
 .sng containers are unpacked in memory / .yargsong (encrypted) is counted but not read
 Rock Band songs (YARG only, Clone Hero doesn't load them):
-- RB3 CON packages (rb3con_parser): found by a _rb3con / .rb3con name or by their STFS magic
-- extracted CONs (dta_parser): a songs.dta in a folder named songs, with a folder + .mid per song
-  their songs are keyed '{package or songs.dta path}::{song id}' and carry container = 'rb3con' / 'rbdta'
+- RB3 CON packages (rb3con_parser): found by STFS magic
+- extracted CONs/PKGs (dta_parser): a songs.dta in a folder named songs, with a folder + .mid/mid.edat per song
   update / upgrade midis (songs_updates, songs_upgrades) aren't read, so YARG keys an updated song differently
 
 Additions to each cached song:
-- checksums (MD5 for Clone Hero, 'sha1:'-prefixed SHA-1 for YARG),
+- checksums (MD5 for Clone Hero, 'sha1:'-prefixed SHA-1 for YARG)
 - container ('rb3con' / 'rbdta' for Rock Band songs, None for song folders and .sng),
 - chart_settings (resolution and the song.ini sustain cutoff), timing,
 - per lead guitar level the score data (ticks, sustains, Star Power, solos, Big Rock Endings)
@@ -22,10 +21,13 @@ Additions to each cached song:
 Songs that failed to parse are listed as 'unparsed' with their checksums, since they may still play
 """
 
+import concurrent.futures
 import csv
 import hashlib
 import os
 import pathlib
+
+import tqdm
 
 from d_level.library.fretwork.functions import duplicates, instruments, library_walk
 from d_level.library.fretwork.parsers import (
@@ -50,6 +52,12 @@ SNG_EXTS = ('.sng',)
 
 # .yargsong is deliberately left out, encrypted
 UNSUPPORTED_EXTS = ('.yargsong',)
+
+# the extensions sniffed for a CON package's STFS magic
+CON_EXTS = ('',)
+
+# threads hashing the notes files
+HASH_WORKERS = 8
 
 WARNING_KINDS = frozenset({
     'InvalidTempo', 'InvalidResolution', 'InvalidEvent',   # bad values skipped, defaults used
@@ -95,7 +103,7 @@ def scan_library(roots):
                     found(sng_files[-1])
                 elif ext in unsupported:
                     unsupported[ext] += 1
-                elif rb3con_parser.sniff_rb3con(os.path.join(dirpath, name), ext):
+                elif ext in CON_EXTS and rb3con_parser.sniff_rb3con(os.path.join(dirpath, name)):
                     rb3con_files.append(pathlib.Path(dirpath, name))
                     found(rb3con_files[-1])
 
@@ -148,20 +156,30 @@ def build_note_index(scan, errors):
     return note_index
 
 
+# one notes file -> ((MD5, SHA-1), None), or (None, the error reading it)
+def _hash_notes(notes_file):
+    try:
+        data = pathlib.Path(notes_file).read_bytes()
+    except OSError as exc:
+        return None, exc
+    return (hashlib.md5(data).hexdigest(), hashlib.sha1(data).hexdigest()), None
+
+
 def notes_checksums(scan, errors=None):
+    files = [(kind, notes_file) for kind in ('mid', 'chart') for notes_file in scan[kind]]
     checksums = {}
-    for kind in ('mid', 'chart'):
-        for notes_file in scan[kind]:
-            folder = str(pathlib.Path(notes_file).parent.resolve())
-            try:
-                data = pathlib.Path(notes_file).read_bytes()
-            except OSError as exc:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=HASH_WORKERS) as threads:
+        results = threads.map(_hash_notes, [notes_file for _kind, notes_file in files])
+        for (kind, notes_file), (sums, exc) in zip(files, tqdm.tqdm(results, total=len(files), desc="Hashing notes",
+                                                                    unit="file", leave=False, disable=None)):
+            if exc is not None:
                 if errors is not None:
                     errors.append((str(notes_file), 'ChecksumError', str(exc) or repr(exc)))
                 continue
+            folder = str(pathlib.Path(notes_file).parent.resolve())
             # MD5 for CH / SHA1 for YARG
-            checksums.setdefault(folder, {})[f'notes.{kind}'] = hashlib.md5(data).hexdigest()
-            checksums[folder][f'sha1:notes.{kind}'] = hashlib.sha1(data).hexdigest()
+            checksums.setdefault(folder, {})[f'notes.{kind}'] = sums[0]
+            checksums[folder][f'sha1:notes.{kind}'] = sums[1]
     return checksums
 
 

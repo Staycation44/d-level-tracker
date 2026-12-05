@@ -66,7 +66,7 @@ Because of the slope, the model can essentially run in reverse to use your level
 ![curve fit graph](_graphs/Expected%20Linear_LABELS.png)
 
 This shows up in the Report in a few ways:
-- **Expected Result:** The accuracy % predicted from your D Level for a chart (displayed for both played and unplayed charts)
+- **Expected Result:** The accuracy range predicted from your D Level for a chart (displayed for both played and unplayed charts). The middle of the range is used in calculations.
 - **Below expected:** Played charts ≥50% of your level where you're furthest under Expected, a good list of replays
 - **Gain at Expected:** Estimated increase to your D Level if a below-expected result reaches its Expected %
 

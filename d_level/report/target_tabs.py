@@ -8,7 +8,7 @@ from openpyxl.utils import get_column_letter
 
 from d_level.progress.playlists import LIST_FORMATS
 from d_level.report.charts_tab import place_chart, tier_bar
-from d_level.report.summary_tab import share
+from d_level.report.summary_tab import floor_share
 from d_level.report.theme import (
     CALCTIER,
     D_FORMAT,
@@ -100,7 +100,7 @@ def write_target_tab(worksheet, r, suffix=''):
     put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
     since = f"   |   {r.since_last:+d} this session" if r.since_last else ""
     put_label(worksheet, 2, 1, f"{r.scope[:1].upper()}{r.scope[1:]}: {r.met:,} of {r.total:,} complete "
-                               f"({share(r.met, r.total):.0%}){since}", LINE_FONT)
+                               f"({floor_share(r.met, r.total):.1%}){since}", LINE_FONT)
     if not r.total or r.by_group is None or r.by_group.empty:
         put_label(worksheet, 5, 1, f'No {r.scope} yet', NOTE_FONT)
         return

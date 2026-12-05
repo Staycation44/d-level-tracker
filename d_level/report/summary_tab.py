@@ -36,6 +36,13 @@ from d_level.report.theme import (
 def share(part, whole):
     return part / whole if whole else 0.0
 
+# % for display, rounded down
+def floor_share(part, whole, decimals=1):
+    if not whole:
+        return 0.0
+    step = 10 ** (decimals + 2)
+    return math.floor(part * step / whole + 1e-9) / step
+
 
 def fc_count(completed):
     return int(completed['FC'].sum()) if len(completed) else 0
@@ -100,7 +107,7 @@ def short_stamp(text):
 def library_line(counts):
     return f"Library {counts['folders']:,} songs"
 
-
+# Completion and FC % rounded down
 def headline(completed, counts, passed=None):
     fcs = fc_count(completed)
     songs = counts['songs']
@@ -112,9 +119,9 @@ def headline(completed, counts, passed=None):
         strip.append(('Passed', passed, COUNT, 'songs'))
     return strip + [
         ('Unplayed', songs - len(completed), COUNT, 'songs'),
-        ('Completion', share(len(completed), songs), PCT, 'songs'),
+        ('Completion', floor_share(len(completed), songs), PCT, 'songs'),
         ('FCs', fcs, COUNT, 'fc'),
-        ('FC %', share(fcs, len(completed)), PCT, 'fc'),
+        ('FC %', floor_share(fcs, len(completed)), PCT, 'fc'),
     ]
 
 
@@ -163,7 +170,6 @@ def write_headline(worksheet, page_title, kpis, caption, warning):
 # -------
 # Tables
 # -------
-
 def star_table(completed, songs, game):
     rows = []
     for value in game.star_values:
@@ -201,7 +207,6 @@ def mix_table(live, column, values, labeler=str):
 
     rows = [counts(tier, group[group['Played']]) for tier, group in _by_tier(live)]
     return pd.DataFrame(rows + [counts('All', live[live['Played']])])
-
 
 # tables written unformatted to hidden Chart data tab
 def summary_tables(j, live, game):
