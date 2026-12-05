@@ -54,7 +54,7 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 | Tab | What it shows |
 | --- | --- |
 | Charts | Summary header, with a graph describing D Level change over time, plus some library performance/completion graphs |
-| Session | What changed in the most recent snapshot and every play that moved D Level, if below Expert will also let you know when you're ready to move up a level |
+| Session | What changed in the most recent snapshot and plays that moved D Level, if below Expert will also let you know when you're ready to move up a level |
 | Targets (Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
 | Target (below Expert) | **Step up to [next level]:** 25 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level reaches the typical (median) official chart at your current level |
 | Playlists |  **Next up:** 50 unplayed charts around your D Level, **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level |

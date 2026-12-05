@@ -28,15 +28,6 @@ AT D LEVEL 20:
 - A song @ 12 D counts 54%
 - A song @ 10 or less D counts 0%
 
-STABILITY FIXES
-FCs:            an FC / 100% can't suggest a D level above FC_MAX_RATIO x the chart's D
-
-MIN_COUNTED:    the fit never rises past the level at which MIN_COUNTED weighted plays,
-                if the plays still push upward, the value is a lower bound (≥ D level)
-
-TAIL:           a bound D level moves from that cap toward the all-FC floor (the hardest song's D),
-                so FCing the last charts raises it smoothly and finishing the library lands on the bounded floor
-
 SPEED
 A play above 100% speed counts as a harder chart:
 
@@ -49,6 +40,21 @@ So  D is scaled as D x (speed / 100) ** SPEED_EXP (effective_d), & speeds above 
 
 Plays below 100% speed aren't used for the fit
 
+EXPECTED
+The result D level predicts on a chart
+    pct / fc        the middle of the prediction used for calculations
+    low / high      the likely range shown in the report
+
+    
+STABILITY FIXES
+FCs:            an FC / 100% can't suggest a D level above FC_MAX_RATIO x the chart's D
+
+MIN_COUNTED:    the fit never rises past the level at which MIN_COUNTED weighted plays,
+                if the plays still push upward, the value is a lower bound (≥ D level)
+
+TAIL:           a bound D level moves from that cap toward the all-FC floor (the hardest song's D),
+                so FCing the last charts raises it smoothly and finishing the library lands on the bounded floor
+    
 GAME DIFFERENCES
 Clone Hero keeps only whole percents (rounded down), so each result is read as a range based on NoteCount
 YARG keeps the exact share of notes missed, so its plays are more precise
@@ -76,7 +82,11 @@ FC_FLOOR = ANCHOR - SLOPE * math.log(FC_MAX_RATIO)  # log2 miss % expected at th
 MIN_COUNTED = 40                                    # D level never rests on fewer weighted plays than this
 TAIL_MAX = 1.25                                     # a bound D level's tail cap multiplier
 TAIL_MIN_PCT = 95                                   # only results at this % or better set the tail's target
+EXPECTED_BAND = 0.5                                 # Expected's likely range holds this share of results (middle half)
 _TOL = 1e-9                                         # bisection stop point / performance control
+
+# expected band width
+BAND_WIDTH = SCALE * math.log((1 + EXPECTED_BAND) / (1 - EXPECTED_BAND))
 
 # --------------
 # D Level model
@@ -248,20 +258,33 @@ def fit(table):
 def value(table):
     return fit(table)['value']
 
-
+# pct / fc: middle of the prediction, used by calculations
+# low / high (with low_fc / high_fc): the likely range
 @dataclasses.dataclass(frozen=True)
 class Expected:
     pct: int
     fc: bool = False
+    low: int = None
+    high: int = None
+    low_fc: bool = False
+    high_fc: bool = False
 
-# the expected result on a chart in % notes hit
+# log2(miss %) on a chart -> (% hit, FC)
+def _result_at(y, one):
+    if y <= one:
+        return 100, True
+    return max(int(math.floor(100 - 2 ** y)), 0), False
+
+# the expected result on a chart in %, with likely range
 def expected(d, level, notes=None):
     if level is None or d is None or pd.isna(level) or pd.isna(d) or level <= 0 or d <= 0:
         return None
     y = ANCHOR + SLOPE * math.log(float(d) / float(level))
-    if y <= float(_one_note([notes if notes is not None else np.nan])[0]):
-        return Expected(100, fc=True)
-    return Expected(max(int(math.floor(100 - 2 ** y)), 0))
+    one = float(_one_note([notes if notes is not None else np.nan])[0])
+    pct, fc = _result_at(y, one)
+    low, low_fc = _result_at(y + BAND_WIDTH, one)          # more misses: the worse end
+    high, high_fc = _result_at(y - BAND_WIDTH, one)        # fewer misses: the better end
+    return Expected(pct, fc, low, high, low_fc, high_fc)
 
 
 # --------------------------
@@ -284,16 +307,27 @@ def result_text(pct, fc):
     return 'FC' if fc else f"{int(pct)}%"
 
 
+def _end_text(pct, fc, floor):
+    if fc:
+        return 'FC'
+    if floor is not None and pct < floor:
+        return f"<{floor}%"
+    return f"{pct}%"
+
+# Expected likely range ("96-98%", "99%-FC"), one value if tight prediction
 def expected_text(e, floor=None):
     if e is None:
         return None
-    if e.fc:
-        return 'FC'
-    if floor is not None and e.pct < floor:
-        return f"<{floor}%"
-    return f"{e.pct}%"
+    if e.low is None or e.high is None:                 # no range worked out: the middle alone
+        return _end_text(e.pct, e.fc, floor)
+    low, high = _end_text(e.low, e.low_fc, floor), _end_text(e.high, e.high_fc, floor)
+    if low == high:
+        return low
+    if low.endswith('%') and high.endswith('%') and not low.startswith('<'):
+        return f"{e.low}-{high}"                        # 96-98%
+    return f"{low}-{high}"
 
-# the D level change if each result were `better` (a whole %, FC where better_fc)
+# the D level change if each result were `better` (% or FC)
 def _gains(table, better, better_fc, valid):
     ln_d, low, high = _arrays(table)
     if np.isneginf(low).all():

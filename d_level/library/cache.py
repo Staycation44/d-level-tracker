@@ -14,7 +14,7 @@ working/state.json records the cache, and is what decides whether to rebuild:
     search_paths    the song folders read, in order
     cache_version   version when built, any other version triggers a rebuild
     fingerprints    per song folder: the relative path, size and modified time of the files that make songs
-                    (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages), 
+                    (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages),
                     read from the folder listing and one stat each - no file is ever opened
     duplicates      copies of a chart skipped by the build
     table           {"cache_sha256", "version"}: the cache and table version library.csv was analyzed from
@@ -22,7 +22,6 @@ working/state.json records the cache, and is what decides whether to rebuild:
 
     Step 1 of each update (update.py), when the library changes
     running python -m d_level ch --rebuild forces a rebuild of the cache
-    (a CON package with an unusual extension isn't in the fingerprint: adding one needs --rebuild)
 """
 
 import contextlib
@@ -42,18 +41,21 @@ from d_level.library.fretwork.parsers import rb3con_parser
 # Cache version history:
 #   1  MD5 + SHA-1 checksums of every notes file - align to games +scoring/note state data
 #   2  drop strum / HOPO / tap state - testing did not help, just added complexity / larger cache
-#   3  dropped retrieval codes, and other fretwork specifics
-#   4  drop caching artifacts, BREs added for YARG scoring accuracy
-#   5  tempos and time signatures dropped (missed artifacts)
+#   3  dropped retrieval codes and other fretwork specifics
+#   4  BREs added for YARG scoring
+#   5  cleanup
 #   6  song.ini sustain_cutoff_threshold fix
-#   7  Rock Band song formats (rb3con, unpacked dtas), note times stored as float32 (cache size reduction)
+#   7  Rock Band song formats, note times stored as float32 (cache size reduction)
 #   8  autodetection update
 CACHE_VERSION = 8
 
 NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta"}  # the files the build reads, for fingerprint
 EXTS = {".sng", ".mid"}
 SUFFIXES = (".mid.edat",)       # PS3 PKG midis in extracted packs (dta_parser reads them)
-CON_EXTS = {"", ".con"}         # how unnamed CON packages are usually named (bare hex ids): counted by size
+CON_EXTS = {""}                 # unnamed CON packages have no extension: counted by size
+
+# song fingerprints, by folder
+_TAKEN = {}
 
 
 class BuildError(LevelError):
@@ -150,6 +152,8 @@ def record_table(library, cache_sha, version, paths=PATHS):
 def needs_build(library, roots, paths=PATHS):
     roots = [str(r) for r in roots]
     current = fingerprints(roots)
+    _TAKEN.clear()
+    _TAKEN[tuple(roots)] = current
     entry = recorded(library, paths)
     if entry is None or "sha256" not in entry:
         return "no song cache for this library yet", current
@@ -179,13 +183,13 @@ def needs_build(library, roots, paths=PATHS):
 
 # parse every song into caches/main.pkl and record the state.json entry
 # full fretwork report w/ verbose, or just the errors w/ quiet
-def build(library, roots, paths=PATHS, verbose=False, quiet=False):
+def build(library, roots, paths=PATHS, verbose=False, quiet=False, taken=None):
     from d_level.library.fretwork import build as fretwork_build
     roots = [str(r) for r in roots]
     present = [root for root in roots if pathlib.Path(root).is_dir()]
     if not present:
         raise BuildError("No song folders found - add song folders in Clone Hero or YARG")
-    taken = fingerprints(roots)
+    taken = taken or _TAKEN.pop(tuple(roots), None) or fingerprints(roots)
     errors_path = paths.cache_errors(library)
     errors_path.unlink(missing_ok=True)
     report = io.StringIO()
