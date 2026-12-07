@@ -8,7 +8,7 @@ a YARG update (python -m d_level yarg)
 Each game's scores are matched on its own checksums and scored by its own rules through its view of the library
 clonehero/game_ch.py and yarg/game_yarg.py define these
 
-What a game has to provide is written down below (HOOKS, SCORING, READER) and checked when this module is imported
+What a game has to provide is written down below (HOOKS, SCORING) and checked when this module is imported
 a game module missing a piece fails at start-up, by name, rather than part-way through a report
 """
 
@@ -27,9 +27,8 @@ UNSET = object()                # for_settings: no profile given, so read the on
 HOOKS = (
     "library_view",             # (library, unanalyzed, game roots or None)
     "profiles",                 # (settings, score_path, paths) -> [profile name or None] to report
-    "snapshot_reader",          # (profile) -> the reader of that profile's snapshots
-    "read_scores",              # (score_path, settings, paths, reader) -> score_model.Scores
-    "history_days",             # (info, score_file) -> [(when, ScoreFile)] between snapshots, or ()
+    "read_scores",              # (score_path, settings, paths, profile) -> score_model.Scores
+    "history",                  # (Scores) -> score_model.History: the sessions (+YARG days) the report reads
     "caption",                  # (info, level) -> the game's part of the report caption
     "plays_and_seconds",        # (score_file, info, {key: seconds}) -> lifetime plays and playtime
     "play_scopes",              # (score_file) -> {song key: {(instrument code, level index)}}
@@ -39,12 +38,6 @@ HOOKS = (
 SCORING = (
     "next_star_gap",            # (detail row) -> points to the next star, or None
     "solo_bonus_estimate",      # (solo bonus max, %, fc) -> points to take off a score before comparing with stars
-)
-# Game.snapshot_reader (game_ch / a game_yarg.Backups): score_model.Snapshot.reader
-READER = (
-    "taken",                    # (file name) -> when the snapshot was taken, or None if it isn't one
-    "stamp",                    # (snapshot) -> what else its parse depends on (YARG: the profile)
-    "parse",                    # (snapshot) -> ScoreFile
 )
 
 
@@ -56,10 +49,8 @@ class Game:
     star_names: dict                # ratings shown by name rather than "n★": YARG's 6 is Gold
 
     scoring: object                 # this game's scoring rules: scoring_ch or scoring_yarg (next_star_gap ...)
-    snapshot_reader: object         # what lists and reads this game's snapshots (score_model.Snapshot.reader):
-                                    # game_ch, or a game_yarg.Backups for the run's profile
     hooks: object                   # what's particular to this game's report: game_ch or game_yarg
-                                    # (library_view, history_days, caption, plays_and_seconds)
+                                    # (library_view, history, caption, plays_and_seconds)
     targets: list                   # the star targets at Expert (targets.py)
     cli: str = None                 # 'ch' or 'yarg': the update's command, report file and library_folders game
     profile_setting: str = None     # the setting naming the player profile to report (YARG_PROFILE); None: the
@@ -89,26 +80,26 @@ class Game:
             if isinstance(profile, (list, tuple)) or (isinstance(profile, str) and profile.strip().lower() == "all"):
                 raise SetupError(f"{self.profile_setting} names more than one profile: report them with "
                                  f"{self.command}")
-        return dataclasses.replace(self, profile=profile, snapshot_reader=self.hooks.snapshot_reader(profile))
+        return dataclasses.replace(self, profile=profile)
 
     def report_name(self):
         tag = re.sub(r'[<>:"/\\|?*\s]+', "_", str(self.profile)).strip("._") if self.profile else ""
         return f"{self.cli}_{tag}_report.xlsx" if tag else f"{self.cli}_report.xlsx"
 
     def read_scores(self, score_path, settings, paths):
-        return self.hooks.read_scores(score_path, settings, paths, self.snapshot_reader)
+        return self.hooks.read_scores(score_path, settings, paths, self.profile)
 
 
 CH = Game(key="clonehero", name="Clone Hero", star_values=(7, 6, 5, 4, 3, 2, 1, 0), star_names={},
-          scoring=scoring_ch, snapshot_reader=game_ch, hooks=game_ch,
+          scoring=scoring_ch, hooks=game_ch,
           targets=targets.TARGETS_CH, cli="ch")
 YARG = Game(key="yarg", name="YARG", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold"},
-            scoring=scoring_yarg, snapshot_reader=game_yarg.Backups(), hooks=game_yarg,
+            scoring=scoring_yarg, hooks=game_yarg,
             targets=targets.TARGETS_YARG, cli="yarg", profile_setting="YARG_PROFILE")
 GAMES = {g.cli: g for g in (CH, YARG)}
 
 for _game in GAMES.values():
-    for _part, _needed in (("hooks", HOOKS), ("scoring", SCORING), ("snapshot_reader", READER)):
+    for _part, _needed in (("hooks", HOOKS), ("scoring", SCORING)):
         _missing = [name for name in _needed if not callable(getattr(getattr(_game, _part), name, None))]
         if _missing:
             raise SetupError(f"{_game.name}: {_part} has no {', '.join(_missing)}")

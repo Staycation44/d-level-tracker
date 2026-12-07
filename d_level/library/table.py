@@ -14,7 +14,9 @@ Columns
     difficulty   D (fretwork formula calc)
     position     song_tier (Expert CalcTier)
     Clone Hero   clonehero_base_score, clonehero_score_3-7, clonehero_fc_no_sp, clonehero_fc_no_sp_stars, clonehero_solo_bonus_max
-    YARG         yarg_note_count (excl BRE notes), yarg_base_score, yarg_fc_no_sp, yarg_score_1-5, yarg_score_gold
+    YARG         yarg_note_count (excl BRE notes), yarg_base_score, yarg_fc_no_sp, yarg_solo_bonus_max,
+                 yarg_sp_presence (unison / sp / none: scales the star cutoffs on builds that do),
+                 yarg_score_1-5, yarg_score_gold (unscaled cutoffs)
     provenance   cache_sha256
     games        the games that load the song: 'ch yarg', or 'yarg' (rb3con, extracted packs)
     copies       found_at (where the walk found the song), copy_keys (D5s and SHA-1s)
@@ -39,11 +41,13 @@ from d_level.errors import MissingInputError
 from d_level.levels import LEVELS
 from d_level.library import cache
 from d_level.library.fretwork.formulas import fret_density, fret_formula
+from d_level.library.fretwork.parsers import pool
 from d_level.yarg import scoring_yarg
 
 # Table version history:
 # 1     increment for new scoring rules as needed (expecting gold star thresholds for YARG)
-TABLE_VERSION = 1
+# 2     YARG: float32 cutoffs, yarg_solo_bonus_max + yarg_sp_presence for SP-scaled cutoffs (knew it was coming)
+TABLE_VERSION = 2
 
 PARALLEL_MIN = 40
 
@@ -51,8 +55,8 @@ PARALLEL_MIN = 40
 CH_COLS = ("clonehero_base_score", "clonehero_score_3", "clonehero_score_4", "clonehero_score_5", "clonehero_score_6",
            "clonehero_score_7", "clonehero_fc_no_sp", "clonehero_fc_no_sp_stars", "clonehero_solo_bonus_max")
 
-YARG_COLS = ("yarg_note_count", "yarg_base_score", "yarg_fc_no_sp", "yarg_score_1", "yarg_score_2", "yarg_score_3",
-             "yarg_score_4", "yarg_score_5", "yarg_score_gold")
+YARG_COLS = ("yarg_note_count", "yarg_base_score", "yarg_fc_no_sp", "yarg_solo_bonus_max", "yarg_sp_presence",
+             "yarg_score_1", "yarg_score_2", "yarg_score_3", "yarg_score_4", "yarg_score_5", "yarg_score_gold")
 
 SCORE_COLS = ("sp_phrases", *CH_COLS, *YARG_COLS)
 
@@ -177,7 +181,7 @@ def score_columns(entry, song):
     if "ticks" not in entry or not song.get("timing"):
         return {c: None for c in SCORE_COLS}
     args = (entry, song["timing"], song["source_format"], song.get("chart_settings"))
-    facts = {**scoring_ch.chart_score(*args), **scoring_yarg.chart_score(*args)}
+    facts = {**scoring_ch.chart_score(*args), **scoring_yarg.chart_score(*args, other_sp=song.get("other_sp"))}
     return {c: facts[c] for c in SCORE_COLS}
 
 
@@ -200,7 +204,7 @@ def copy_settings_flags(song_path, song, md5):
 # per-chart details
 # --------------------
 
-SONG_KEYS = ("timing", "source_format", "chart_settings")
+SONG_KEYS = ("timing", "source_format", "chart_settings", "other_sp")
 
 def _song_parts(job):
     song_path, song, wanted = job
@@ -219,8 +223,10 @@ def chart_parts(songs, n_workers=1):
     if n_workers <= 1 or len(jobs) < PARALLEL_MIN:
         return dict(map(_song_parts, jobs))
     chunk = max(1, len(jobs) // (n_workers * 8))
-    with concurrent.futures.ProcessPoolExecutor(max_workers=n_workers) as pool:
-        return dict(pool.map(_song_parts, jobs, chunksize=chunk))
+    if pool.current() is not None:
+        return dict(pool.current().map(_song_parts, jobs, chunksize=chunk))
+    with concurrent.futures.ProcessPoolExecutor(max_workers=n_workers) as executor:
+        return dict(executor.map(_song_parts, jobs, chunksize=chunk))
 
 
 # --------------------

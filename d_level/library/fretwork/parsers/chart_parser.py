@@ -7,7 +7,7 @@ scoring data added: 'ticks', 'sustain' (N lengths), 'sustain_lanes', 'star_power
 
 Modifiers (N 5 forced, N 6 tap) ignored
 
-Only lead guitar ([*Single]) is read
+Only lead guitar ([*Single]) is read, plus other parts' Star Power (S 2) for YARG's unison check
 a file with other parts but no lead guitar gives a song with no instruments
 .chart has no Big Rock Endings (YARG reads from .mid)
 The song gets 'chart_settings' and 'timing'
@@ -137,6 +137,30 @@ def _extract_section(section, instrument_key, to_ms_array, invalid=None):
             **score_data.level_additions(lengths_by_tick, star_power, score_data.solo_spans(solo_markers))}
 
 
+# a section's Star Power phrases (S 2 <length>)
+def _section_star_power(section):
+    spans = []
+    for tick_str, events in section.items():
+        for event in _as_list(events):
+            parts = event.split()
+            if len(parts) >= 3 and parts[0] == 'S' and _int_or_none(parts[1]) == STAR_POWER_TYPE:
+                tick, length = _int_or_none(tick_str), _int_or_none(parts[2])
+                if tick is not None and length is not None:
+                    spans.append((tick, tick + length))
+    return spans
+
+
+# the other parts' Star Power, for YARG unison
+def other_star_power(c_dict):
+    found = []
+    for part in instruments.UNISON_CHART_PARTS:
+        section = next((c_dict[name] for name in (f'{instruments.LEVEL_DISPLAY_NAMES[lvl]}{part}'
+                                                   for lvl in instruments.LEVEL_KEYS) if c_dict.get(name)), None)
+        if section:
+            found.append(_section_star_power(section))
+    return score_data.other_star_power(found)
+
+
 def _chart_resolution(song_section):
     raw = song_section.get('Resolution')
     if isinstance(raw, list):
@@ -203,6 +227,7 @@ def _chart_notes_from_dict(c_dict, song_path, warn_label=None, ini=None):
         'instruments': instruments_out,
         'chart_settings': settings,
         'timing': score_data.song_timing(tick_res),
+        'other_sp': other_star_power(c_dict),
         'warnings': warnings,  # popped into the build errors CSV by chart_loop
     }
 

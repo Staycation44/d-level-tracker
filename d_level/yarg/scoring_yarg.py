@@ -14,10 +14,10 @@ chords) and the .mid / .chart readers (sustain cutoff).
     base score   every note and sustain of a full combo with no Star Power, multipliers applied (different from CH's 1x)
     solo bonus   up to 100 points per solo note (a chord is one note), nothing below 60% of a solo hit
                  then 100 x hit x (pct - 0.6) / 0.4, rounded down to a multiple of 50
-    stars        threshold k = floor(base x m[k] + max solo bonus x s[k]) for 1-5 stars + Gold
+    stars        threshold k = floor(base x m[k] x scale + max solo bonus x s[k]) for 1-5 stars + Gold
                  a star is earned once score is above its threshold
-    BRE          notes inside a BRE phrase can't be hit or missed / they score nothing
-                 left out of the base and the solos, and don't count in YARG's note total
+    SP presence  current nightly scales the base term by the chart's Star Power/unison pieces
+    BRE          notes inside a BRE phrase are left out of the base and YARG's note total (not the solo maximum)
 """
 
 import math
@@ -34,8 +34,13 @@ SOLO_NOTE_PTS = 100
 MAX_MULT = 4
 
 STAR_KEYS = (1, 2, 3, 4, 5, "gold")
-STAR_MULTS = (0.06, 0.12, 0.20, 0.47, 0.78, 1.15)
-SOLO_MULTS = (0.05, 0.10, 0.20, 0.35, 0.65, 0.95)
+STAR_MULTS = np.array((0.06, 0.12, 0.20, 0.47, 0.78, 1.15), dtype=np.float32)
+SOLO_MULTS = np.array((0.05, 0.10, 0.20, 0.35, 0.65, 0.95), dtype=np.float32)
+
+PRESENCE_SCALE = {"unison": 1.0, "sp": 1.2 / 1.3, "none": 1.0 / 1.3}
+
+# YARG builds whose cutoffs are scaled by SP presence: add "release" once merged
+SCALED_BUILDS = ("nightly",)
 
 
 def sustain_cutoff(source_format, resolution, chart_settings=None):
@@ -52,9 +57,43 @@ def sustain_cutoff(source_format, resolution, chart_settings=None):
     return 0
 
 
-def thresholds(base, solo_max):
-    return {key: int(math.floor(base * m + solo_max * s))
+def thresholds(base, solo_max, scale=1.0):
+    base32, solo32 = np.float32(base), np.float32(solo_max)
+    return {key: int(math.floor(float(base32 * m) * scale + float(solo32 * s)))
             for key, m, s in zip(STAR_KEYS, STAR_MULTS, SOLO_MULTS)}
+
+
+def _close(a, b, tolerance):
+    return abs(a - b) <= tolerance
+
+# an SP list copying one already taken
+def _copies(taken, other, tolerance):
+    return len(other) == len(taken) and all(_close(a0, o0, tolerance) and _close(a1, o1, tolerance)
+                                            for (a0, a1), (o0, o1) in zip(taken, other))
+
+# a unison sP phrase when two end within tolerance
+def has_unison(guitar_sp, other_sp, tolerance):
+    taken = [sorted(guitar_sp)]
+    for part in other_sp or ():
+        part = sorted(part)
+        if part and not any(_copies(t, part, tolerance) for t in taken):
+            taken.append(part)
+    others = [phrase for part in taken[1:] for phrase in part]
+    for start, end in taken[0]:
+        group = [(start, end)] + [(a, b) for a, b in others if _close(a, start, tolerance)]
+        first = group[0]
+        for phrase in group[1:]:
+            if phrase[0] < first[0]:
+                first = phrase
+        if len(group) > 1 and sum(_close(b, first[1], tolerance) for _a, b in group) >= 2:
+            return True
+    return False
+
+# unison / sp / none: "sp" needs a guitar note under a phrase
+def sp_presence(ticks, star_power, resolution, other_sp=None):
+    if not star_power or not inside_spans(ticks, star_power, end_inclusive=False).any():
+        return "none"
+    return "unison" if has_unison(star_power, other_sp, int(resolution) // 4 - 1) else "sp"
 
 
 def stars_for(score, limits):
@@ -67,7 +106,7 @@ def stars_for(score, limits):
     return earned
 
 
-def chart_score(entry, timing, source_format, chart_settings=None):
+def chart_score(entry, timing, source_format, chart_settings=None, other_sp=None):
     lanes = entry["notes"]["lanes"]
     n = len(lanes)
     resolution = timing["resolution"]
@@ -100,10 +139,12 @@ def chart_score(entry, timing, source_format, chart_settings=None):
     base = int(round(base))
     note_base = int(round(note_base))
 
-    solo_notes = int((inside_spans(ticks, entry.get("solos", []), end_inclusive=source_format == "chart") & ~bre).sum())
+    solo_notes = int(inside_spans(ticks, entry.get("solos", []), end_inclusive=source_format == "chart").sum())
     solo_max = solo_notes * SOLO_NOTE_PTS
     limits = thresholds(base, solo_max)
-    out = {"yarg_note_count": int(n - bre.sum()), "yarg_base_score": note_base, "yarg_fc_no_sp": base}
+    out = {"yarg_note_count": int(n - bre.sum()), "yarg_base_score": note_base, "yarg_fc_no_sp": base,
+           "yarg_solo_bonus_max": solo_max,
+           "yarg_sp_presence": sp_presence(ticks, entry.get("star_power", []), resolution, other_sp)}
     for key in STAR_KEYS:
         out[f"yarg_score_{key}"] = limits[key]
     return out

@@ -9,6 +9,7 @@ CHARTS: Summary header + charts showing library coverage, star mix, accuracy mix
 other colors and font settings are in theme.py
 """
 
+import pandas as pd
 from openpyxl.chart import BarChart, LineChart, PieChart, Reference
 from openpyxl.chart.label import DataLabel, DataLabelList
 from openpyxl.chart.layout import Layout, ManualLayout
@@ -31,7 +32,7 @@ from openpyxl.utils.units import cm_to_EMU
 
 from d_level.progress.official import tier_position
 from d_level.report.detail_tab import ACCURACY_ORDER
-from d_level.report.summary_tab import short_stamp, write_headline
+from d_level.report.summary_tab import write_headline
 from d_level.report.theme import (
     ACCURACY_COLORS,
     AXIS,
@@ -183,9 +184,10 @@ def write_data_table(sheet, df, row, col):
             'last_col': col + len(df.columns) - 1, 'bottom': row + len(df)}
 
 # d level history labels
-def tick_label(stamp):
-    short = short_stamp(stamp)
-    return '\n'.join(short.rsplit(' ', 1)) if short != stamp else stamp
+def tick_label(when):
+    if when is None or pd.isna(when):
+        return "this score file"
+    return f"{when:%b} {when.day}\n{when:%H:%M}"
 
 
 # Songs by Stars: only the ratings with a count above 0

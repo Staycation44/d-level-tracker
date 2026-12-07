@@ -45,7 +45,6 @@ The result D level predicts on a chart
     pct / fc        the middle of the prediction used for calculations
     low / high      the likely range shown in the report
 
-    
 STABILITY FIXES
 FCs:            an FC / 100% can't suggest a D level above FC_MAX_RATIO x the chart's D
 
@@ -54,7 +53,7 @@ MIN_COUNTED:    the fit never rises past the level at which MIN_COUNTED weighted
 
 TAIL:           a bound D level moves from that cap toward the all-FC floor (the hardest song's D),
                 so FCing the last charts raises it smoothly and finishing the library lands on the bounded floor
-    
+
 GAME DIFFERENCES
 Clone Hero keeps only whole percents (rounded down), so each result is read as a range based on NoteCount
 YARG keeps the exact share of notes missed, so its plays are more precise
@@ -208,13 +207,23 @@ def _tail_top(ln_d, high, cap):
     top = ln_d[good].max() if good.any() else cap
     return min(top, cap + math.log(TAIL_MAX))
 
+# a bound fit's tail at the cap x:
+# each play's pull on D level, an all-FC record's, and the tail's reach above x
+def _tail_parts(table, ln_d, low, high, x, w):
+    mine = w * _scores(ln_d, low, high, x)
+    full = w * _scores(ln_d, *_fc_bounds(table), x)
+    return mine, full, max(_tail_top(ln_d, high, x) - x, 0.0)
+
+
+# the plays' pull as a share of an all-FC record
+def _share(pull, full):
+    return min(max(pull / full, 0.0), 1.0) if full > 0 else 0.0
+
+
 # a bound fit's D level (ln): from the cap toward the hardest play's D by share of all FC record
-def _tail(ln_d, low, high, cap, fc_low, fc_high):
-    w = weights(ln_d, cap)
-    push = (w * _scores(ln_d, low, high, cap)).sum()
-    full = (w * _scores(ln_d, fc_low, fc_high, cap)).sum()
-    share = min(max(push / full, 0.0), 1.0) if full > 0 else 0.0
-    return cap + max(_tail_top(ln_d, high, cap) - cap, 0.0) * share
+def _tail(table, ln_d, low, high, cap):
+    mine, full, span = _tail_parts(table, ln_d, low, high, cap, weights(ln_d, cap))
+    return cap + span * _share(mine.sum(), full.sum())
 
 # an all-FC record's bounds for these plays
 def _fc_bounds(table):
@@ -251,7 +260,7 @@ def fit(table):
     if not math.isnan(x):
         info = _curvature(ln_d, low, high, x, w)
         if out['bound']:
-            x = _tail(ln_d, low, high, x, *_fc_bounds(table))
+            x = _tail(table, ln_d, low, high, x)
         out.update(value=math.exp(x), se=1 / math.sqrt(info) if info > 0 else float('nan'))
     return out
 
@@ -291,18 +300,6 @@ def expected(d, level, notes=None):
 # Text outputs (for report)
 # --------------------------
 
-# next better result: the next whole %, None for an FC or 100%
-def next_step(pct, fc):
-    if fc or int(pct) >= 100:
-        return None
-    return int(pct) + 1
-
-
-def next_step_text(pct, fc):
-    step = next_step(pct, fc)
-    return None if step is None else f"{step}%"
-
-
 def result_text(pct, fc):
     return 'FC' if fc else f"{int(pct)}%"
 
@@ -337,15 +334,12 @@ def _gains(table, better, better_fc, valid):
         return pd.Series(np.nan, index=table.index)
     if pinned:      # a bound D level
         low2, high2 = bounds(better, better_fc, table['notes'])
-        fc_low, fc_high = _fc_bounds(table)
-        wc = weights(ln_d, x)
-        mine = wc * _scores(ln_d, low, high, x)
-        moved = wc * _scores(ln_d, low2, high2, x) - mine
-        full = (wc * _scores(ln_d, fc_low, fc_high, x)).sum()
-        span = max(_tail_top(ln_d, high, x) - x, 0.0)
+        mine, full, span = _tail_parts(table, ln_d, low, high, x, w)
+        moved = w * _scores(ln_d, low2, high2, x) - mine
+        full = full.sum()
         if full <= 0 or span == 0:
             return pd.Series(np.where(valid, 0.0, np.nan), index=table.index)
-        share = np.clip(mine.sum() / full, 0.0, 1.0)
+        share = _share(mine.sum(), full)
         share2 = np.clip((mine.sum() + moved) / full, 0.0, 1.0)
         gain = math.exp(x + span * share) * np.expm1(span * (share2 - share))
         return pd.Series(np.where(valid, gain, np.nan), index=table.index)
@@ -363,10 +357,9 @@ def _bound_contributions(table, ln_d, low, high, x, w, mine):
     less_need = 0.5 if 0.5 * n < MIN_COUNTED else 0.0                               # need = min(MIN_COUNTED, n / 2)
     cap_wo = x + (w - less_need) / slope if slope < 0 else np.full(n, x)
 
-    fc_low, fc_high = _fc_bounds(table)
-    full_each = w * _scores(ln_d, fc_low, fc_high, x)
+    _mine, full_each, span = _tail_parts(table, ln_d, low, high, x, w)
     full = full_each.sum()
-    share = min(max(mine.sum() / full, 0.0), 1.0) if full > 0 else 0.0
+    share = _share(mine.sum(), full)
     with np.errstate(divide='ignore', invalid='ignore'):
         rest = np.where(full - full_each > 0, (mine.sum() - mine) / (full - full_each), 0.0)
     share_wo = np.clip(rest, 0.0, 1.0)
@@ -378,7 +371,7 @@ def _bound_contributions(table, ln_d, low, high, x, w, mine):
     top_wo = np.where(good & (ln_d >= first), second, first)
     top_wo = np.minimum(np.where(np.isfinite(top_wo), top_wo, cap_wo), cap_wo + math.log(TAIL_MAX))
 
-    now = x + max(_tail_top(ln_d, high, x) - x, 0.0) * share
+    now = x + span * share
     without = cap_wo + np.maximum(top_wo - cap_wo, 0.0) * share_wo
     return np.where(w > 0, math.exp(now) - np.exp(without), 0.0)
 

@@ -35,6 +35,7 @@ from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.levels import LEVELS
 from d_level.library import cache, folders, table
 from d_level.library.fretwork.functions import song_folders
+from d_level.library.fretwork.parsers import pool
 from d_level.progress import session
 from d_level.score_model import us_stamp
 
@@ -105,34 +106,34 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, verbose=False, quie
     library = LIBRARY
     built = False
 
-    # Build: song cache
-    reason, current = cache.needs_build(library, found.roots, paths)
-    if rebuild:
-        reason = "rebuild requested"
-    if reason:
-        say(f"Building the song cache ({reason}) ...")
-        began = time.time()
-        try:
-            entry = cache.build(library, found.roots, paths, verbose=verbose, quiet=quiet)
-        except cache.BuildError as exc:
-            raise cache.BuildError(f"\n{exc}\n") from exc
-        say(f"  {_song_count(entry, current):,} songs cached in {_elapsed(began)}")
-        if entry.get("duplicates"):
-            say(f"  Duplicates skipped: {entry['duplicates']:,} (same chart in more than one place)")
-        built = True
-    else:
-        say(f"Library unchanged ({_song_count(cache.recorded(library, paths), current):,} songs)")
+    # one set of workers for cache build/analysis
+    with pool.shared():
+        # Build: song cache
+        reason, current = cache.needs_build(library, found.roots, paths)
+        if rebuild:
+            reason = "rebuild requested"
+        if reason:
+            say(f"Building the song cache ({reason}) ...")
+            began = time.time()
+            try:
+                entry = cache.build(library, found.roots, paths, verbose=verbose, quiet=quiet)
+            except cache.BuildError as exc:
+                raise cache.BuildError(f"\n{exc}\n") from exc
+            say(f"  {_song_count(entry, current):,} songs cached in {_elapsed(began)}")
+            built = True
+        else:
+            say(f"Library unchanged ({_song_count(cache.recorded(library, paths), current):,} songs)")
 
-    # Analyze/Table: library csv
-    latest = cache.recorded(library, paths)
-    if built or not _analyzed(latest) or table.table_stale(library, paths):
-        say("Analyzing charts ...")
-        began = time.time()
-        summary = table.run(library, paths=paths, quiet=not verbose)
-        unread = _unreadable_songs(game, library, paths, game_roots)
-        say(f"  {summary['rows']:,} charts in {_elapsed(began)}"
-            + (f" ({unread:,} songs couldn't be read - see working/{paths.table('unanalyzed', library).name})"
-               if unread else ""))
+        # Analyze/Table: library csv
+        latest = cache.recorded(library, paths)
+        if built or not _analyzed(latest) or table.table_stale(library, paths):
+            say("Analyzing charts ...")
+            began = time.time()
+            summary = table.run(library, paths=paths, quiet=not verbose)
+            unread = _unreadable_songs(game, library, paths, game_roots)
+            say(f"  {summary['rows']:,} charts in {_elapsed(began)}"
+                + (f" ({unread:,} songs couldn't be read - see working/{paths.table('unanalyzed', library).name})"
+                   if unread else ""))
 
 # verbose report contents
 def print_details(result):
@@ -161,18 +162,18 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     library_path = paths.table("library", LIBRARY)
     if not library_path.exists():
         raise MissingInputError(f"Library table not found at {library_path} - run: {game.command}")
-    library, unanalyzed = game.hooks.library_view(table.read_library(library_path),
-                                                  table.read_unanalyzed(paths.table("unanalyzed", LIBRARY)),
-                                                  _game_roots(game, settings))
     report_path = paths.reports / game.report_name()
 
+    # scores first for YARG cutoffs
     scores = game.read_scores(score_path, settings, paths)
-    if scores.reader is not None:                   # the history is read as the scores were (YARG: by player Id)
-        game = dataclasses.replace(game, snapshot_reader=scores.reader)
-    level, detail_levels = session.report_levels(settings, scores, game.snapshot_reader, level)
+    library, unanalyzed = game.hooks.library_view(table.read_library(library_path),
+                                                  table.read_unanalyzed(paths.table("unanalyzed", LIBRARY)),
+                                                  _game_roots(game, settings), scores.info)
+    history = game.hooks.history(scores)
+    level, detail_levels = session.report_levels(settings, history.files(scores.score_file), level)
     caption = caption_for(game, scores, level)
     return report.build_report(library, unanalyzed, scores.score_file, level, report_path, caption,
-                               scores.warning, scores.snapshot_dir, game, scores.info, detail_levels, quiet)
+                               scores.warning, history, game, scores.info, detail_levels, quiet)
 
 # spreadsheet output
 def produce(game, score_path, settings, paths, verbose, quiet, level, profile=games.UNSET):
@@ -188,30 +189,22 @@ def produce(game, score_path, settings, paths, verbose, quiet, level, profile=ga
     return result
 
 # game (CH/YARG) -> pipeline -> report output
-def run(game, rebuild=False, score_path=None, settings=None, paths=PATHS, verbose=False, quiet=False, level=None,
-        profile=games.UNSET):
-    settings = settings or load_settings()
-    game = games.get(game)
-    prepare(game, rebuild, settings, paths, verbose, quiet)
-    return produce(game, score_path, settings, paths, verbose, quiet, level, profile)
-
-# YARG profile management -> ([(profile, result)] reported, [(profile, error)] skipped)
 def run_profiles(game, rebuild=False, score_path=None, settings=None, paths=PATHS, verbose=False, quiet=False,
                  level=None):
     settings = settings or load_settings()
     game = games.get(game)
     names = game.profiles(settings, score_path, paths)
-    if len(names) == 1:
-        result = run(game, rebuild, score_path, settings, paths, verbose, quiet, level, names[0])
-        return [(names[0], result)], []
     say = (lambda *a: None) if quiet else print
     prepare(game, rebuild, settings, paths, verbose, quiet)
     done, failed = [], []
     for name in names:
-        say(f"\nProfile {name}")
+        if len(names) > 1:
+            say(f"\nProfile {name}")
         try:
             done.append((name, produce(game, score_path, settings, paths, verbose, quiet, level, name)))
         except LevelError as exc:
+            if len(names) == 1:
+                raise
             failed.append((name, exc))
             say(f"  skipped: {exc}")
     if not done:

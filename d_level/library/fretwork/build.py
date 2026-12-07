@@ -17,6 +17,7 @@ Additions to each cached song:
 - container ('rb3con' / 'rbdta' for Rock Band songs, None for song folders and .sng),
 - chart_settings (resolution and the song.ini sustain cutoff), timing,
 - per lead guitar level the score data (ticks, sustains, Star Power, solos, Big Rock Endings)
+- other_sp: YARG's unison check
 
 Songs that failed to parse are listed as 'unparsed' with their checksums, since they may still play
 """
@@ -35,6 +36,7 @@ from d_level.library.fretwork.parsers import (
     ini_parser,
     dta_parser,
     mid_parser,
+    pool,
     rb3con_parser,
     sng_parser,
 )
@@ -290,7 +292,13 @@ def skip_duplicate_songs(scan, songs, unparsed, copies):
 # build
 # ------
 
+# every parser loop in the build shares one process pool
 def build_cache(roots, errors_path=None):
+    with pool.shared():
+        return _build_cache(roots, errors_path)
+
+
+def _build_cache(roots, errors_path=None):
     roots = library_walk.library_roots(roots)
     missing = [root for root in roots if not root.is_dir()]
     if missing:
@@ -361,6 +369,7 @@ def build_cache(roots, errors_path=None):
             'checksums': stream.get('checksums') or folder_checksums.get(song_path, {}),
             'chart_settings': stream.get('chart_settings'),
             'timing': stream.get('timing'),
+            'other_sp': stream.get('other_sp') or [],
             'settings': _settings(ini_row),
         }
 

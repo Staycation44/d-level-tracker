@@ -8,7 +8,7 @@ One cache, shared by the Clone Hero & YARG updates, overwritten on each rebuild:
 
 working/state.json records the cache, and is what decides whether to rebuild:
 
-    {"libraries": {"main": {"sha256", "built_at", "search_paths", "cache_version", "fingerprints", "songs", "duplicates", "table"}}}
+    {"libraries": {"main": {"sha256", "built_at", "search_paths", "cache_version", "fingerprints", "songs", "table"}}}
 
     sha256          pkl only opened when its SHA-256 matches state.json
     search_paths    the song folders read, in order
@@ -16,7 +16,6 @@ working/state.json records the cache, and is what decides whether to rebuild:
     fingerprints    per song folder: the relative path, size and modified time of the files that make songs
                     (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages),
                     read from the folder listing and one stat each - no file is ever opened
-    duplicates      copies of a chart skipped by the build
     table           {"cache_sha256", "version"}: the cache and table version library.csv was analyzed from
                     (written by table.run, cleared by a rebuild)
 
@@ -47,7 +46,8 @@ from d_level.library.fretwork.parsers import rb3con_parser
 #   6  song.ini sustain_cutoff_threshold fix
 #   7  Rock Band song formats, note times stored as float32 (cache size reduction)
 #   8  autodetection update
-CACHE_VERSION = 8
+#   9  other inst SP markers (other_sp) for YARG's new star cutoffs
+CACHE_VERSION = 9
 
 NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta"}  # the files the build reads, for fingerprint
 EXTS = {".sng", ".mid"}
@@ -208,8 +208,7 @@ def build(library, roots, paths=PATHS, verbose=False, quiet=False, taken=None):
     tmp.replace(cache_path)
     entry = {"sha256": sha256_file(cache_path), "built_at": datetime.datetime.now().isoformat(timespec="seconds"),
              "search_paths": roots, "cache_version": CACHE_VERSION, "fingerprints": taken["roots"],
-             "songs": len(built["songs"]),      # songs actually cached (the fingerprint can't count songs inside packages)
-             "duplicates": built.get("duplicates", 0)}
+             "songs": len(built["songs"])}
     data = _read(paths)
     data["libraries"][library] = entry
     _write(data, paths)

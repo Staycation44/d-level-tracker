@@ -21,15 +21,12 @@ PLAYS: scoredata.bin keeps one play count per song, across every instrument and 
 SNAPSHOTS: compressed copies of CH's score file (scoredata.bin), per session, in snapshots/clonehero/
 Named by the score file's modified time, so a run with no new plays writes nothing
 
-List and load are shared with YARG in score_model.py
-
 A score file that can't be read is still snapshotted, reported as an error, and left out of the history
 """
 
 import datetime
 import hashlib
 import pathlib
-import sys
 
 from d_level import score_model
 from d_level.clonehero import scores_ch
@@ -43,7 +40,7 @@ GAME = "ch"
 
 # read library and unanalyzed tables, copy CH columns into the view, return both as keyed dfs
 # Rock Band song formats (rb3cons, extracted packs) excluded and songs outside Clone Hero's song folders
-def library_view(library, unanalyzed, game_roots=None):
+def library_view(library, unanalyzed, game_roots=None, _info=None):
     library = table.rows_for_game(library, GAME, game_roots)
     unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots)
     df = join.keyed(library, "md5", "md5_alt", as_str=False)
@@ -55,9 +52,11 @@ def library_view(library, unanalyzed, game_roots=None):
     return df, join.keyed(unanalyzed, "md5", "md5_alt", as_str=False)
 
 
-# snapshots used as points, yarg has date stamps
-def history_days(_info, _score_file):
-    return ()
+# the score history: by snapshot for CH / YARG reads from DB splits on days
+def history(scores):
+    snaps = score_model.list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
+    kept, files, skipped = score_model.load_readable(snaps, parse)
+    return score_model.history([(snap.taken, sf) for snap, sf in zip(kept, files)], skipped=skipped)
 
 # no build/profile/engine preset for the report's caption, yarg uses this
 def caption(_info, _level):
@@ -81,11 +80,8 @@ def play_scopes(score_file):
 def profiles(_settings, _score_path, _paths):
     return [None]
 
-def snapshot_reader(_profile=None):
-    return sys.modules[__name__]
-
 # ch scores with fallbacks
-def read_scores(score_path, settings, paths, _reader):
+def read_scores(score_path, settings, paths, _profile=None):
     folder = paths.snapshots_ch
     score_file, note, warning = read_current(score_path, settings.CH_PORTABLE_PATH, folder)
     return score_model.Scores(score_file, note, warning, folder)
@@ -101,10 +97,7 @@ def taken(name):
     return score_model.taken_from(name, PREFIX, SUFFIX)
 
 def newest(folder):
-    return score_model.newest(folder, sys.modules[__name__])
-
-def stamp(_snap):
-    return None
+    return score_model.newest(folder, taken)
 
 def parse(snap):
     return scores_ch.parse_bytes(snap.read_bytes())
@@ -130,13 +123,13 @@ def save(data, mtime, folder):
         path = folder / f"{PREFIX}{modified.strftime(fmt)}{SUFFIX}"
         if not path.exists():
             break
-        if _holds(Snapshot(path, modified, sys.modules[__name__]), digest):
-            return Snapshot(path, taken(path.name), sys.modules[__name__]), False
+        if _holds(Snapshot(path, modified), digest):
+            return Snapshot(path, taken(path.name)), False
     else:
         raise FileExistsError(f"two different score files with the same modified time {modified:%Y-%m-%d %H:%M:%S}")
 
     score_model.write_gz(path, data, "scoredata.bin", mtime)
-    return Snapshot(path, taken(path.name), sys.modules[__name__]), True
+    return Snapshot(path, taken(path.name)), True
 
 
 # read stable live file, snapshot it, then parse that copy
@@ -168,7 +161,7 @@ def _read_current(score_path, portable, folder):
     if newest(folder) is None:
         raise MissingInputError(f"Clone Hero scores not found\nChecked:\n  {path}\n"
                                 f"Portable Clone Hero: set CH_PORTABLE_PATH in settings.py")
-    snap, sf = score_model.newest_readable(folder, sys.modules[__name__])
+    snap, sf = score_model.newest_readable(folder, taken, parse)
     if snap is None:
         raise LevelError(f"No score file at {path} and no readable snapshots")
     return (sf, f"Snapshot {us_stamp(snap.taken)}",

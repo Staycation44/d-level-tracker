@@ -25,6 +25,7 @@ from d_level.report.theme import (
     SESSION_QUIET_FONT,
     SIGNED_COUNT,
     YOUR_D_FORMATS,
+    fit_width,
     paint_canvas,
     put_label,
     write_table,
@@ -46,17 +47,10 @@ def _with_chart(df):
     out.insert(0, 'Chart', [chart_name(t, a, c) for t, a, c in zip(out['Title'], out['Artist'], out['Charter'])])
     return out.drop(columns=['Title', 'Artist', 'Charter'])
 
-# column width for chart
-def chart_width(*frames):
-    names = [chart_name(t, a, c) for df in frames if df is not None and len(df)
-             for t, a, c in zip(df['Title'], df['Artist'], df['Charter'])]
-    longest = max((len(n) for n in names), default=0)
-    return max(CHART_WIDTH[0], min(CHART_WIDTH[1], round(longest * 1.1) + 3))
-
-# column width for Changes (column F): its longest entry, as chart_width does for A
-def changes_width(rows):
-    longest = max((len(str(v)) for v in rows['Changes']), default=0) if rows is not None and len(rows) else 0
-    return max(CHANGES_WIDTH[0], min(CHANGES_WIDTH[1], round(longest * 1.1) + 3))
+# chart names for column widths
+def chart_names(*frames):
+    return [chart_name(t, a, c) for df in frames if df is not None and len(df)
+            for t, a, c in zip(df['Title'], df['Artist'], df['Charter'])]
 
 # formatting results
 def _session_font(row, _column):
@@ -78,8 +72,8 @@ def _target_font(rec, column):
 def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
     ys = yd.session if yd is not None else None
     moved_rows = ys.rows if ys is not None else None
-    paint_canvas(worksheet, {**SESSION_WIDTHS, 'A': chart_width(sess.rows, moved_rows), 'F': changes_width(sess.rows)},
-                 11)
+    paint_canvas(worksheet, {**SESSION_WIDTHS, 'A': fit_width(chart_names(sess.rows, moved_rows), CHART_WIDTH),
+                             'F': fit_width(sess.rows['Changes'], CHANGES_WIDTH)}, 11)
     put_label(worksheet, 1, 1, f'Session{suffix}', PAGE_TITLE_FONT)
     if sess.note:
         put_label(worksheet, 2, 1, sess.note, NOTE_FONT)
@@ -94,7 +88,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
         rows['Targets met'] = [goals.get((path, level), '') for path, level in zip(rows['SongPath'], rows['Level'])]
         rows = rows.assign(_goal=rows['Targets met'].eq('')).sort_values('_goal', kind='stable').drop(columns='_goal')
         rows = _with_chart(rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Changes', CALCTIER, 'Targets met']]
-        g = write_table(worksheet, rows, row, 1, 'Charts played', (), formats={'D': D_FORMAT},
+        g = write_table(worksheet, rows, row, 1, 'Charts played', formats={'D': D_FORMAT},
                         align={'Chart': 'left'}, default_align='center', font=_session_font)
         row = g['bottom'] + 3
     else:
@@ -112,10 +106,8 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
             put_label(worksheet, row + 1, 1, 'No results changed this session', NOTE_FONT)
             row += 4
         else:
-            title = ('Plays that moved D level' if ys.n <= len(ys.rows)
-                     else f"Plays that moved D level most ({len(ys.rows)} of {ys.n})")
             moved = _with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', 'Moved D level']]
-            g = write_table(worksheet, moved, row + 2, 1, title, (), formats=YOUR_D_FORMATS,
+            g = write_table(worksheet, moved, row + 2, 1, 'Plays that moved D level', formats=YOUR_D_FORMATS,
                             align={'Chart': 'left'}, default_align='center')
             row = g['bottom'] + 3
 
@@ -124,6 +116,6 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
     if results:
         table = pd.DataFrame([{'Target': target_label(r), **target_values(r), 'This session': r.since_last}
                               for r in results])[['Target', 'Complete', 'Of', 'Remaining', 'This session']]
-        g = write_table(worksheet, table, row, 1, 'Target progress', (),
+        g = write_table(worksheet, table, row, 1, 'Target progress',
                         formats={'This session': SIGNED_COUNT}, default_align='center', font=_target_font)
         format_target_rows(worksheet, g, table, results)

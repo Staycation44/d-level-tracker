@@ -30,7 +30,7 @@ import itertools
 import pandas as pd
 
 from d_level import score_model
-from d_level.progress import join, official, targets
+from d_level.progress import join, targets
 from d_level.levels import LEVELS, level_above
 
 # most notable first
@@ -64,7 +64,7 @@ def changes(before, after):
     if before is None:
         return ["New completion"]
     out = []
-    if not targets.passes(before) and targets.passes(after):
+    if not join.is_full_speed(before) and join.is_full_speed(after):
         out.append("New pass")
     out += better_in(before, after)
     if not out and after["plays"] > before["plays"]:
@@ -86,10 +86,9 @@ def compare(joined, before_file, after_file, game, scopes=None):
     b_scores = join.scope_scores(before_file, level)
     a_scores = join.scope_scores(after_file, level)
     rows = []
-    for row in joined.live.to_dict("records"):
-        key = (row["key"], row["key_alt"], row.get("copy_keys") or ())
-        b_entry, b_key = join.pick(b_scores, *key)
-        a_entry, a_key = join.pick(a_scores, *key)
+    for c in joined.charts:
+        b_entry, b_key = join.result(b_scores, c)
+        a_entry, a_key = join.result(a_scores, c)
         before, after = targets.rec(b_entry), targets.rec(a_entry)
         found = changes(before, after)
         if found == ["No new best"] and other_parts(scopes, a_key or b_key, level):
@@ -97,11 +96,10 @@ def compare(joined, before_file, after_file, game, scopes=None):
         if not found:
             continue
         rows.append({
-            "Title": row.get("title", ""), "Artist": row.get("artist", ""),
-            "Charter": row.get("charter", ""), "Level": level.title(),
-            "Tier": official.song_or_chart_tier(row.get("song_tier"), row.get("D")), "D": row.get("D"),
+            "Title": c["title"], "Artist": c["artist"], "Charter": c["charter"], "Level": level.title(),
+            "Tier": c["group"], "D": c["D"],
             "Before": targets.now_text(before, game), "After": targets.now_text(after, game),
-            "Changes": ", ".join(found), "SongPath": row["song_path"],
+            "Changes": ", ".join(found), "SongPath": c["song_path"],
             "_order": KINDS.index(found[0]), "_level": LEVELS.index(level) if level in LEVELS else -1,
         })
     df = pd.DataFrame(rows, columns=COLUMNS + ["_order", "_level"])
@@ -126,11 +124,12 @@ def compare_all(joins, before_file, after_file, game):
     return df[COLUMNS].reset_index(drop=True), _counts(df)
 
 
-def latest(joins, snaps, game):
-    if len(snaps) < 2:
+def latest(joins, history, game):
+    pair = history.last_two()
+    if pair is None:
         return Session(pd.DataFrame(columns=COLUMNS), dict.fromkeys(KINDS, 0),
                        "Session needs two snapshots to compare results")
-    rows, counts = compare_all(joins, snaps[-2].load(), snaps[-1].load(), game)
+    rows, counts = compare_all(joins, *pair, game)
     return Session(rows, counts)
 
 
@@ -185,7 +184,7 @@ def working_level(files, override="auto"):
     if override and override != "auto":
         return override
     if len(files) < 2:
-        return starting_level(files[-1], levels) if files else levels[-1]
+        return starting_level(files[-1], levels)
     return history(files, levels)[-1]
 
 # levels that get a detail tab: auto is the working level and the next one up (Expert alone at Expert)
@@ -201,10 +200,6 @@ def detail_levels(working, setting="auto"):
     return [lvl for lvl in LEVELS if lvl in chosen]
 
 
-def report_levels(settings, scores, reader, level=None):
-    files = (score_model.load_readable(score_model.list_snapshots(scores.snapshot_dir, reader))[1]
-             if scores.snapshot_dir else [])
-    if not files or files[-1] != scores.score_file:
-        files.append(scores.score_file)
+def report_levels(settings, files, level=None):
     working = working_level(files, level or settings.WORKING_LEVEL)
     return working, detail_levels(working, settings.DETAIL_LEVELS)

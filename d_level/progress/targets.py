@@ -10,8 +10,7 @@ import dataclasses
 
 import pandas as pd
 
-from d_level.progress import join, official
-from d_level.values import as_int
+from d_level.progress import join
 from d_level.yarg.scores_yarg import GOLD
 
 # in Needs: the target needs Star Power the chart doesn't have
@@ -19,10 +18,6 @@ NO_SP = "no SP on chart"
 
 # the tier column's name in tables
 TIER = "CalcTier"
-
-
-def passes(record):
-    return join.is_full_speed(record)
 
 
 # ------------
@@ -80,25 +75,10 @@ def rec(entry):
         return None
     return {k: entry.get(k) for k in ("score", "stars", "pct", "fc", "speed", "plays", "pct_exact")}
 
-# dict per chart w/ results
+# each chart in this score file as current
 def charts_for(joined, score_file):
-    level = joined.level
-    current = join.scope_scores(score_file, level)
-    out = []
-    for row in joined.live.to_dict("records"):
-        chart = {
-            "song_path": row["song_path"], "key": row["key"], "title": row.get("title", ""), "notes": row.get("note_count"),
-            "artist": row.get("artist", ""), "charter": row.get("charter", ""), "D": row.get("D"),
-            "group": official.song_or_chart_tier(row.get("song_tier"), row.get("D")),
-            "current": rec(join.pick(current, row["key"], row["key_alt"], row.get("copy_keys") or ())[0]),
-            "base": as_int(row.get("base_score")),
-            "thresholds": {k: as_int(row.get(f"score_{k}")) for k in (3, 4, 5, 6, 7) if as_int(row.get(f"score_{k}"))},
-            "fc_no_sp": as_int(row.get("fc_no_sp")),
-            "sp_phrases": as_int(row.get("sp_phrases")),
-            "solo_bonus_max": as_int(row.get("solo_bonus_max")),
-        }
-        out.append(chart)
-    return out
+    current = join.scope_scores(score_file, joined.level)
+    return [{**c, "current": rec(join.result(current, c)[0])} for c in joined.charts]
 
 
 # -----------
@@ -128,6 +108,7 @@ class TargetResult:
     ready: bool = None              # Step up: the next level is signalled (Summary and Session mark the row)
     unit: str = None                # Step up: what met / total measure, "D level" or "FCs" (None: charts)
     kind: str = STAR                # STAR, STEP_UP or PLAYLIST
+    newly: list = None              # charts that newly meet the target
 
 
 REMAINING_COLUMNS = ["Target", "Title", "Artist", "Charter", TIER, "D", "Now", "Needs", "SongPath"]
@@ -143,11 +124,13 @@ def now_text(rec, game):
 
 
 # every played chart short of the target, nearest first
-def evaluate(target, charts, game):
+def evaluate(target, charts, game, before=None):
     scoped = [c for c in charts if c["current"] is not None]
-    rows, tally = [], {}
-    met = 0
-    for c in charts:
+    rows, tally, newly = [], {}, []
+    met = met_before = 0
+    for i, c in enumerate(charts):
+        was = meets(target, before[i]) if before is not None else False
+        met_before += was
         g = tally.setdefault(c["group"], {"Met": 0, "Short": 0, "Unplayed": 0})
         if c["current"] is None:
             g["Unplayed"] += 1
@@ -155,6 +138,8 @@ def evaluate(target, charts, game):
         if meets(target, c["current"]):
             met += 1
             g["Met"] += 1
+            if before is not None and not was:
+                newly.append(c["song_path"])
             continue
         g["Short"] += 1
         distance, needs = gap(target, c, game)
@@ -174,13 +159,9 @@ def evaluate(target, charts, game):
     if not by_group.empty:
         by_group = by_group[[TIER, "Met", "Short", "Unplayed"]]
     return TargetResult(name=target.name, scope=SCOPE,
-                        total=len(scoped), met=met, remaining=remaining[REMAINING_COLUMNS], by_group=by_group)
-
-# charts that meet a target now but didn't before
-def goal_moves(target, before, after):
-    met_before = {c["song_path"] for c in before if meets(target, c["current"])}
-    return {c["song_path"]: target.name for c in after
-            if meets(target, c["current"]) and c["song_path"] not in met_before}
+                        total=len(scoped), met=met, remaining=remaining[REMAINING_COLUMNS], by_group=by_group,
+                        since_last=None if before is None else met - met_before,
+                        newly=None if before is None else newly)
 
 
 # -------------------

@@ -4,13 +4,12 @@ SUMMARY: the report's summary header strip and the tables behind the Charts tab
 headline KPIs, Progress, Targets and D level sections
 """
 
-import datetime
 import math
 
 import pandas as pd
 from openpyxl.styles import Alignment, Border, PatternFill, Side
 
-from d_level.progress import targets
+from d_level.progress import join, targets
 from d_level.progress.official import tier_position
 from d_level.report.detail_tab import ACCURACY_ORDER
 from d_level.report.theme import (
@@ -49,7 +48,7 @@ def fc_count(completed):
 
 
 def count_passed(completed):
-    return sum(targets.passes({'speed': speed}) for speed in completed['Speed'])
+    return sum(join.is_full_speed({'speed': speed}) for speed in completed['Speed'])
 
 
 # Step up message
@@ -93,15 +92,6 @@ def target_label(r):
     if r.kind == targets.STEP_UP:
         return step_up_label(r)
     return r.name
-
-# condensed date/time
-def short_stamp(text):
-    try:
-        t = datetime.datetime.strptime(str(text), "%Y-%m-%d %H:%M")
-    except ValueError:
-        return text
-    return f"{t:%b} {t.day} {t:%H:%M}"
-
 
 # header caption's first part (library data)
 def library_line(counts):
