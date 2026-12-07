@@ -16,6 +16,7 @@ from d_level.report.theme import (
     LINE_FONT,
     NOTE_FONT,
     PAGE_TITLE_FONT,
+    fit_width,
     paint_canvas,
     put_label,
     write_table,
@@ -31,8 +32,7 @@ NOW_WIDTH = (16, 30) # Now column range
 
 # Now column width (sped up results fix)
 def now_width(*frames):
-    longest = max((len(str(v)) for df in frames if df is not None and 'Now' in df for v in df['Now']), default=0)
-    return max(NOW_WIDTH[0], min(NOW_WIDTH[1], round(longest * 1.1) + 3))
+    return fit_width([v for df in frames if df is not None and 'Now' in df for v in df['Now']], NOW_WIDTH)
 
 
 def sheet_name(name, taken):
@@ -76,7 +76,7 @@ def write_list_tab(worksheet, r, suffix=''):
             put_label(worksheet, row + 1, 1, 'None right now', NOTE_FONT)
             row += 3
             continue
-        g = write_table(worksheet, df, row, 1, title, (), note,
+        g = write_table(worksheet, df, row, 1, title, note,
                         formats={**{k: '0.00' for k in df if _is_d(k)},
                                  **{k: v for k, v in LIST_FORMATS.items() if k in df}},
                         align=TEXT_COLUMNS, default_align='center')

@@ -52,7 +52,6 @@ def font(**kw):
 
 # text formatting
 TEXT_FONT = font(color=TEXT)
-BOLD_FONT = font(color=TEXT, bold=True)
 HEADER_FONT = font(color=WHITE, bold=True)
 TITLE_FONT = font(color=ACCENT, bold=True, size=12)
 PAGE_TITLE_FONT = font(color=TEXT, bold=True, size=16)
@@ -158,9 +157,14 @@ def alignment_of(spec):
 # Tables
 # ----------------
 
+# column width from longest entry
+def fit_width(texts, bounds):
+    longest = max((len(str(t)) for t in texts), default=0)
+    return max(bounds[0], min(bounds[1], round(longest * 1.1) + 3))
+
+
 # titled / banded table + alignment
-def write_table(worksheet, df, row, col, title, percent_columns=(), note=None, bold_last=False, formats=None,
-                align=None, default_align=None, font=None):
+def write_table(worksheet, df, row, col, title, note=None, formats=None, align=None, default_align=None, font=None):
     formats = formats or {}
     if title is not None:
         put_label(worksheet, row, col, title, TITLE_FONT)
@@ -184,9 +188,7 @@ def write_table(worksheet, df, row, col, title, percent_columns=(), note=None, b
             if hasattr(value, 'item'):
                 value = value.item()
             cell = worksheet.cell(row=r, column=col + c_offset, value=value)
-            if df.columns[c_offset] in percent_columns:
-                cell.number_format = PCT
-            elif df.columns[c_offset] in formats:
+            if df.columns[c_offset] in formats:
                 cell.number_format = formats[df.columns[c_offset]]
             elif isinstance(value, (int, float)) and not isinstance(value, bool):
                 cell.number_format = COUNT
@@ -195,7 +197,7 @@ def write_table(worksheet, df, row, col, title, percent_columns=(), note=None, b
             cell = worksheet.cell(row=r, column=col + c_offset)
             if alignments[c_offset] is not None:
                 cell.alignment = alignments[c_offset]
-            chosen = BOLD_FONT if bold_last and r == last_row else font(row_dict, name) if font else None
+            chosen = font(row_dict, name) if font else None
             if chosen is not None:
                 cell.font = chosen
 

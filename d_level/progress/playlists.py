@@ -238,22 +238,18 @@ class AllTargets:
 
 
 # every target/playlist for the report at working level (drives the tabs/data needed)
-def all_targets(score_file, main, snaps, game, joins=None, yd=None):
+def all_targets(score_file, main, history, game, joins, yd):
     expert = main.level == LEVELS[-1]
     target_list = list(game.targets) if expert else []
     charts = targets.charts_for(main, score_file)
-    previous_file = snaps[-2].load() if len(snaps) >= 2 else None
-    previous = targets.charts_for(main, previous_file) if previous_file is not None else None
+    pair = history.last_two()
+    before = [c["current"] for c in targets.charts_for(main, pair[0])] if pair and target_list else None
 
     results, newly = [], {}
     for t in target_list:
-        result = targets.evaluate(t, charts, game)
-        if previous is not None:
-            before = targets.evaluate(t, previous, game)
-            result.since_last = result.met - before.met
-            for path, what in targets.goal_moves(t, previous, charts).items():
-                newly.setdefault(path, []).append(what)
+        result = targets.evaluate(t, charts, game, before)
+        for path in result.newly or ():
+            newly.setdefault(path, []).append(t.name)
         results.append(result)
-    if joins is not None and yd is not None:
-        results += all_goals(score_file, main, joins, charts, yd, game)
+    results += all_goals(score_file, main, joins, charts, yd, game)
     return AllTargets(results, newly)

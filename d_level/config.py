@@ -91,6 +91,7 @@ class Settings:
     YARG_BUILD: str = "auto"                # "auto", "nightly" or "release" (which scores are reported)
     YARG_PROFILE: object = None             # None, a profile name, a list of names, or "all"
     YARG_MIN_PLAYS: int = 20                # "all" reports the profiles with at least this many guitar plays
+    YARG_KEEP: int = 5                      # YARG backups kept (the newest n, plus any holding more plays), None/0 all
     WORKING_LEVEL: str = "auto"             # "auto" or a level
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
 
@@ -118,6 +119,9 @@ def _check(settings):
     minimum = settings.YARG_MIN_PLAYS
     if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1:
         raise SetupError(f"settings.py: YARG_MIN_PLAYS must be a whole number, 1 or more, not {minimum!r}")
+    keep = settings.YARG_KEEP
+    if keep is not None and (isinstance(keep, bool) or not isinstance(keep, int) or keep < 0):
+        raise SetupError(f"settings.py: YARG_KEEP must be a whole number (0 or None keeps every backup), not {keep!r}")
     if settings.YARG_BUILD not in ("auto",) + BUILDS:
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
 

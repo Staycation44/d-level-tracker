@@ -96,30 +96,25 @@ class ReportData:
             progress=self.progress, your_d=self.your_d, warning=self.warning)
 
 # the report's steps, in order (the progress bar's ticks)
-STEPS = ("joining scores", "reading snapshots", "D level history", "targets and session", "detail tabs",
+STEPS = ("joining scores", "D level history", "targets and session", "detail tabs",
          "writing spreadsheet")
 
 
 # the whole shebang
-def compute_report(library, unanalyzed, score_file, level, caption="", warning="", snapshot_dir=None, game=games.CH,
+def compute_report(library, unanalyzed, score_file, level, caption="", warning="", history=None, game=games.CH,
                    info=None, detail_levels=None, steps=bars.SILENT):
+    history = history or score_model.History()
     joins = {lvl: join.join_scope(library, unanalyzed, score_file, lvl) for lvl in LEVELS}
     j = joins[level]
-    lives = {lvl: joins[lvl].live for lvl in LEVELS}
     steps.next()
 
-    snaps = score_model.list_snapshots(snapshot_dir, game.snapshot_reader) if snapshot_dir else []
-    snaps, history, skipped = score_model.load_readable(snaps)     # D level over time reads every snapshot
-    warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(skipped)) if w)
-    snaps, history = score_model.drop_empty_start(snaps, history)
-    days = game.hooks.history_days(info, score_file)
-    steps.next()
-    yd = level_fit.report_parts(lives, score_file, level, snaps, history, days, steps.each)
+    warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(history.skipped)) if w)
+    yd = level_fit.report_parts(joins, score_file, level, history, steps.each)
     steps.next()
 
-    found = playlists.all_targets(score_file, j, snaps, game, joins, yd)
+    found = playlists.all_targets(score_file, j, history, game, joins, yd)
     progress = Progress(list(found.results),
-                        session.latest([joins[lvl] for lvl in LEVELS], snaps, game),
+                        session.latest([joins[lvl] for lvl in LEVELS], history, game),
                         {(path, level.title()): ", ".join(names) for path, names in found.newly.items()})
     steps.next()
 
@@ -212,11 +207,11 @@ def _write_tabs(data, out_path, details):
 
 
 # write the spreadsheet for the working level -> ReportSummary
-def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", snapshot_dir=None,
+def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", history=None,
                  game=games.CH, info=None, detail_levels=None, quiet=False):
     steps = bars.Steps(STEPS, quiet)
     try:
-        data = compute_report(library, unanalyzed, score_file, level, caption, warning, snapshot_dir, game, info,
+        data = compute_report(library, unanalyzed, score_file, level, caption, warning, history, game, info,
                               detail_levels, steps)
         write_spreadsheet(data, out_path)
         steps.next()

@@ -64,6 +64,10 @@ YARG_DATA_PATH = None
 # The guitar plays needed for "all" to pick up a profile ("New Profile" is ignored)
 YARG_MIN_PLAYS = 20
 
+# YARG backups kept in snapshots/yarg_<build>/
+# None or 0 keeps every backup
+YARG_KEEP = 5
+
 # Working Level = the EMHX level with the most new or improved results in the latest session
 # "auto" or name one: "easy", "medium", "hard", or "expert"
 WORKING_LEVEL = "auto"

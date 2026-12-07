@@ -31,7 +31,6 @@ import pandas as pd
 from d_level.progress import d_model, join, official, session
 from d_level.levels import LEVELS, level_above
 
-MOVED_ROWS = None                                   # Session: plays listed under "moved" (uncapped)
 READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is 95+
 MARGIN = 0.5                                        # std errors taken off D level before it's compared with STEP_UP
 
@@ -61,32 +60,22 @@ def play_text(pct, fc, speed=None):
         return f"{result} @{int(speed)}%"
     return result
 
-# a level's charts per plays()
-def chart_rows(live):
-    n = len(live)
+def _has_d(chart):
+    d = chart['D']
+    return not (d is None or pd.isna(d) or d <= 0)
 
-    def column(name, default):
-        return live[name].tolist() if name in live else [default] * n
-
-    return [row for row in zip(
-        column('song_path', None), column('D', None), column('note_count', None), column('key', ''),
-        column('key_alt', ''), column('title', ''), column('artist', ''), column('charter', ''),
-        column('copy_keys', ()))
-        if not (row[1] is None or pd.isna(row[1]) or row[1] <= 0)]
-
-
-# every level's chart_rows for later dfs
-def chart_rows_all(lives):
-    return {lvl: chart_rows(live) for lvl, live in lives.items() if live is not None and not live.empty}
+# every level's charts with a D
+def charts_with_d(joins):
+    return {lvl: [c for c in j.charts if _has_d(c)] for lvl, j in joins.items()}
 
 
 # plays used for D Level
-def plays(live, score_file, level, left_out=None):
+def plays(charts, score_file, level, left_out=None):
     by_key = join.scope_scores(score_file, level)
     rows, seen = [], set()
-    for path, d, notes, k, alt, title, artist, charter, copies in (live if isinstance(live, list)
-                                                                    else chart_rows(live)):
-        entry, key = join.pick(by_key, k, alt, copies)
+    for c in charts:
+        entry, key = join.result(by_key, c)
+        path, d, notes = c['song_path'], c['D'], c['notes']
         if entry is None or entry.get('pct') is None or key in seen:
             continue
         why = left_out_text(entry)
@@ -98,7 +87,7 @@ def plays(live, score_file, level, left_out=None):
         fc = bool(entry.get('fc'))
         exact = entry.get('pct_exact')
         speed = entry.get('speed')
-        rows.append({'song_path': path, 'title': title, 'artist': artist, 'charter': charter,
+        rows.append({'song_path': path, 'title': c['title'], 'artist': c['artist'], 'charter': c['charter'],
                      'key': key, 'D': d_model.effective_d(d, speed), 'chart_D': float(d),
                      'speed': float(speed) if speed is not None and not pd.isna(speed) else np.nan,
                      'notes': float(notes) if notes is not None and not pd.isna(notes) else np.nan,
@@ -108,14 +97,13 @@ def plays(live, score_file, level, left_out=None):
     return pd.DataFrame(rows, columns=PLAY_COLUMNS).set_index('song_path')
 
 # all EMHX level plays, for uniform fit
-def plays_all(lives, score_file, left_out=None):
+def plays_all(charts, score_file, left_out=None):
     frames = []
     for lvl in LEVELS:
-        live = lives.get(lvl)
-        if live is None or (not live if isinstance(live, list) else live.empty):
+        if not charts.get(lvl):
             continue
         mine = {} if left_out is not None else None
-        t = plays(live, score_file, lvl, mine)
+        t = plays(charts[lvl], score_file, lvl, mine)
         if mine:
             left_out.update({f"{lvl}|{path}": why for path, why in mine.items()})
         if len(t):
@@ -168,7 +156,6 @@ class DLevelSession:
     after: float
     floor: bool                 # "≥": all-FC floor or lower bound
     rows: pd.DataFrame          # plays that moved level, largest effect first
-    n: int
 
 # everything the spreadsheet can show about D level
 @dataclasses.dataclass(frozen=True)
@@ -187,7 +174,7 @@ MOVED_COLUMNS = ['Moved D level', 'Level', 'Title', 'Artist', 'Charter', 'D', 'E
 
 # plays that impacted D level between 2 snapshots (largest first)
 # a play is listed if it counted at either D level
-def moved(before, after, limit=MOVED_ROWS, left_out=None):
+def moved(before, after, left_out=None):
     now, then = d_model.value(after), d_model.value(before)
     ln_d = np.log(after['D'].to_numpy(dtype=float)) if len(after) else np.zeros(0)
 
@@ -217,7 +204,7 @@ def moved(before, after, limit=MOVED_ROWS, left_out=None):
     df = pd.DataFrame(rows, columns=MOVED_COLUMNS)
     if not df.empty:
         df = df.sort_values('Moved D level', ascending=False, key=lambda s: s.abs())
-    return df.head(limit) if limit else df, len(df)
+    return df
 
 
 # -------------
@@ -225,15 +212,13 @@ def moved(before, after, limit=MOVED_ROWS, left_out=None):
 # -------------
 
 # next-level charts whose Expected at D level v is READY_AT%+
-def _covers(live, v):
-    if live is None or live.empty or math.isnan(v):
+def _covers(charts, v):
+    if not charts or math.isnan(v):
         return 0
-    notes = live['note_count'] if 'note_count' in live else pd.Series(np.nan, index=live.index)
     covers = 0
-    for d, n in zip(live['D'], notes):
-        if d is None or pd.isna(d) or d <= 0:
-            continue
-        e = d_model.expected(d, v, None if pd.isna(n) else n)
+    for c in charts:
+        n = c['notes']
+        e = d_model.expected(c['D'], v, None if n is None or pd.isna(n) else n)
         covers += e is not None and (e.fc or e.pct >= READY_AT)
     return covers
 
@@ -243,22 +228,21 @@ def _basis(fitted):
     return v * math.exp(-MARGIN * se) if not (math.isnan(v) or math.isnan(se)) else float('nan')
 
 # pre-expert signal to move up EMHX levels, none at expert
-# previous: the fit at the previous snapshot, for Step Up
-def step_up(working, fitted, lives, previous=None):
+def step_up(working, fitted, charts, previous=None):
     if working not in official.STEP_UP:
         return None
     nxt = level_above(working)
     threshold = official.STEP_UP[working]
     if fitted['floor']:
         fv = fitted.get('floor_value', float('nan'))
-        covers = None if math.isnan(fv) else _covers(lives.get(nxt), fv)
+        covers = None if math.isnan(fv) else _covers(charts.get(nxt), fv)
         since = fitted['n'] - previous['n'] if previous is not None and previous['floor'] else None
         return StepUp(nxt, threshold, float('nan'), bool(fitted.get('step')), covers, all_fc=True, floor=fv,
                       fcs=fitted['n'], since=since)
     basis = _basis(fitted)
     before = _basis(previous) if previous is not None and not previous['floor'] else float('nan')
     since = basis - before if not (math.isnan(basis) or math.isnan(before)) else None
-    covers = _covers(lives.get(nxt), fitted['value'])
+    covers = _covers(charts.get(nxt), fitted['value'])
     return StepUp(nxt, threshold, basis, not math.isnan(basis) and basis >= threshold, covers, since=since)
 
 # define working level
@@ -278,15 +262,17 @@ def _same_plays(a, b):
     cols = ['pct', 'fc', 'exact', 'speed']
     return a[cols].sort_index().fillna(-1).equals(b[cols].sort_index().fillna(-1))
 
-# D level history points (snapshot for CH, day for YARG) -> (label, score file, kind, index in files or None)
-def history_points(snaps, files, score_file, days=()):
-    points = [(s.taken, f, 'snapshot', i) for i, (s, f) in enumerate(zip(snaps, files))]
-    if not files or files[-1] != score_file:
-        points.append((None, score_file, 'snapshot', None))
-    points += [(when, sf, 'day', None) for when, sf in days]
+SESSION, CURRENT, DAY = 'session', 'current', 'day'
+
+# D level history points
+def history_points(history, score_file):
+    points = [(when, sf, SESSION) for when, sf in history.sessions]
+    if not points or points[-1][1] != score_file:
+        points.append((None, score_file, CURRENT))
+    points += [(when, sf, DAY) for when, sf in history.days]
     last = max((p[0] for p in points if p[0] is not None), default=None)
-    points.sort(key=lambda p: (p[0] is None, p[0] or last, p[2] == 'snapshot'))   # a snapshot after a day at a tie
-    return [(f"{t:%Y-%m-%d %H:%M}" if t is not None else "this score file", f, k, i) for t, f, k, i in points]
+    points.sort(key=lambda p: (p[0] is None, p[0] or last, p[2] != DAY))   # a snapshot after a day at a tie
+    return points
 
 # each play's current contribution to D level
 def _contributions(table, now):
@@ -295,27 +281,27 @@ def _contributions(table, now):
     return d_model.contributions(table)
 
 # spreadsheet d level info
-def report_parts(lives, score_file, working, snaps=(), files=(), days=(), each=None):
+def report_parts(joins, score_file, working, history, each=None):
     points, tables = [], []
-    charts = chart_rows_all(lives)                 # the same charts at every point of the history
-    for label, sf, kind, at_file in history_points(snaps, files, score_file, days):
+    charts = charts_with_d(joins)
+    for when, sf, kind in history_points(history, score_file):
         t = plays_all(charts, sf)
-        if kind == 'day' and not tables and not len(t):
+        if kind == DAY and not tables and not len(t):
             continue
         if tables and _same_plays(t, tables[-1]):
-            if points[-1][2] == 'day':
+            if points[-1][2] == DAY:
                 points.pop()
                 tables.pop()
-            elif kind == 'day':
+            elif kind == DAY:
                 continue
-        points.append((label, sf, kind, at_file))
+        points.append((when, sf, kind))
         tables.append(t)
     levels = point_levels([p[1] for p in points], working)
     fits = walk(tables, levels or [working] * len(tables), each)
     table, now = tables[-1], fits[-1]
     level_now = now['value']
     rows, last = [], None
-    for (taken, _sf, _k, _i), t, f, lvl in zip(points, tables, fits, levels or [None] * len(points)):
+    for (taken, _sf, _k), t, f, lvl in zip(points, tables, fits, levels or [None] * len(points)):
         v = f['value']
         rows.append({'Snapshot': taken, 'Level': lvl.title() if lvl and len(t) else None, 'D level': v,
                      'Change': (v - last) if last is not None and not math.isnan(last) else None,
@@ -325,23 +311,20 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=(), each=N
     trend = pd.DataFrame(rows, columns=TREND_COLUMNS + ['Bound'])
     if not trend['Bound'].notna().any():
         trend = trend.drop(columns='Bound')
-    snap_at = [i for i, p in enumerate(points[:-1]) if p[2] == 'snapshot']
-    previous = fits[snap_at[-1]]['value'] if snap_at else float('nan')
-    change = (level_now - previous) if snap_at and not math.isnan(previous) else None
+    # prior snapshot fit: D Level and Step up delta
+    before_now = [f for p, f in zip(points[:-1], fits[:-1]) if p[2] != DAY]
+    previous = before_now[-1] if before_now else None
+    change = level_now - previous['value'] if previous and not math.isnan(previous['value']) else None
 
     contrib = _contributions(table, now)
     moved_session = None
-    if len(files) >= 2:
+    sessions = [(t, f) for p, t, f in zip(points, tables, fits) if p[2] == SESSION]   # never left out above
+    if len(sessions) >= 2:
         left_out = {}
-        before, after = plays_all(charts, files[-2], left_out), plays_all(charts, files[-1])
-        moved_rows, n = moved(before, after, left_out=left_out)
-        at = {i: point for point, p in enumerate(points) if (i := p[3]) is not None}   # file index -> history point
-        newest, earlier = len(files) - 1, len(files) - 2
-        if newest in at and earlier in at and at[newest] == len(points) - 1:
-            b_fit, a_fit = fits[at[earlier]], fits[-1]
-        else:
-            b_fit, a_fit = walk([before, after], [working, working])
-        moved_session = DLevelSession(b_fit['value'], a_fit['value'], at_least(a_fit), moved_rows, n)
+        before = plays_all(charts, history.sessions[-2][1], left_out)
+        (_, b_fit), (after, a_fit) = sessions[-2:]
+        moved_session = DLevelSession(b_fit['value'], a_fit['value'], at_least(a_fit),
+                                      moved(before, after, left_out=left_out))
 
     by_level = {}
     for lvl in LEVELS:
@@ -354,4 +337,4 @@ def report_parts(lives, score_file, working, snaps=(), files=(), days=(), each=N
     return DLevel(value=level_now, floor=at_least(now),
                   change=None if change is None or pd.isna(change) else float(change),
                   table=table, by_level=by_level, trend=trend, session=moved_session,
-                  step_up=step_up(working, now, lives, fits[snap_at[-1]] if snap_at else None))
+                  step_up=step_up(working, now, charts, previous))

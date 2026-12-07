@@ -7,14 +7,14 @@ Force markers (base + 5, base + 6) and tap phrases are ignored
 Phase Shift SysEx open phrases turn every note inside them into an open note as YARG.Core and Moonscraper read them
 
 Sustains from note on / off, Star Power (116), solos (103) + Big Rock Endings (120) all read as YARG.Core reads them
-Clone Hero has no Big Rock Endings, so only YARG's scoring reads them.
+Clone Hero has no Big Rock Endings, so only YARG's scoring reads them. A BRE counts with or without a coda event.
 
 A track with 103 but no 116 gets a LegacyStarPower warning
 
 A file mido can't read, or would misread (running status straight after a SysEx)
 is rewritten by mid_repair.py and read again, with a MidiRepaired warning
 
-Only lead guitar (PART GUITAR / T1 GEMS) is read
+Only lead guitar (PART GUITAR / T1 GEMS) is read, plus other parts' Star Power (116) for YARG's unison check
 A file with other parts but no lead guitar gives a song with no instruments
 """
 
@@ -48,8 +48,6 @@ ENH_OPEN = 'ENHANCED_OPENS'
 STAR_POWER_PITCH = 116
 SOLO_PITCH = 103
 BIG_ROCK_ENDING_PITCH = 120
-EVENTS_TRACK = 'EVENTS'
-CODA, MIDCODA, MIDCODA_END = 'coda', 'midcoda', 'midcoda_end'
 
 PS_HEADER = (0x50, 0x53, 0x00, 0x00)
 PS_DIFFICULTY_TO_LEVEL = {0: 'easy', 1: 'medium', 2: 'hard', 3: 'expert'}
@@ -104,45 +102,27 @@ def _ps_open_ranges(open_spans):
     return _ps_level_spans((difficulty, start, end - 1 if end > start else end)
                            for difficulty, start, end in open_spans)
 
-# text event / [brackets], trimmed
-def _event_text(text):
-    start, end = text.find('['), text.find(']')
-    if 0 <= start <= end:
-        return text[start + 1:end].strip()
-    return text.strip()
-
-# start/end of codas per YARG.Core conventions
-def coda_ranges(events_track):
-    if events_track is None:
-        return []
-    ranges, abs_tick = [], 0
-    for msg in events_track:
+# a track's Star Power phrases (pitch 116)
+def _track_star_power(track):
+    events, abs_tick = [], 0
+    for msg in track:
         abs_tick += msg.time
-        if msg.type not in ('text', 'marker'):
-            continue
-        text = _event_text(msg.text)
-        if text == MIDCODA:
-            if ranges and ranges[-1][1] is None:
-                return []
-            ranges.append((abs_tick, None))
-        elif text == MIDCODA_END:
-            if not ranges or ranges[-1][1] is not None:
-                return []
-            ranges[-1] = (ranges[-1][0], abs_tick)
-        elif text == CODA:
-            if ranges and ranges[-1][1] is None:
-                ranges = []
-            ranges.append((abs_tick, None))
-            break
-    return ranges
+        if msg.type in ('note_on', 'note_off') and msg.note == STAR_POWER_PITCH:
+            events.append((abs_tick, msg.type == 'note_on' and msg.velocity > 0))
+    return score_data.marker_spans(events)
 
 
-def _within_coda(span, codas):
-    start, end = span
-    return any(start >= c_start and (c_end is None or end <= c_end) for c_start, c_end in codas)
+# the other parts' Star Power, for YARG unison
+def other_star_power(track_map):
+    found = []
+    for names in instruments.UNISON_MID_TRACKS:
+        track = next((track_map[name] for name in names if name in track_map), None)
+        if track is not None:
+            found.append(_track_star_power(track))
+    return score_data.other_star_power(found)
 
 
-def _extract_track(track, instrument_key, to_ms_array, warn=None, codas=()):
+def _extract_track(track, instrument_key, to_ms_array, warn=None):
     allow_opens = instruments.SUPPORTS_OPEN_NOTES[instrument_key]
     enhanced_opens = False
 
@@ -207,8 +187,7 @@ def _extract_track(track, instrument_key, to_ms_array, warn=None, codas=()):
 
     star_power = score_data.marker_spans(marker_events.get(STAR_POWER_PITCH, []))
     solos = score_data.marker_spans(marker_events.get(SOLO_PITCH, []))
-    big_rock_ending = [span for span in score_data.marker_spans(marker_events.get(BIG_ROCK_ENDING_PITCH, []))
-                       if _within_coda(span, codas)]
+    big_rock_ending = score_data.marker_spans(marker_events.get(BIG_ROCK_ENDING_PITCH, []))
     if solos and not star_power and warn is not None:
         warn('LegacyStarPower', f"{instrument_key} has pitch 103 phrases but no 116 - 103 may be Star Power here")
 
@@ -277,7 +256,6 @@ def mid_notes_from_bytes(data, song_path, warn_label=None, ini=None):
              + ("; ".join(repaired) or "events rewritten with explicit status bytes"))
 
     track_map = {t.name.strip(): t for t in mid.tracks if t.name}
-    codas = coda_ranges(track_map.get(EVENTS_TRACK))
 
     instruments_out = {}
     for instrument_key in instruments.INSTRUMENT_KEYS:
@@ -290,7 +268,7 @@ def mid_notes_from_bytes(data, song_path, warn_label=None, ini=None):
         if track is None:
             continue
 
-        levels = _extract_track(track, instrument_key, to_ms_array, warn, codas)
+        levels = _extract_track(track, instrument_key, to_ms_array, warn)
         if levels is not None:
             instruments_out[instrument_key] = levels
 
@@ -313,6 +291,7 @@ def mid_notes_from_bytes(data, song_path, warn_label=None, ini=None):
         'instruments': instruments_out,
         'chart_settings': settings,
         'timing': score_data.song_timing(tick_res),
+        'other_sp': other_star_power(track_map),
         'warnings': warnings,
     }
 

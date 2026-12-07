@@ -6,15 +6,16 @@ keyed to the library view and joined by checksum
 
 A ScoreEntry's code is the instrument code and EMHX level code
 
-SNAPSHOTS: each game's score history, listed and loaded the same way for both games
+SNAPSHOTS: each game's score history, listed the same way for both games
 
     snapshots/clonehero/scoredata_<time>.bin.gz                                 clonehero/game_ch.py saves these
     snapshots/yarg_nightly/yarg_<time>.db.gz (or yarg_release/, or yarg/)       yarg/game_yarg.py saves these
 
-A snapshot is dated by its name and is a complete archive of the scoring file
-each is parsed on demand by its game's module, and written by write_gz below
+A snapshot is dated by its name and is a complete archive of the scoring file, written by write_gz below
 
-A snapshot that can't be read (a damaged file, or a format this version doesn't know) is left out of the history
+HISTORY: one session per snapshot, read once per run by the game's history hook
+    Clone Hero      each snapshot parsed (broken files skipped/excluded from history)
+    YARG            scores.db holds every play with timestamps, so session can be built directly
 """
 
 import dataclasses
@@ -59,7 +60,6 @@ class SongScores:
 
 @dataclasses.dataclass(frozen=True)
 class ScoreFile:
-    header: bytes
     songs: tuple
     # the module by game (scores_ch or scores_yarg)
     source: object = dataclasses.field(default=None, compare=False, repr=False)
@@ -93,38 +93,50 @@ class Scores:
     warning: str
     snapshot_dir: object        # snapshot folder
     info: dict = None           # YARG Specifics / CH None
-    reader: object = None       # the snapshot reader to read the history with, once the scores have settled it
-                                # (YARG: the profile's player Ids); None: the game's own
 
 
 # -----------
 # snapshots
 # -----------
 
-# parsed snapshots, by path/file stamps
-# a report run reads each several times
-_LOADED = {}
-
-
 @dataclasses.dataclass(frozen=True)
 class Snapshot:
     path: pathlib.Path
     taken: datetime.datetime
-    reader: object = dataclasses.field(compare=False, repr=False)
 
     def read_bytes(self):
         with gzip.open(self.path, "rb") as f:
             return f.read()
 
-    def load(self):
-        st = self.path.stat()
-        key = (str(self.path), st.st_mtime_ns, st.st_size, self.reader.stamp(self))
-        if key not in _LOADED:
-            _LOADED[key] = self.reader.parse(self)
-        return _LOADED[key]
-
     def sha256(self):
         return hashlib.sha256(self.read_bytes()).hexdigest()
+
+# the score history for reports
+@dataclasses.dataclass(frozen=True)
+class History:
+    sessions: tuple = ()        # [(taken, ScoreFile)], one per snapshot, oldest first: no empty start, no repeats
+    days: tuple = ()            # YARG: [(the day's last play, ScoreFile)] from scores.db, between the snapshots
+    skipped: tuple = ()         # [(snapshot, why)] that couldn't be read
+
+    # every session's scores
+    def files(self, current):
+        files = [sf for _taken, sf in self.sessions]
+        return files + [current] if not files or files[-1] != current else files
+
+    # the newest two sessions' scores
+    def last_two(self):
+        return (self.sessions[-2][1], self.sessions[-1][1]) if len(self.sessions) >= 2 else None
+
+# sessions in time order
+def history(points, days=(), skipped=()):
+    sessions = []
+    for taken, sf in points:
+        if not sessions and (sf is None or not any(s.entries for s in sf.songs)):
+            continue
+        if sessions and sf == sessions[-1][1]:
+            continue
+        sessions.append((taken, sf))
+    return History(tuple(sessions), tuple(days), tuple(skipped))
 
 
 def taken_from(name, prefix, suffix):
@@ -135,16 +147,16 @@ def taken_from(name, prefix, suffix):
     return datetime.datetime.strptime(f"{day}T{hhmm}{ss or '00'}", "%Y-%m-%dT%H%M%S")
 
 
-def list_snapshots(folder, reader):
+def list_snapshots(folder, taken):
     folder = pathlib.Path(folder)
     if not folder.is_dir():
         return []
-    found = [Snapshot(p, t, reader) for p in folder.iterdir() if (t := reader.taken(p.name)) is not None]
+    found = [Snapshot(p, t) for p in folder.iterdir() if (t := taken(p.name)) is not None]
     return sorted(found, key=lambda s: (s.taken, s.path.name))
 
 
-def newest(folder, reader):
-    snaps = list_snapshots(folder, reader)
+def newest(folder, taken):
+    snaps = list_snapshots(folder, taken)
     return snaps[-1] if snaps else None
 
 
@@ -155,10 +167,10 @@ READ_ERRORS = (ValueError, OSError, EOFError, sqlite3.Error, zlib.error)
 
 # the newest snapshot that can be read -> (snapshot, read(snapshot)), or (None, None)
 # damaged ones are skipped
-def newest_readable(folder, reader, read=None):
-    for snap in reversed(list_snapshots(folder, reader)):
+def newest_readable(folder, taken, read):
+    for snap in reversed(list_snapshots(folder, taken)):
         try:
-            return snap, (read or Snapshot.load)(snap)
+            return snap, read(snap)
         except READ_ERRORS:
             continue
     return None, None
@@ -183,11 +195,11 @@ def write_gz(dest, source, inner_name, mtime=None):
 
 
 # the snapshots that can be read -> (snapshots, their score files, [(snapshot, why)] left out)
-def load_readable(snaps):
+def load_readable(snaps, parse):
     kept, files, skipped = [], [], []
     for snap in snaps:
         try:
-            sf = snap.load()
+            sf = parse(snap)
         except READ_ERRORS as exc:
             skipped.append((snap, str(exc) or type(exc).__name__))
             continue
@@ -202,16 +214,3 @@ def skipped_warning(skipped):
         return ""
     names = ", ".join(snap.path.name for snap, _why in skipped[:3]) + (" ..." if len(skipped) > 3 else "")
     return (f"{len(skipped)} snapshot{'s' if len(skipped) != 1 else ''} couldn't be read, excluded from history: {names} ({skipped[0][1]})")
-
-# YARG specifics - CH never saves an unchanged file
-# YARG updates for other profile plays and for new plays with lower scores
-def drop_empty_start(snaps, files):
-    kept_s, kept_f = [], []
-    for snap, sf in zip(snaps, files):
-        if not kept_f and (sf is None or not any(s.entries for s in sf.songs)):
-            continue
-        if kept_f and sf == kept_f[-1]:
-            continue
-        kept_s.append(snap)
-        kept_f.append(sf)
-    return kept_s, kept_f

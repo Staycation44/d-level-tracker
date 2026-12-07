@@ -307,9 +307,6 @@ def best_entry(chart_plays):
         plays=len(chart_plays), preset=by_pct.preset)
 
 
-HEADER = b"YARG"
-
-
 # whose plays: None every player's, one player Id, or a set of Ids (a profile: Database.player_ids)
 def _belongs(player):
     if player is None:
@@ -331,10 +328,6 @@ def player_name(db, player):
     return next((db.players[pid] for pid in ids if db.players.get(pid)), None)
 
 
-def empty_file():
-    return score_model.ScoreFile(header=HEADER, songs=(), source=sys.modules[__name__])
-
-
 # one song's plays, by (instrument, difficulty) -> its SongScores
 def _song(sha1, by_scope):
     entries = tuple(best_entry(group) for _scope, group in sorted(by_scope.items()))
@@ -345,7 +338,7 @@ def _file(plays):
     charts = {}
     for p in plays:
         charts.setdefault(p.sha1, {}).setdefault((p.instrument, p.difficulty), []).append(p)
-    return score_model.ScoreFile(header=HEADER, songs=tuple(_song(sha1, by_scope) for sha1, by_scope in charts.items()),
+    return score_model.ScoreFile(songs=tuple(_song(sha1, by_scope) for sha1, by_scope in charts.items()),
                                  source=sys.modules[__name__])
 
 
@@ -353,12 +346,9 @@ def score_file(db, player=None):
     return _file(plays_of(db.plays, player))
 
 
-# every player's own score file, from one pass over the plays -> {player Id: ScoreFile}
-def score_files(db):
-    by_player = {}
-    for p in db.plays:
-        by_player.setdefault(p.player, []).append(p)
-    return {pid: _file(plays) for pid, plays in by_player.items()}
+def files_until(db, ends, player=None):
+    plays = plays_of(db.plays, player)
+    return [_file([p for p in plays if p.when < end]) for end in ends]
 
 
 # date stamped scores so D level tracks full history
@@ -377,7 +367,7 @@ def play_days(db, player=None):
             for sha1 in touched:
                 songs[sha1] = _song(sha1, charts[sha1])
             touched.clear()
-            at_end[i] = score_model.ScoreFile(header=HEADER, songs=tuple(songs[sha1] for sha1 in charts),
+            at_end[i] = score_model.ScoreFile(songs=tuple(songs[sha1] for sha1 in charts),
                                               source=sys.modules[__name__])
     return [(plays[i].when, at_end[i]) for _day, i in sorted(last_of_day.items())]
 

@@ -8,7 +8,7 @@ YARG specifics:
     key, key_alt       sha1, sha1_alt (the notes file's SHA-1)
     note_count         yarg_note_count (notes outside a Big YARG Ending)
     base_score         yarg_base_score (1x), so a score / base is an average multiplier
-    score_1-6          yarg_score_1-5 + yarg_score_gold (score_6)
+    score_1-6          yarg_score_1-5 + yarg_score_gold (score_6), scaled by SP presence
     fc_no_sp           yarg_fc_no_sp score (a full combo, no Star Power)
     fc_no_sp_stars     stars that no sp full combo earns in YARG
     solo_bonus_max     0: YARG's thresholds already include the solo term
@@ -16,17 +16,16 @@ YARG specifics:
 The unanalyzed table gets the same key columns
 Only songs in YARG's own song folders are in its view
 
-SNAPSHOTS: SQLite backups of YARG's scores.db, one per session (Backups is YARG's snapshot reader)
+SNAPSHOTS: SQLite backups of YARG's scores.db, one per session
 
     snapshots/yarg_nightly/yarg_2026-10-18T2130.db.gz       one folder per launcher build, named by the newest play
     snapshots/yarg/                                         a portable download's scores, or YARG_DATA_PATH's
 
 A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing.
-List and load are shared in d_level/score_model.py
 
-A profile's backups are read by player Id, so renaming a profile in YARG keeps its history
+HISTORY: scores.db keeps every play with its time, so the history is read from it directly
 
-Each backup is unzipped and read once per run, whatever the number of profiles
+The profile's plays are read by player Id, so renaming a profile in YARG keeps its history
 """
 
 import dataclasses
@@ -56,10 +55,16 @@ def _num(df, col):
 
 # read library and unanalyzed tables, copy YARG columns into the view, return both as keyed dfs
 # songs outside YARG's song folders are left out
-def library_view(library, unanalyzed, game_roots=None):
+def library_view(library, unanalyzed, game_roots=None, info=None):
     library = table.rows_for_game(library, GAME, game_roots)
     unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots)
     df = join.keyed(library, "sha1", "sha1_alt")
+    if (info or {}).get("build") in scoring_yarg.SCALED_BUILDS and "yarg_sp_presence" in df:
+        cutoffs = [scoring_yarg.thresholds(int(b), int(s), scoring_yarg.PRESENCE_SCALE.get(p, 1.0))
+                   if not (pd.isna(b) or pd.isna(s)) else None
+                   for b, s, p in zip(_num(df, "yarg_fc_no_sp"), _num(df, "yarg_solo_bonus_max"), df["yarg_sp_presence"])]
+        for key in scoring_yarg.STAR_KEYS:
+            df[f"yarg_score_{key}"] = [c[key] if c else old for c, old in zip(cutoffs, _num(df, f"yarg_score_{key}"))]
     df["note_count"] = _num(df, "yarg_note_count").fillna(_num(df, "note_count"))
     base = _num(df, "yarg_fc_no_sp")
     df["base_score"] = _num(df, "yarg_base_score")
@@ -77,14 +82,18 @@ def library_view(library, unanalyzed, game_roots=None):
 def _has_db(info):
     return bool(info) and info.get('db') is not None
 
-# date stamps from yarg scores.db
-def history_days(info, score_file):
+# score history from scores.db
+def history(scores):
+    info = scores.info
     if not _has_db(info):
-        return ()
-    days = scores_yarg.play_days(info['db'], info.get('player'))
-    if not days or days[-1][1] != score_file:
-        return ()
-    return days
+        return score_model.History()
+    db, player = info['db'], info.get('player')
+    snaps = score_model.list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
+    cuts = scores_yarg.files_until(db, [_cut(snap) for snap in snaps], player)
+    days = scores_yarg.play_days(db, player)
+    if not days or days[-1][1] != scores.score_file:
+        days = ()
+    return score_model.history(list(zip((snap.taken for snap in snaps), cuts)), days)
 
 # yarg build/profile/engine for the report's caption
 def caption(info, level):
@@ -131,13 +140,10 @@ def profiles(settings, score_path, paths):
         return [None]
 
 
-def snapshot_reader(profile):
-    return Backups(profile)
-
 # yarg scores with fallbacks (score_path when no snapshot, else scores.db, else the newest snapshot)
-def read_scores(score_path, settings, paths, reader):
-    score_file, note, warning, info = read_current(score_path, settings, paths.snapshots, reader)
-    return score_model.Scores(score_file, note, warning, info["snapshot_dir"], info, info["reader"])
+def read_scores(score_path, settings, paths, profile=None):
+    score_file, note, warning, info = read_current(score_path, settings, paths.snapshots, profile)
+    return score_model.Scores(score_file, note, warning, info["snapshot_dir"], info)
 
 
 # ----------
@@ -153,59 +159,53 @@ def _file_key(path):
     return (str(path), st.st_mtime_ns, st.st_size)
 
 
-# what one backup holds, read once per run however many profiles are reported: every player's score file, not the
-# plays themselves (a long history would otherwise hold every play of every backup in memory)
+def taken(name):
+    return score_model.taken_from(name, SNAPSHOT_PREFIX, SUFFIX)
+
+
+def newest(folder):
+    return score_model.newest(folder, taken)
+
+
+def _cut(snap):
+    precise = len(snap.path.name) == len(f"{SNAPSHOT_PREFIX}2026-01-01T000000{SUFFIX}")
+    return snap.taken + datetime.timedelta(seconds=1 if precise else 60)
+
+# what save and prune need from a backup, read once per run
 @dataclasses.dataclass(frozen=True)
 class BackupRecord:
-    players: dict               # player Id -> name, as the backup had them
-    files: dict                 # player Id -> ScoreFile
-    default: str                # the player with the most guitar plays (None: no plays)
-    digest: str = None          # Database.digest(), when asked for (save_snapshot compares the newest backup's)
+    digest: str
+    plays: int
+
+_RECORDS = {}
 
 
-_RECORDS = {}                   # backups read during this run, by path and file stamps
-
-
-def backup_record(gz_path, digest=False):
+def backup_record(gz_path):
     key = _file_key(gz_path)
-    record = _RECORDS.get(key)
-    if record is None or (digest and record.digest is None):
+    if key not in _RECORDS:
         db = read_backup(gz_path)
-        record = BackupRecord(dict(db.players), scores_yarg.score_files(db), db.profile(),
-                              db.digest() if digest else None)
-        _RECORDS[key] = record
-    return record
+        _RECORDS[key] = BackupRecord(db.digest(), len(db.plays))
+    return _RECORDS[key]
 
 
-# YARG's snapshots as one profile's scores
-@dataclasses.dataclass(frozen=True)
-class Backups:
-    profile: str = None
-    ids: frozenset = None
-
-    def taken(self, name):
-        return score_model.taken_from(name, SNAPSHOT_PREFIX, SUFFIX)
-
-    def stamp(self, _snap):
-        return tuple(sorted(self.ids)) if self.ids else self.profile
-
-    def parse(self, snap):
-        record = backup_record(snap.path)
-        if self.ids:
-            found = [pid for pid in sorted(self.ids) if pid in record.files]
-            if len(found) > 1:                              # one profile under several Ids: its plays read together
-                return scores_yarg.score_file(read_backup(snap.path), self.ids)
-            return record.files[found[0]] if found else scores_yarg.empty_file()
-        if self.profile:
-            wanted = self.profile.strip().lower()
-            named = [pid for pid, name in record.players.items() if (name or "").strip().lower() == wanted]
-            pid = named[0] if named else None
-        else:
-            pid = record.default
-        return record.files.get(pid) or scores_yarg.empty_file()
-
-    def newest(self, folder):
-        return score_model.newest(folder, self)
+# keep new backups, delete older
+def prune(folder, keep):
+    snaps = score_model.list_snapshots(folder, taken)
+    if not keep or len(snaps) <= keep:
+        return []
+    try:
+        newest_plays = backup_record(snaps[-1].path).plays
+    except score_model.READ_ERRORS:
+        return []
+    removed = []
+    for snap in snaps[:-keep]:
+        try:
+            if backup_record(snap.path).plays <= newest_plays:
+                snap.path.unlink()
+                removed.append(snap)
+        except (*score_model.READ_ERRORS, OSError):
+            continue
+    return removed
 
 
 def backup(path, dest):
@@ -290,7 +290,7 @@ def keep_unread(path, folder):
 
 
 # update snapshot with new plays
-def save_snapshot(path, folder, reader):
+def save_snapshot(path, folder):
     folder = pathlib.Path(folder)
     try:
         db = live_database(path)
@@ -300,13 +300,13 @@ def save_snapshot(path, folder, reader):
         kept = keep_unread(path, folder)
         raise LevelError(f"YARG scores: {exc}" + (f" (the database was backed up as {kept.name} in {folder})"
                                                   if kept else ""))
-    last, record = score_model.newest_readable(folder, Backups(), lambda s: backup_record(s.path, digest=True))
+    last, record = score_model.newest_readable(folder, taken, lambda s: backup_record(s.path))
     if last is not None and record.digest == live_digest(path):
-        return db, score_model.Snapshot(last.path, last.taken, reader), False
+        return db, last.taken, False
     when = db.last_played or datetime.datetime.fromtimestamp(pathlib.Path(path).stat().st_mtime)
-    newest = Backups().newest(folder)
-    if newest is not None and when <= newest.taken:
-        when = newest.taken + datetime.timedelta(minutes=1)     # plays removed / an older database restored
+    latest = newest(folder)
+    if latest is not None and when <= latest.taken:
+        when = latest.taken + datetime.timedelta(minutes=1)
     for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
         dest = folder / f"{SNAPSHOT_PREFIX}{when.strftime(fmt)}{SUFFIX}"
         if not dest.exists():
@@ -316,7 +316,7 @@ def save_snapshot(path, folder, reader):
     backup(path, dest)
     seconds = when.timestamp()
     os.utime(dest, (seconds, seconds))
-    return db, score_model.Snapshot(dest, reader.taken(dest.name), reader), True
+    return db, taken(dest.name), True
 
 
 SCORE_ERRORS = (scores_yarg.YargFormatError, OSError, sqlite3.Error)
@@ -329,9 +329,9 @@ def _no_scores(checked):
 
 # the newest backup that can be read, as a database (the live one is missing) -> (snapshot, Database)
 def _newest_database(path, folder, checked=None):
-    if Backups().newest(folder) is None:
+    if newest(folder) is None:
         raise _no_scores(checked or [path])
-    snap, db = score_model.newest_readable(folder, Backups(), lambda s: read_backup(s.path))
+    snap, db = score_model.newest_readable(folder, taken, lambda s: read_backup(s.path))
     if snap is None:
         raise LevelError(f"No YARG score database at {path}, and none of the snapshots in {folder} can be read")
     return snap, db
@@ -350,8 +350,7 @@ def current_database(score_path=None, settings=None, snapshot_root=None):
 
 
 # -> (score file, the header's Snapshot part, warning, info)
-def read_current(score_path=None, settings=None, snapshot_root=None, reader=Backups()):
-    profile = reader.profile
+def read_current(score_path=None, settings=None, snapshot_root=None, profile=None):
     try:
         if score_path:
             path = pathlib.Path(score_path)
@@ -359,19 +358,21 @@ def read_current(score_path=None, settings=None, snapshot_root=None, reader=Back
             player = db.player_ids(profile)
             when = f", newest play {score_model.us_stamp(db.last_played)}" if db.last_played else ""
             return (scores_yarg.score_file(db, player), f"Scores from {path.name}{when}", "",
-                    {"db": db, "player": player, "build": db.build, "snapshot_dir": None, "reader": None})
+                    {"db": db, "player": player, "build": db.build, "snapshot_dir": None})
         path, build, checked = score_db(settings)
         folder = snapshot_folder(snapshot_root or PATHS.snapshots, build)
         if path.is_file():
-            db, snap, _written = save_snapshot(path, folder, reader)
+            db, when, written = save_snapshot(path, folder)
+            if written:
+                prune(folder, getattr(settings, "YARG_KEEP", None))
             warning = ""
         else:
             snap, db = _newest_database(path, folder, checked)
+            when = snap.taken
             warning = f"YARG score database not found at {path} - reporting last snapshot"
         player = db.player_ids(profile)
-        scores_at = f"Snapshot {score_model.us_stamp(snap.taken)}" if db.last_played else "no plays yet"
+        scores_at = f"Snapshot {score_model.us_stamp(when)}" if db.last_played else "no plays yet"
         return (scores_yarg.score_file(db, player), scores_at, warning,
-                {"db": db, "player": player, "build": build, "snapshot_dir": folder,
-                 "reader": dataclasses.replace(reader, ids=player) if player else reader})
+                {"db": db, "player": player, "build": build, "snapshot_dir": folder})
     except SCORE_ERRORS as exc:
         raise LevelError(f"YARG scores: {exc}")

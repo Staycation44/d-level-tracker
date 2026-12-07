@@ -13,11 +13,14 @@ YARG entries also carries a more specific play count, exact % hit, and engine pr
 """
 
 import dataclasses
+import functools
 
 import pandas as pd
 
 from d_level import levels, score_model
 from d_level.library.table import PARSE_FAILED, UNREADABLE
+from d_level.progress import official
+from d_level.values import as_int
 
 FULL_SPEED = 100
 
@@ -55,6 +58,32 @@ class Joined:
     completed: pd.DataFrame     # every completed song (analyzed + unanalyzed), one row each
     counts: dict
 
+    # one record per chart
+    # used for Targets, Session, the playlists, and the D level fit
+    @functools.cached_property
+    def charts(self):
+        used = [c for c in CHART_COLUMNS if c in self.live]
+        return [chart_record(row) for row in self.live[used].to_dict("records")]
+
+# the live columns a chart record reads
+CHART_COLUMNS = ("song_path", "key", "key_alt", "copy_keys", "title", "artist", "charter", "D", "note_count",
+                 "song_tier", "base_score", "score_3", "score_4", "score_5", "score_6", "score_7", "fc_no_sp",
+                 "sp_phrases", "solo_bonus_max")
+
+
+def chart_record(row):
+    return {
+        "song_path": row["song_path"], "key": row["key"], "key_alt": row["key_alt"],
+        "copy_keys": row.get("copy_keys") or (), "title": row.get("title", ""), "artist": row.get("artist", ""),
+        "charter": row.get("charter", ""), "D": row.get("D"), "notes": row.get("note_count"),
+        "group": official.song_or_chart_tier(row.get("song_tier"), row.get("D")),
+        "base": as_int(row.get("base_score")),
+        "thresholds": {k: as_int(row.get(f"score_{k}")) for k in (3, 4, 5, 6, 7) if as_int(row.get(f"score_{k}"))},
+        "fc_no_sp": as_int(row.get("fc_no_sp")),
+        "sp_phrases": as_int(row.get("sp_phrases")),
+        "solo_bonus_max": as_int(row.get("solo_bonus_max")),
+    }
+
 
 # {key: score entry} for lead guitar at one level
 def scope_scores(score_file, level):
@@ -82,6 +111,10 @@ def pick(scores_by_key, key, alt, copies=()):
         return None, None
     best = max(matched, key=lambda k: _rank(scores_by_key[k]))
     return scores_by_key[best], best
+
+# a chart record's best score entry and its key (None, None: unplayed)
+def result(scores_by_key, chart):
+    return pick(scores_by_key, chart["key"], chart["key_alt"], chart["copy_keys"])
 
 
 def join_scope(library, unanalyzed, score_file, level):

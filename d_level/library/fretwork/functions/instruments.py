@@ -43,6 +43,21 @@ SKIPPED_CHART_SECTIONS = tuple(f'{LEVEL_DISPLAY_NAMES[level_key]}{base}'
                                             'Drums')
                                for level_key in LEVEL_KEYS)
 
+# the other parts YARG checks for a five-fret guitar player's unison Star Power (.mid)
+UNISON_MID_TRACKS = (
+    ('PART BASS',),
+    ('PART KEYS',),
+    ('PART GUITAR COOP GHL',),
+    ('PART RHYTHM GHL',),
+    ('PART BASS GHL',),
+    ('PART KEYS GHL',),
+    ('PART DRUMS',),
+    ('PART REAL_KEYS_E', 'PART REAL_KEYS_M', 'PART REAL_KEYS_H', 'PART REAL_KEYS_X'),
+)
+
+# same for .chart
+UNISON_CHART_PARTS = ('DoubleBass', 'Keyboard', 'GHLCoop', 'GHLRhythm', 'GHLBass', 'GHLKeys', 'Drums')
+
 DIFF_TAGS = {'guitar': 'diff_guitar'}
 
 OPEN_BIT = 7

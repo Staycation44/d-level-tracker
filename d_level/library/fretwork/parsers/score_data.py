@@ -24,6 +24,11 @@ def marker_spans(events):
     return spans
 
 
+# other parts' SSP for YARG's unison check
+def other_star_power(span_lists):
+    return [sorted((int(a), int(b)) for a, b in spans) for spans in span_lists if spans]
+
+
 def level_additions(lengths_by_tick, star_power, solos, big_rock_ending=()):
     ticks = sorted(lengths_by_tick)
     sustain = np.zeros(len(ticks), dtype=np.uint32)

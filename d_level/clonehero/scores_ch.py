@@ -81,7 +81,7 @@ def parse_bytes(data):
 
     if pos != len(data):
         raise ScoreFormatError(f"{len(data) - pos} bytes left over after {count} songs")
-    return score_model.ScoreFile(header=header, songs=tuple(songs), source=sys.modules[__name__])
+    return score_model.ScoreFile(songs=tuple(songs), source=sys.modules[__name__])
 
 def lookup_entry(song, e):
     return {"score": e.score, "stars": e.stars, "pct": e.percent, "fc": e.fc, "plays": song.plays, "speed": e.speed,
