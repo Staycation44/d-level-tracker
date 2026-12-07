@@ -24,6 +24,7 @@ Songs that failed to parse are listed as 'unparsed' with their checksums, since 
 
 import concurrent.futures
 import csv
+import functools
 import hashlib
 import os
 import pathlib
@@ -67,6 +68,14 @@ WARNING_KINDS = frozenset({
     'MidiRepaired', 'LegacyStarPower',                     # read, with a note on how
 })
 
+# folder -> its resolved path, each folder resolved once per build
+@functools.lru_cache(maxsize=None)
+def _resolved_dir(folder):
+    return str(pathlib.Path(folder).resolve())
+
+# notes file -> its song folder, resolved
+def _folder(notes_file):
+    return _resolved_dir(str(pathlib.Path(notes_file).parent))
 
 # 'found_at' maps each song folder / container file
 def scan_library(roots):
@@ -110,7 +119,8 @@ def scan_library(roots):
                     found(rb3con_files[-1])
 
     for dirpath in ini_dirs | note_dirs:
-        found(dirpath)
+        # resolved once here and cached
+        found_at.setdefault(_resolved_dir(str(pathlib.Path(dirpath))), str(dirpath))
 
     return {
         'ini': ini_files,
@@ -124,7 +134,6 @@ def scan_library(roots):
         'found_at': found_at,
     }
 
-
 # song_path
 def found_at_for(scan, song_path):
     return scan['found_at'].get(str(song_path).split('::', 1)[0], str(song_path))
@@ -134,10 +143,10 @@ def build_note_index(scan, errors):
     mid_streams = mid_parser.mid_loop(scan['mid'], errors)
 
     # keyed the same way the parsers key song_path
-    mid_dirs = {str(pathlib.Path(f).parent.resolve()) for f in scan['mid']}
+    mid_dirs = {_folder(f) for f in scan['mid']}
     charts_to_parse = []
     for chart_file in scan['chart']:
-        folder = str(pathlib.Path(chart_file).parent.resolve())
+        folder = _folder(chart_file)
         if folder in mid_streams:
             errors.append((str(chart_file), 'MultipleChart',
                            "folder also has notes.mid - notes.mid used, notes.chart ignored"))
@@ -173,12 +182,12 @@ def notes_checksums(scan, errors=None):
     with concurrent.futures.ThreadPoolExecutor(max_workers=HASH_WORKERS) as threads:
         results = threads.map(_hash_notes, [notes_file for _kind, notes_file in files])
         for (kind, notes_file), (sums, exc) in zip(files, tqdm.tqdm(results, total=len(files), desc="Hashing notes",
-                                                                    unit="file", leave=False, disable=None)):
+                                                                    unit="file", leave=False)):
             if exc is not None:
                 if errors is not None:
                     errors.append((str(notes_file), 'ChecksumError', str(exc) or repr(exc)))
                 continue
-            folder = str(pathlib.Path(notes_file).parent.resolve())
+            folder = _folder(notes_file)
             # MD5 for CH / SHA1 for YARG
             checksums.setdefault(folder, {})[f'notes.{kind}'] = sums[0]
             checksums[folder][f'sha1:notes.{kind}'] = sums[1]
@@ -236,7 +245,7 @@ def skip_duplicate_folders(scan, ini_rows, errors):
     checksums = notes_checksums(scan, errors)
     files_by_folder = {}
     for notes_file in scan['mid'] + scan['chart']:
-        files_by_folder.setdefault(str(pathlib.Path(notes_file).parent.resolve()), []).append(notes_file)
+        files_by_folder.setdefault(_folder(notes_file), []).append(notes_file)
 
     candidates = []
     for folder, files in files_by_folder.items():
@@ -253,7 +262,7 @@ def skip_duplicate_folders(scan, ini_rows, errors):
               for kept, others in groups.items()}
 
     def keep(notes_file):
-        return str(pathlib.Path(notes_file).parent.resolve()) not in dropped
+        return _folder(notes_file) not in dropped
 
     scan['mid'] = [f for f in scan['mid'] if keep(f)]
     scan['chart'] = [f for f in scan['chart'] if keep(f)]
@@ -294,11 +303,15 @@ def skip_duplicate_songs(scan, songs, unparsed, copies):
 
 # every parser loop in the build shares one process pool
 def build_cache(roots, errors_path=None):
-    with pool.shared():
+    with pool.shared() as executor:
+        # start the worker processes now
+        for _ in range(os.cpu_count() or 1):
+            executor.submit(int)
         return _build_cache(roots, errors_path)
 
 
 def _build_cache(roots, errors_path=None):
+    _resolved_dir.cache_clear()     # folders may have moved since the last build in this process
     roots = library_walk.library_roots(roots)
     missing = [root for root in roots if not root.is_dir()]
     if missing:

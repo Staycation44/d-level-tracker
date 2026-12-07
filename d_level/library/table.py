@@ -34,6 +34,7 @@ import os
 import pathlib
 
 import pandas as pd
+import tqdm
 
 from d_level.clonehero import scoring_ch
 from d_level.config import PATHS
@@ -141,6 +142,11 @@ def workers():
     return max((os.cpu_count() or 2) - 1, 1)
 
 
+# progress bar
+def _progress(items, total, desc, unit="song"):
+    return tqdm.tqdm(items, total=total, desc=desc, unit=unit, leave=False, disable=None)
+
+
 # ----------
 # identity
 # ----------
@@ -220,13 +226,17 @@ def chart_parts(songs, n_workers=1):
             slim = {k: song[k] for k in SONG_KEYS if k in song}
             slim["lead"] = {lvl: charted[lvl] for lvl in wanted}
             jobs.append((song_path, slim, wanted))
+
+    def scored(results):
+        return dict(_progress(results, len(jobs), "Chart scores"))
+
     if n_workers <= 1 or len(jobs) < PARALLEL_MIN:
-        return dict(map(_song_parts, jobs))
+        return scored(map(_song_parts, jobs))
     chunk = max(1, len(jobs) // (n_workers * 8))
     if pool.current() is not None:
-        return dict(pool.current().map(_song_parts, jobs, chunksize=chunk))
+        return scored(pool.current().map(_song_parts, jobs, chunksize=chunk))
     with concurrent.futures.ProcessPoolExecutor(max_workers=n_workers) as executor:
-        return dict(executor.map(_song_parts, jobs, chunksize=chunk))
+        return scored(executor.map(_song_parts, jobs, chunksize=chunk))
 
 
 # --------------------
@@ -282,7 +292,8 @@ def analyze(built, cache_entry, n_workers=1):
     rows, flags = [], []
     seen_md5 = {}
 
-    for song_path, song in sorted(built["songs"].items()):
+    songs = sorted(built["songs"].items())
+    for song_path, song in _progress(songs, len(songs), "Chart difficulty"):
         md5, md5_alt = md5_pair(song)
         sha1, sha1_alt = sha1_pair(song)
         flags.extend(copy_settings_flags(song_path, song, md5))
