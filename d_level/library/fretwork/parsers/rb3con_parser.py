@@ -15,9 +15,11 @@ Lead guitar is read by mid_parser exactly as a notes.mid (RB3's track names are 
 
 Additions for the tracker:
     checksums    MD5 / 'sha1:'-prefixed SHA-1 of the song's .mid, under 'notes.mid' like a song folder
-                 YARG keys CON scores on the SHA-1 of the main midi (plus any update / upgrade midi, ignored here)
+                 YARG keys CON scores on the SHA-1 of the main midi plus any update / upgrade midi
     container    'rb3con', so the library table can mark the song as YARG only (Clone Hero doesn't load CONs)
     failed       songs.dta rows of songs that failed inside a package that opened, for unanalyzed.csv
+    SongId       the numeric (song_id N), or an update
+    con_index    a package's song names and packed upgrades
 """
 
 import hashlib
@@ -25,7 +27,7 @@ import os
 import pathlib
 import struct
 
-from d_level.library.fretwork.parsers import dta, ini_parser, mid_parser, pool
+from d_level.library.fretwork.parsers import dta, ini_parser, mid_parser, pool, rb_mods
 
 CONTAINER = 'rb3con'
 
@@ -222,6 +224,59 @@ class _Stfs:
     def read_file(self, entry):
         return self._read_chain(entry.firstblock, entry.size)
 
+    # a file by its path inside the package
+    def find(self, inner):
+        wanted = inner.lower()
+        return next((e for p, e in self.paths.items() if p.lower() == wanted and not e.isdirectory), None)
+
+
+# one file out of a package
+def read_inner(path, inner):
+    stfs = _Stfs(path)
+    try:
+        entry = stfs.find(inner)
+        if entry is None:
+            raise Rb3ConError(f"{path}: no {inner} in package")
+        return stfs.read_file(entry)
+    finally:
+        stfs.close()
+
+
+def _songs_dta(stfs):
+    return next((e for p, e in stfs.paths.items() if p.lower().endswith('songs.dta') and not e.isdirectory), None)
+
+
+def con_index(path):
+    path = str(pathlib.Path(path).resolve())
+    stfs = _Stfs(path)
+    try:
+        dta_entry = _songs_dta(stfs)
+        names = None
+        if dta_entry is not None:
+            names = [entry[0] for entry in dta.song_entries(dta.parse(stfs.read_file(dta_entry).decode('latin1')))]
+        upgrades = {}
+        upgrades_dta = rb_mods.packed_upgrades_dta(stfs.paths)
+        if upgrades_dta is not None:
+            text = stfs.read_file(stfs.paths[upgrades_dta]).decode('latin1')
+            upgrades = rb_mods.packed_upgrades(stfs.paths, text)
+        return {'songs': names, 'upgrades': upgrades}
+    finally:
+        stfs.close()
+
+
+def _con_index_worker(file):
+    try:
+        return con_index(file), None
+    except Exception as exc:
+        return None, pool.error_row(file, exc)
+
+# packages -> {package path: con_index or None (couldn't be opened)}
+def con_index_loop(files, max_workers=None):
+    files = [str(pathlib.Path(f).resolve()) for f in files]
+    return {file: result for file, (result, _error)
+            in zip(files, pool.run_parallel(_con_index_worker, files, "Indexing rb3con", "file", max_workers,
+                                            chunksize=1))}
+
 
 # --------------------
 # Song-level parsing
@@ -230,28 +285,42 @@ class _Stfs:
 def midi_checksums(mid_bytes):
     return {'notes.mid': hashlib.md5(mid_bytes).hexdigest(), 'sha1:notes.mid': hashlib.sha1(mid_bytes).hexdigest()}
 
-
-def _meta_row(song_entry, song_path):
+# the metadata row, with SongId
+def _meta_row(song_entry, song_path, mods=None):
     pairs = dta.song_pairs(song_entry)
     pairs.setdefault('name', song_path.rsplit('::', 1)[-1])
-    return ini_parser.ini_metadata_from_pairs(pairs, song_path)
+    row = ini_parser.ini_metadata_from_pairs(pairs, song_path)
+    row['SongId'] = (mods.song_id if mods is not None and mods.song_id else None) or dta.song_id(song_entry)
+    return row
 
 
-def _rb3con_song(stfs, song_id, song_entry, folder_path):
+def _song_folder(song_entry):
+    song = dta.find(song_entry, 'song')
+    name = dta.find_text(song, 'name') if song else None
+    parts = str(name or '').replace('\\', '/').strip('/').split('/')
+    if len(parts) >= 3 and parts[0].lower() == 'songs':
+        return parts[1], parts[-1] + '.mid'
+    return None, None
+
+# the .mid from songs.dta, otherwise the folder's first .mid
+def _rb3con_song(stfs, song_id, song_entry, folder_path, mods=None, mid_name=None):
     song_path = f"{stfs.path}::{song_id}"
-    meta_row = _meta_row(song_entry, song_path)
+    meta_row = _meta_row(song_entry, song_path, mods)
 
-    mid_entry = next(
-        (e for path, e in stfs.paths.items()
-         if path.startswith(folder_path + '/') and path.lower().endswith('.mid') and not e.isdirectory),
-        None)
+    in_folder = [(path, e) for path, e in stfs.paths.items()
+                 if path.startswith(folder_path + '/') and path.lower().endswith('.mid') and not e.isdirectory]
+    mid_entry = next((e for path, e in in_folder if mid_name and path.lower() == f"{folder_path}/{mid_name}".lower()),
+                     None) or next((e for _, e in in_folder), None)
     if mid_entry is None:
         raise Rb3ConError(f"{song_path}: no .mid file found under {folder_path}")
 
     mid_bytes = stfs.read_file(mid_entry)
-    note_stream = mid_parser.mid_notes_from_bytes(mid_bytes, song_path, warn_label=f"{song_path}!{mid_entry.name}")
-    note_stream['checksums'] = midi_checksums(mid_bytes)
+    overlays = rb_mods.load(mods)
+    note_stream = mid_parser.mid_notes_from_bytes(mid_bytes, song_path, warn_label=f"{song_path}!{mid_entry.name}",
+                                                  overlays=overlays)
+    note_stream['checksums'] = midi_checksums(rb_mods.keyed_bytes(mid_bytes, overlays))
     note_stream['container'] = CONTAINER
+    note_stream['rb_mods'] = mods.labels() if mods is not None else []
     return meta_row, note_stream
 
 
@@ -259,38 +328,43 @@ def _rb3con_song(stfs, song_id, song_entry, folder_path):
 #   songs        [(meta_row, note_stream)]
 #   song_errors  (song_path, error, message) for songs that failed on their own
 #   failed       {song_path: meta_row} for those songs, so they still get an unanalyzed row
-def rb3con_songs(path):
+#   mods:        {shortname: rb_mods.Mods} for this package's songs
+def rb3con_songs(path, mods=None):
     path = str(pathlib.Path(path).resolve())
+    mods = mods or {}
     stfs = _Stfs(path)
     try:
-        dta_entry = next(
-            (e for p, e in stfs.paths.items() if p.lower().endswith('songs.dta') and not e.isdirectory),
-            None)
+        dta_entry = _songs_dta(stfs)
         if dta_entry is None:
             raise Rb3ConError(f"{path}: no songs.dta found in package")
         dta_text = stfs.read_file(dta_entry).decode('latin1')
         dta_songs = {entry[0]: entry for entry in dta.song_entries(dta.parse(dta_text))}
 
         song_folders = {
-            p[len('songs/'):].split('/', 1)[0]: f"songs/{p[len('songs/'):].split('/', 1)[0]}"
+            p[len('songs/'):].split('/', 1)[0].lower(): f"songs/{p[len('songs/'):].split('/', 1)[0]}"
             for p, e in stfs.paths.items()
             if e.isdirectory and p.lower().startswith('songs/') and p.count('/') == 1 and p != 'songs'
         }
 
         songs, song_errors, failed = [], [], {}
         matched = 0
-        for song_id, folder_path in song_folders.items():
-            song_entry = dta_songs.get(song_id)
-            if song_entry is None:
+        for song_id, song_entry in dta_songs.items():
+            folder, mid_name = _song_folder(song_entry)
+            folder_path = song_folders.get((folder or song_id).lower()) or song_folders.get(song_id.lower())
+            if folder_path is None:
+                if dta.find(song_entry, 'song') is not None:
+                    song_errors.append(pool.error_row(
+                        f"{path}::{song_id}",
+                        Rb3ConError(f"no song folder for {song_id} (songs/{folder or song_id}/ isn't in the package)")))
                 continue
             matched += 1
             try:
-                songs.append(_rb3con_song(stfs, song_id, song_entry, folder_path))
+                songs.append(_rb3con_song(stfs, song_id, song_entry, folder_path, mods.get(song_id), mid_name))
             except Exception as exc:
                 song_path = f"{path}::{song_id}"
                 song_errors.append(pool.error_row(song_path, exc))
                 try:
-                    failed[song_path] = _meta_row(song_entry, song_path)
+                    failed[song_path] = _meta_row(song_entry, song_path, mods.get(song_id))
                 except Exception:
                     pass
 
@@ -305,9 +379,10 @@ def rb3con_songs(path):
 # Search loop - parallel, one package per task
 # -----------
 
-def _rb3con_worker(file):
+def _rb3con_worker(task):
+    file, mods = task
     try:
-        return rb3con_songs(file), None
+        return rb3con_songs(file, mods), None
     except Exception as exc:
         return None, pool.error_row(file, exc)
 
@@ -315,11 +390,15 @@ def _rb3con_worker(file):
 # packages -> (ini_rows, note_index, failed_songs, failed_packages)
 #   failed_songs     {song_path: meta_row} songs that failed inside a package that opened
 #   failed_packages  [package path] packages that couldn't be opened or read at all
-def rb3con_loop(files, errors=None, max_workers=None):
+#   mods_by_file:    {package path: {shortname: rb_mods.Mods}} for the songs that have overlays
+def rb3con_loop(files, errors=None, max_workers=None, mods_by_file=None):
     errors = errors if errors is not None else []
     files = list(files)
+    mods_by_file = mods_by_file or {}
+    tasks = [(file, mods_by_file.get(str(pathlib.Path(file).resolve()))) for file in files]
     ini_rows, note_index, failed_songs, failed_packages = {}, {}, {}, []
-    for file, (result, error) in zip(files, pool.run_parallel(_rb3con_worker, files, "Parsing rb3con", "file", max_workers)):
+    for file, (result, error) in zip(files, pool.run_parallel(_rb3con_worker, tasks, "Parsing rb3con", "file",
+                                                                max_workers, chunksize=1)):
         if result is None:
             errors.append(error)
             failed_packages.append(str(pathlib.Path(file).resolve()))

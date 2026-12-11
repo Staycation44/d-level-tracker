@@ -37,6 +37,8 @@ ORANGE = 'D08A3E'
 RED = 'C0605C'
 LEVEL_COLORS = {'easy': GREEN, 'medium': BLUE, 'hard': ORANGE, 'expert': RED}
 VIOLET = '9B7BEA'
+PINK = 'E07BB0'
+PINK_TINT = '47283A'
 TEAL = '3FB8AF'
 CHARTS_BLUE = '3D6FB8'
 GRAY = '6B7280'
@@ -69,6 +71,7 @@ RANKS = [GOLD, GREEN, BLUE, VIOLET, ORANGE, RED]
 STAR_COLORS = {
     'clonehero': {7: RANKS[0], 6: RANKS[1], 5: RANKS[2], 4: RANKS[3], 3: RANKS[4], 2: RANKS[5], 1: GRAY, 0: GRAY},
     'yarg': {6: RANKS[0], 5: RANKS[1], 4: RANKS[2], 3: RANKS[3], 2: RANKS[4], 1: RANKS[5], 0: GRAY},     # 6 = Gold
+    'rb3': {6: RANKS[0], 5: RANKS[1], 4: RANKS[2], 3: RANKS[3], 2: RANKS[4], 1: RANKS[5], 0: GRAY},      # 6 = Gold
 }
 UNPLAYED_COLOR = SLATE
 PLAYED_COLOR = BLUE

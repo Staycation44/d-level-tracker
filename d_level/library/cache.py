@@ -14,7 +14,7 @@ working/state.json records the cache, and is what decides whether to rebuild:
     search_paths    the song folders read, in order
     cache_version   version when built, any other version triggers a rebuild
     fingerprints    per song folder: the relative path, size and modified time of the files that make songs
-                    (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages),
+                    (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages,
                     read from the folder listing and one stat each - no file is ever opened
     table           {"cache_sha256", "version"}: the cache and table version library.csv was analyzed from
                     (written by table.run, cleared by a rebuild)
@@ -46,10 +46,12 @@ from d_level.library.fretwork.parsers import rb3con_parser
 #   6  song.ini sustain_cutoff_threshold fix
 #   7  Rock Band song formats, note times stored as float32 (cache size reduction)
 #   8  autodetection update
-#   9  other inst SP markers (other_sp) for YARG's new star cutoffs
-CACHE_VERSION = 9
+#   9  other parts' Star Power (other_sp) for YARG's SP-presence star cutoffs
+#  10  Rock Band: songs_updates / songs_upgrades MIDIs laid over the songs
+CACHE_VERSION = 10
 
-NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta"}  # the files the build reads, for fingerprint
+# the files the build reads, for fingerprint (update / upgrade MIDIs are .mid)
+NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta", "songs_updates.dta", "upgrades.dta"}
 EXTS = {".sng", ".mid"}
 SUFFIXES = (".mid.edat",)       # PS3 PKG midis in extracted packs (dta_parser reads them)
 CON_EXTS = {""}                 # unnamed CON packages have no extension: counted by size
@@ -64,6 +66,10 @@ class BuildError(LevelError):
 
 class UnknownCacheError(LevelError):
     """A cache file whose hash this tool did not record."""
+
+
+class LockedCacheError(LevelError):
+    """The cache is locked, but this version can't read it."""
 
 
 # -----------------
@@ -175,6 +181,20 @@ def needs_build(library, roots, paths=PATHS):
         delta = current["songs"] - sum(f["songs"] for f in before.values() if f)
         return "library changed" + (f", {delta:+,d} songs" if delta else ""), current
     return "", current
+
+
+# locked cache rebuild required message
+def locked_reason(library, paths=PATHS, setting="CACHE_LOCK"):
+    entry = recorded(library, paths)
+    if entry is None or "sha256" not in entry:
+        return "no song cache yet"
+    if not paths.cache(library).is_file():
+        return "the song cache file is missing"
+    if entry.get("cache_version") != CACHE_VERSION:
+        raise LockedCacheError(f"The song cache is locked ({setting} in settings.py), but it was built by another "
+                               f"version (cache v{entry.get('cache_version')}, this version reads v{CACHE_VERSION}).\n"
+                               f"Rebuild it once: run with --rebuild (the lock stays on), or set {setting} = False")
+    return ""
 
 
 # ---------------

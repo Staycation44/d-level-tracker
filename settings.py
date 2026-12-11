@@ -4,6 +4,7 @@ UPDATING THE REPORT
 Clone Hero and YARG are separate updates, each with its own report:
     update_ch.bat     OR   python -m d_level ch       =>    reports/ch_report.xlsx
     update_yarg.bat   OR   python -m d_level yarg     =>    reports/yarg_<profile>_report.xlsx
+    update_rb3.bat    OR   python -m d_level rb3      =>    reports/rb3_report.xlsx
 
 Nothing is required (unless you have a portable or non-standard install):
 the library pulls song folders you've added in Clone Hero and YARG, read from each game's settings,
@@ -18,6 +19,9 @@ Both updates share one song cache - each report covers the songs in that game's 
 
 # which games to scan: "both" (Clone Hero + YARG), "ch", or "yarg"
 LIBRARY_GAMES = "both"
+
+# True = lock the song cache / False = allow updates
+CACHE_LOCK = False
 
 
 # -----------
@@ -55,6 +59,29 @@ YARG_BUILD = "auto"
 # (the folder holding settings.json and scores\ - YARG's "Open Persistent Data Path" button opens it)
 # None = the standard places (launcher nightly / release, or a portable download)
 YARG_DATA_PATH = None
+
+
+# -------------
+# Rock Band 3
+# -------------
+# Your Rock Band 3 save, in quotes (r"..." keeps the backslashes):
+# Each run reads the save only when it has changed, and keeps its results in snapshots/rb3/ as your history
+RB3_SAVE_PATH = None
+
+# The charts the reference table rates songs by: "rb3dx" (Rock Band 3 Deluxe) or "vanilla" (Rock Band 3 as shipped)
+# Songs in your own library (CONs or songs.dta packs in your Clone Hero / YARG song folders) are rated from your copy
+RB3_VARIANT = "rb3dx"
+
+
+# -------
+# REPORT
+# -------
+
+# What the report rates you by (see D_LEVEL.md for both):
+#   "both"     D level and dd (similar to osu's pp)
+#   "d_level"  D level only
+#   "dd"       dd only
+RATING = "both"
 
 
 # ========================================================================

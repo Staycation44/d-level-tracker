@@ -10,11 +10,13 @@ A folder with both notes.mid and notes.chart uses the midi, with the chart as a 
 Rock Band songs (YARG only, Clone Hero doesn't load them):
 - RB3 CON packages (rb3con_parser): found by STFS magic
 - extracted CONs/PKGs (dta_parser): a songs.dta in a folder named songs, with a folder + .mid/mid.edat per song
-  update / upgrade midis (songs_updates, songs_upgrades) aren't read, so YARG keys an updated song differently
+- update / upgrade midis (rb_mods): songs_updates and songs_upgrades folders anywhere in the song folders, 
+  and songs_upgrades inside CONs, laid over the songs they name before they're read
 
 Additions to each cached song:
 - checksums (MD5 for Clone Hero, 'sha1:'-prefixed SHA-1 for YARG)
 - container ('rb3con' / 'rbdta' for Rock Band songs, None for song folders and .sng),
+- Rock Band songs: SongId in meta (the numeric song_id RB3 keys scores on), rb_mods (['update', 'upgrade'] laid over)
 - chart_settings (resolution and the song.ini sustain cutoff), timing,
 - per lead guitar level the score data (ticks, sustains, Star Power, solos, Big Rock Endings)
 - other_sp: YARG's unison check
@@ -39,6 +41,7 @@ from d_level.library.fretwork.parsers import (
     mid_parser,
     pool,
     rb3con_parser,
+    rb_mods,
     sng_parser,
 )
 
@@ -80,6 +83,7 @@ def _folder(notes_file):
 # 'found_at' maps each song folder / container file
 def scan_library(roots):
     ini_files, chart_files, mid_files, sng_files, rb3con_files, dta_files = [], [], [], [], [], []
+    update_dirs, upgrade_dirs = [], []
     unsupported = {ext: 0 for ext in UNSUPPORTED_EXTS}
     ini_dirs, note_dirs = set(), set()
     found_at = {}
@@ -87,7 +91,14 @@ def scan_library(roots):
     def found(path):
         found_at.setdefault(str(pathlib.Path(path).resolve()), str(path))
 
-    for dirpath, _dirnames, filenames in library_walk.walk_library(roots):
+    # the bar counts folders, so a big library shows it's moving
+    walk = tqdm.tqdm(library_walk.walk_library(roots), desc="Scanning library", unit=" folders", leave=False,
+                     disable=None)
+    for dirpath, _dirnames, filenames in walk:
+        if rb_mods.is_updates_dir(dirpath, filenames):
+            update_dirs.append(pathlib.Path(dirpath))
+        elif rb_mods.is_upgrades_dir(dirpath, filenames):
+            upgrade_dirs.append(pathlib.Path(dirpath))
         for name in filenames:
             if name.startswith('.'):        # .DS_Store, ._ AppleDouble copies: never a song file
                 continue
@@ -118,7 +129,9 @@ def scan_library(roots):
                     rb3con_files.append(pathlib.Path(dirpath, name))
                     found(rb3con_files[-1])
 
-    for dirpath in ini_dirs | note_dirs:
+    song_dirs = ini_dirs | note_dirs
+    for dirpath in tqdm.tqdm(song_dirs, total=len(song_dirs), desc="Resolving song folders", unit=" folders",
+                             leave=False, disable=None):
         # resolved once here and cached
         found_at.setdefault(_resolved_dir(str(pathlib.Path(dirpath))), str(dirpath))
 
@@ -129,6 +142,8 @@ def scan_library(roots):
         'sng': sng_files,
         'rb3con': rb3con_files,
         'dta': dta_files,
+        'updates': update_dirs,
+        'upgrades': upgrade_dirs,
         'no_ini_folders': len(note_dirs - ini_dirs),
         'unsupported': unsupported,
         'found_at': found_at,
@@ -195,7 +210,29 @@ def notes_checksums(scan, errors=None):
 
 
 def _meta(row):
-    return {k: row[k] for k in META_KEYS} | {'Difficulty': row['Difficulty']}
+    meta = {k: row[k] for k in META_KEYS} | {'Difficulty': row['Difficulty']}
+    if row.get('SongId') is not None:
+        meta['SongId'] = row['SongId']
+    return meta
+
+
+# the Rock Band overlays before any song is read -> (mods {shortname: Mods}, mods by CON, CON packages to parse)
+# a CON with packed upgrades and no songs.dta is an upgrade pack, not a song package
+def rb_overlays(scan, errors):
+    index = rb3con_parser.con_index_loop(scan['rb3con']) if scan['rb3con'] else {}
+    con_upgrades = {con: found['upgrades'] for con, found in index.items() if found and found['upgrades']}
+    mods, _errors = rb_mods.collect(scan['updates'], scan['upgrades'], con_upgrades, errors)
+    by_file, packages = {}, []
+    for con in scan['rb3con']:
+        found = index.get(str(pathlib.Path(con).resolve()))
+        if found is not None and found['songs'] is None and found['upgrades']:
+            continue
+        packages.append(con)
+        if found is not None and found['songs']:
+            mine = {name: mods[name] for name in found['songs'] if name in mods}
+            if mine:
+                by_file[str(pathlib.Path(con).resolve())] = mine
+    return mods, by_file, packages
 
 
 def _settings(row):
@@ -336,8 +373,10 @@ def _build_cache(roots, errors_path=None):
         scan['sng'], errors)
     ini_rows.update(sng_ini_rows)
 
-    rb3con_rows, rb3con_streams, rb3con_failed, rb3con_bad = rb3con_parser.rb3con_loop(scan['rb3con'], errors)
-    dta_rows, dta_streams, dta_failed, dta_bad = dta_parser.dta_loop(scan['dta'], errors)
+    mods, mods_by_con, con_packages = rb_overlays(scan, errors)
+    rb3con_rows, rb3con_streams, rb3con_failed, rb3con_bad = rb3con_parser.rb3con_loop(con_packages, errors,
+                                                                                    mods_by_file=mods_by_con)
+    dta_rows, dta_streams, dta_failed, dta_bad = dta_parser.dta_loop(scan['dta'], errors, mods=mods)
     ini_rows.update(rb3con_rows)
     ini_rows.update(dta_rows)
 
@@ -385,6 +424,8 @@ def _build_cache(roots, errors_path=None):
             'other_sp': stream.get('other_sp') or [],
             'settings': _settings(ini_row),
         }
+        if stream.get('rb_mods'):
+            songs[song_path]['rb_mods'] = stream['rb_mods']
 
     for sng_file in scan['sng']:
         song_path = str(pathlib.Path(sng_file).resolve())
@@ -450,6 +491,14 @@ def _build_cache(roots, errors_path=None):
         print(f"    rb3con count          {len(scan['rb3con'])} ({len(rb3con_rows)} songs)")
     if scan['dta']:
         print(f"    songs.dta count       {len(scan['dta'])} ({len(dta_rows)} songs)")
+    if mods:
+        merged = [song.get('rb_mods') or [] for song in songs.values()]
+        print(f"    RB updates applied    {sum('update' in m for m in merged)}"
+              f" ({len(scan['updates'])} songs_updates folder{'s' if len(scan['updates']) != 1 else ''})")
+        print(f"    RB upgrades applied   {sum('upgrade' in m for m in merged)}")
+    skipped_upgrade_packs = len(scan['rb3con']) - len(con_packages)
+    if skipped_upgrade_packs:
+        print(f"    Upgrade-only CONs     {skipped_upgrade_packs}")
     if scan['no_ini_folders']:
         print(f"    Chart/mid, no ini     {scan['no_ini_folders']}")
     for ext, count in scan['unsupported'].items():

@@ -10,6 +10,8 @@ other outputs:
 Columns
     identity     song_path, md5, md5_alt, sha1, sha1_alt, level
     metadata     title, artist, charter, release
+                 rb_song_id: a Rock Band song's numeric song_id (an update's when it has one), the key RB3 saves
+                 scores under - blank for other songs and for a symbol song_id
     chart        note_count, duration_s, sp_phrases
     difficulty   D (fretwork formula calc)
     position     song_tier (Expert CalcTier)
@@ -17,6 +19,8 @@ Columns
     YARG         yarg_note_count (excl BRE notes), yarg_base_score, yarg_fc_no_sp, yarg_solo_bonus_max,
                  yarg_sp_presence (unison / sp / none: scales the star cutoffs on builds that do),
                  yarg_score_1-5, yarg_score_gold (unscaled cutoffs)
+    Rock Band 3  rb3_base_score, rb3_fc_no_sp, rb3_bonus_max: Rock Band songs (an rb_song_id) only, blank otherwise;
+                 the RB3 report works the star cutoffs out from them (rb3/scoring_rb3.py)
     provenance   cache_sha256
     games        the games that load the song: 'ch yarg', or 'yarg' (rb3con, extracted packs)
     copies       found_at (where the walk found the song), copy_keys (D5s and SHA-1s)
@@ -43,12 +47,15 @@ from d_level.levels import LEVELS
 from d_level.library import cache
 from d_level.library.fretwork.formulas import fret_density, fret_formula
 from d_level.library.fretwork.parsers import pool
+from d_level.rb3 import scoring_rb3
 from d_level.yarg import scoring_yarg
 
 # Table version history:
 # 1     increment for new scoring rules as needed (expecting gold star thresholds for YARG)
 # 2     YARG: float32 cutoffs, yarg_solo_bonus_max + yarg_sp_presence for SP-scaled cutoffs (knew it was coming)
-TABLE_VERSION = 2
+# 3     rb_song_id (library and unanalyzed)
+# 4     RB3 scoring: rb3_base_score, rb3_fc_no_sp, rb3_bonus_max for Rock Band songs
+TABLE_VERSION = 4
 
 PARALLEL_MIN = 40
 
@@ -59,11 +66,13 @@ CH_COLS = ("clonehero_base_score", "clonehero_score_3", "clonehero_score_4", "cl
 YARG_COLS = ("yarg_note_count", "yarg_base_score", "yarg_fc_no_sp", "yarg_solo_bonus_max", "yarg_sp_presence",
              "yarg_score_1", "yarg_score_2", "yarg_score_3", "yarg_score_4", "yarg_score_5", "yarg_score_gold")
 
-SCORE_COLS = ("sp_phrases", *CH_COLS, *YARG_COLS)
+RB3_COLS = ("rb3_base_score", "rb3_fc_no_sp", "rb3_bonus_max")
+
+SCORE_COLS = ("sp_phrases", *CH_COLS, *YARG_COLS, *RB3_COLS)
 
 SHARED_COLS = [
     "song_path", "md5", "md5_alt", "sha1", "sha1_alt", "level",
-    "title", "artist", "charter", "release",
+    "title", "artist", "charter", "release", "rb_song_id",
     "note_count", "duration_s",
     "D",
     "song_tier",
@@ -75,7 +84,8 @@ SHARED_COLS = [
 
 FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
 UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt",
-               "title", "artist", "charter", "reason", "error", "message", "games", "found_at", "copy_keys"]
+               "title", "artist", "charter", "rb_song_id", "reason", "error", "message", "games", "found_at",
+               "copy_keys"]
 
 # the games that load a song
 ALL_GAMES = "ch yarg"
@@ -182,13 +192,15 @@ def chart_metrics(entry):
 # scoring
 # --------
 
-# CH / YARG scoring parts
+# CH / YARG scoring parts, and RB3's for a Rock Band song (one with a song id)
 def score_columns(entry, song):
     if "ticks" not in entry or not song.get("timing"):
         return {c: None for c in SCORE_COLS}
     args = (entry, song["timing"], song["source_format"], song.get("chart_settings"))
     facts = {**scoring_ch.chart_score(*args), **scoring_yarg.chart_score(*args, other_sp=song.get("other_sp"))}
-    return {c: facts[c] for c in SCORE_COLS}
+    if song.get("rb3"):
+        facts.update(scoring_rb3.chart_score(entry, song["timing"]))
+    return {c: facts.get(c) for c in SCORE_COLS}
 
 
 # copies whose song.ini scoring settings differ from the kept song's -> flag rows (scored with the kept song's)
@@ -225,6 +237,7 @@ def chart_parts(songs, n_workers=1):
         if wanted:
             slim = {k: song[k] for k in SONG_KEYS if k in song}
             slim["lead"] = {lvl: charted[lvl] for lvl in wanted}
+            slim["rb3"] = (song.get("meta") or {}).get("SongId") is not None
             jobs.append((song_path, slim, wanted))
 
     def scored(results):
@@ -264,6 +277,7 @@ def unanalyzed(built, analyzed_paths):
         return {"song_path": song_path, "level": level,
                 "md5": md5s[0], "md5_alt": md5s[1], "sha1": sha1s[0], "sha1_alt": sha1s[1],
                 "title": meta.get("Name"), "artist": meta.get("Artist"), "charter": meta.get("Charter"),
+                "rb_song_id": meta.get("SongId"),
                 "reason": reason, "error": error, "message": message, "games": games_for(song),
                 "found_at": found_at_text(song), "copy_keys": copy_keys(song, (*md5s, *sha1s))}
 
@@ -323,7 +337,7 @@ def analyze(built, cache_entry, n_workers=1):
                 "md5": md5, "md5_alt": md5_alt, "sha1": sha1, "sha1_alt": sha1_alt,
                 "level": level,
                 "title": meta.get("Name"), "artist": meta.get("Artist"), "charter": meta.get("Charter"),
-                "release": meta.get("Release"),
+                "release": meta.get("Release"), "rb_song_id": meta.get("SongId"),
                 "note_count": metrics["NoteCount"],
                 "duration_s": metrics["DurationS"],
                 "D": nvcov["D"], "song_tier": tier,
@@ -367,9 +381,9 @@ def _write(path, columns, rows):
 
 def read_library(path):
     df = pd.read_csv(path, dtype={'md5': str, 'md5_alt': str, 'sha1': str, 'sha1_alt': str,
-                                  'release': str, 'title': str, 'artist': str,
+                                  'release': str, 'title': str, 'artist': str, 'rb_song_id': str,
                                   'charter': str, 'games': str, 'found_at': str, 'copy_keys': str})
-    for col in ('title', 'artist', 'charter', 'release', 'found_at', 'copy_keys'):
+    for col in ('title', 'artist', 'charter', 'release', 'rb_song_id', 'found_at', 'copy_keys'):
         if col in df:
             df[col] = df[col].fillna('')
     return df

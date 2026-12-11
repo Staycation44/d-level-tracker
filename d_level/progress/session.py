@@ -47,7 +47,7 @@ def better_in(before, after):
         out.append("Stars up")
     if after["pct"] > before["pct"]:
         out.append("Accuracy up")
-    if after["score"] > before["score"]:
+    if after["score"] is not None and after["score"] > (before["score"] or 0):
         out.append("Score up")
     return out
 

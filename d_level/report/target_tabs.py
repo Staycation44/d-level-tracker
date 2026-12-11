@@ -6,7 +6,7 @@ progress by CalcTier as a chart and table, then every chart still short of it (n
 
 from openpyxl.utils import get_column_letter
 
-from d_level.progress.playlists import LIST_FORMATS
+from d_level.progress.playlists import LEVEL_AT, LIST_FORMATS, PP_GAIN
 from d_level.report.charts_tab import place_chart, tier_bar
 from d_level.report.summary_tab import floor_share
 from d_level.report.theme import (
@@ -24,7 +24,7 @@ from d_level.report.theme import (
 
 TARGET_LIST_COLUMNS = ['Title', 'Artist', 'Charter', 'D', CALCTIER, 'Now', 'Needs']
 TARGET_WIDTHS = {'Title': 40, 'Artist': 24, 'Charter': 18,
-                 'D': 9, CALCTIER: 10, 'Now': 16, 'Needs': 40}
+                 'D': 9, CALCTIER: 12, 'Now': 16, 'Needs': 40}
 TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
 
 NOW_WIDTH = (16, 30) # Now column range
@@ -45,7 +45,7 @@ def sheet_name(name, taken):
     return candidate
 
 
-LIST_WIDTHS = {**TARGET_WIDTHS, 'Expected': 10, 'Gain at Expected': 17,
+LIST_WIDTHS = {**TARGET_WIDTHS, 'Expected': 12, LEVEL_AT: 17, PP_GAIN: 10,
                'Easy result': 16, 'Medium result': 16, 'Hard result': 16}
 
 GROUP_NAMES = {'Met': 'Complete', 'Short': 'Incomplete'}

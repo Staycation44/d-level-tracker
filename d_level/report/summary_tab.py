@@ -1,7 +1,7 @@
 """
 SUMMARY: the report's summary header strip and the tables behind the Charts tab
 
-headline KPIs, Progress, Targets and D level sections
+headline KPIs, Progress, Targets and D Level sections
 """
 
 import math
@@ -125,10 +125,11 @@ def your_d_headline(yd):
     v = None if math.isnan(yd.value) else yd.value
     fmt = f'"≥ "{YOUR_D_DECIMALS}' if yd.floor else YOUR_D_DECIMALS
     tier_fmt = f'"≥ "{TIER_FORMAT}' if yd.floor else TIER_FORMAT
-    return [('D level', v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
-            ('D delta', yd.change, YOUR_D_CHANGE, 'level')]
+    return [('D Level', v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
+            ('D Δ', yd.change, YOUR_D_CHANGE, 'level')]
 
 # Summary header with KPIs
+# each KPI: (label, value, number format, group)
 def write_headline(worksheet, page_title, kpis, caption, warning):
     paint_canvas(worksheet, {'A': 17, 'D': 16}, 12)
     put_label(worksheet, 1, 1, page_title, PAGE_TITLE_FONT)
@@ -138,7 +139,7 @@ def write_headline(worksheet, page_title, kpis, caption, warning):
 
     previous = None
     for offset, (label, value, fmt, group) in enumerate(kpis):
-        tint, accent = HEADLINE_GROUPS[group]
+        tint, accent = HEADLINE_GROUPS.get(group, group)
         head = worksheet.cell(row=4, column=1 + offset, value=label)
         style_header_cell(head, wrap=True)
         head.fill = PatternFill('solid', fgColor=tint)

@@ -9,11 +9,17 @@ changed and writes the report.xlsx, in two passes:
     write_spreadsheet   writes it, one module per tab
 
 Tabs in this order:
-    Charts          Summary header, D level over time, coverage, stars, star and accuracy mix   summary_tab.py, charts_tab.py
-    Session         what changed between the two newest snapshots, and what moved D level       session_tab.py
-    Targets         Expert: CH: 5★ 6★ 7★ FC  / YARG: 5★, Gold, FC, Step-up (below X)          target_tabs.py
-    Playlists       Next up (X only), Below expected                                            target_tabs.py
-    EMHX Detail     every chart at that level joined to its score, hardest D first              detail_tab.py
+    Charts          Summary header, D level & dd over time, coverage, stars, star and accuracy mix    summary_tab.py, charts_tab.py
+    Session         what changed between the two newest snapshots, and what moved D level & pp        session_tab.py
+    Targets         Expert: CH: 5★ 6★ 7★ FC  / YARG, RB3: 5★, Gold, FC, Step-up (below X)            target_tabs.py
+    Playlists       Next up (X only), Below expected, dd gains                                        target_tabs.py
+    Top plays       the pp total and the top 100 plays                                                pp_tab.py
+    EMHX Detail     every chart at that level joined to its score, hardest D first                    detail_tab.py
+
+RATING (settings.py) decides what the report rates you by:
+    "both"      D level and dd side by side, one history chart with two axes
+    "d_level"   no dd (original version)
+    "dd"        no D level numbers, only dd data
 """
 
 import dataclasses
@@ -24,8 +30,8 @@ import pandas as pd
 from d_level import bars, games, score_model
 from d_level.errors import LevelError
 from d_level.levels import LEVELS
-from d_level.progress import join, level_fit, playlists, session, targets
-from d_level.report import charts_tab, detail_tab, session_tab, summary_tab, target_tabs
+from d_level.progress import join, level_fit, playlists, pp, session, targets
+from d_level.report import charts_tab, detail_tab, pp_tab, session_tab, summary_tab, target_tabs
 from d_level.report.detail_tab import report_frames
 from d_level.report.summary_tab import count_passed, fc_count, summary_tables
 from d_level.report.theme import (
@@ -65,6 +71,8 @@ class ReportSummary:
     progress: Progress
     your_d: level_fit.DLevel
     warning: str
+    pp: 'pp.PPReport' = None    # None when dd is off
+    rating: str = "both"        # RATING: "both", "d_level" or "dd"
 
 
 @dataclasses.dataclass
@@ -81,6 +89,12 @@ class ReportData:
     progress: Progress = None       # targets and the session
     playtime: dict = None           # {plays, hours}: CH every instrument & level (no way to split), YARG five-fret guitar only
     details: dict = None            # {level: detail frame}, one per Detail tab, in level order
+    pp: 'pp.PPReport' = None        # performance points, None when dd is off
+    rating: str = "both"            # RATING: "both", "d_level" or "dd"
+
+    @property
+    def show_d(self):
+        return self.rating != "dd"
 
     @property
     def page_title(self):
@@ -93,7 +107,7 @@ class ReportData:
             path=pathlib.Path(path), analyzed=counts["analyzed"], unanalyzable=counts["unanalyzable"],
             songs=counts["songs"], not_in_library=counts["not_in_library"], completed=len(completed),
             fcs=fc_count(completed),
-            progress=self.progress, your_d=self.your_d, warning=self.warning)
+            progress=self.progress, your_d=self.your_d, warning=self.warning, pp=self.pp, rating=self.rating)
 
 # the report's steps, in order (the progress bar's ticks)
 STEPS = ("joining scores", "D level history", "targets and session", "detail tabs",
@@ -102,7 +116,7 @@ STEPS = ("joining scores", "D level history", "targets and session", "detail tab
 
 # the whole shebang
 def compute_report(library, unanalyzed, score_file, level, caption="", warning="", history=None, game=games.CH,
-                   info=None, detail_levels=None, steps=bars.SILENT):
+                   info=None, detail_levels=None, steps=bars.SILENT, rating="both"):
     history = history or score_model.History()
     joins = {lvl: join.join_scope(library, unanalyzed, score_file, lvl) for lvl in LEVELS}
     j = joins[level]
@@ -110,9 +124,10 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
 
     warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(history.skipped)) if w)
     yd = level_fit.report_parts(joins, score_file, level, history, steps.each)
+    points = pp.report(joins, score_file, history) if rating != "d_level" else None
     steps.next()
 
-    found = playlists.all_targets(score_file, j, history, game, joins, yd)
+    found = playlists.all_targets(score_file, j, history, game, joins, yd, rating, points)
     progress = Progress(list(found.results),
                         session.latest([joins[lvl] for lvl in LEVELS], history, game),
                         {(path, level.title()): ", ".join(names) for path, names in found.newly.items()})
@@ -122,12 +137,16 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
     details = {other: report_frames(joins[other], game, yd)
                for other in sorted(set(detail_levels or [level]) | {level}, key=LEVELS.index)}
     detail, live = details[level]
+    frames = {lvl: pair[0] for lvl, pair in details.items()}
+    if points is not None:
+        frames = {lvl: pp_tab.with_detail(frame, lvl, points) for lvl, frame in frames.items()}
+        detail = frames[level]
     steps.next()
     return ReportData(game, level, caption, warning, j, detail,
                       summary_tables(j, live, game), yd,
                       passed=count_passed(j.completed),
-                      progress=progress, details={lvl: frames[0] for lvl, frames in details.items()},
-                      playtime=playtime(library, score_file, game, info))
+                      progress=progress, details=frames,
+                      playtime=playtime(library, score_file, game, info), pp=points, rating=rating)
 
 # lifetime playtime estimated
 # songs removed from library don't count
@@ -152,21 +171,23 @@ def detail_sheet_name(level):
 
 def write_spreadsheet(data, out_path):
     game = data.game
+    extra = pp_tab.DETAIL_COLUMNS if data.pp is not None else ()
+    drop = () if data.show_d else (detail_tab.CONTRIBUTION,)
     details = {}
     for level, frame in (data.details or {data.level: data.detail}).items():
-        details[detail_sheet_name(level)] = (level, detail_tab.frame_for(frame, game))
+        details[detail_sheet_name(level)] = (level, detail_tab.frame_for(frame, game, extra, drop))
 
     out_path = pathlib.Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        _write_tabs(data, out_path, details)
+        _write_tabs(data, out_path, details, extra, drop)
     except PermissionError:
         # Windows refuses to overwrite a spreadsheet that's open in Excel
         raise LevelError(f"Couldn't write {out_path} - close the spreadsheet if it's open, then run again")
     return out_path
 
 
-def _write_tabs(data, out_path, details):
+def _write_tabs(data, out_path, details, extra=(), drop=()):
     game, progress = data.game, data.progress
     with pd.ExcelWriter(out_path, engine='openpyxl') as writer:
         spreadsheet = writer.book
@@ -180,23 +201,30 @@ def _write_tabs(data, out_path, details):
             name = target_tabs.sheet_name(r.name, spreadsheet.sheetnames)
             target_tabs.write_target_tab(spreadsheet.create_sheet(name), r, suffix)
             target_sheets.append(name)
-        session_tab.write_session(spreadsheet.create_sheet('Session'), progress.session, data.your_d,
-                                  progress.results, progress.goal_moves, suffix)
+        with_pp, show_d = data.pp is not None, data.show_d
+        session_tab.write_session(spreadsheet.create_sheet('Session'), progress.session,
+                                  data.your_d if show_d else None, progress.results, progress.goal_moves, suffix,
+                                  sections=[pp_tab.session_section(data.pp)] if with_pp else ())
+        if with_pp:
+            pp_tab.write_pp(spreadsheet.create_sheet(pp_tab.SHEET), data.pp, suffix)
         kpis = (summary_tab.headline(data.joined.completed, data.joined.counts, data.passed)
                 + summary_tab.playtime_headline(data.playtime)
-                + summary_tab.your_d_headline(data.your_d))
+                + (summary_tab.your_d_headline(data.your_d) if show_d else [])
+                + (pp_tab.headline(data.pp) if with_pp else []))
         # header caption
         caption = "   |   ".join(p for p in (summary_tab.library_line(data.joined.counts), data.caption) if p)
-        charts_tab.add_charts(spreadsheet, data.your_d.trend, game, data.page_title, data.tables, kpis, caption,
-                              data.warning)
+        charts_tab.add_charts(spreadsheet, data.your_d.trend if show_d else None, game, data.page_title, data.tables,
+                              kpis, caption, data.warning, pp_trend=data.pp.trend if with_pp else None)
 
         for name, (_level, out) in details.items():
-            detail_tab.write_detail(writer.sheets[name], game, len(out))
+            detail_tab.write_detail(writer.sheets[name], game, len(out), extra, drop)
 
-        # tab order and color: the listed tabs first in this order, anything else (the hidden Chart data) after
+        # tab order and color
         star_tabs = [n for n, r in zip(target_sheets, progress.results) if r.kind == targets.STAR]
+        pp_lists = [n for n, r in zip(target_sheets, progress.results) if r.name == playlists.PP_GAINS]
         colors = {'Charts': CHARTS_BLUE, 'Session': VIOLET,
-                  **{n: (GOLD if n in star_tabs else TEAL) for n in target_sheets},
+                  **{n: (GOLD if n in star_tabs else TEAL) for n in target_sheets if n not in pp_lists},
+                  **{n: pp_tab.COLOR for n in pp_lists}, pp_tab.SHEET: pp_tab.COLOR,
                   **{name: LEVEL_COLORS[level] for name, (level, _out) in details.items()}}
         order = [n for n in colors if n in spreadsheet.sheetnames]
         for i, name in enumerate(order):
@@ -208,11 +236,11 @@ def _write_tabs(data, out_path, details):
 
 # write the spreadsheet for the working level -> ReportSummary
 def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", history=None,
-                 game=games.CH, info=None, detail_levels=None, quiet=False):
+                 game=games.CH, info=None, detail_levels=None, quiet=False, rating="both"):
     steps = bars.Steps(STEPS, quiet)
     try:
         data = compute_report(library, unanalyzed, score_file, level, caption, warning, history, game, info,
-                              detail_levels, steps)
+                              detail_levels, steps, rating)
         write_spreadsheet(data, out_path)
         steps.next()
     finally:

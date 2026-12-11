@@ -10,12 +10,13 @@ Where every pipeline file lives:
         yarg_nightly/     INPUT    yarg_<time>.db.gz
         yarg_release/     INPUT    yarg_<time>.db.gz
         yarg/             INPUT    yarg_<time>.db.gz, from a portable YARG download or YARG_DATA_PATH
+        rb3/              INPUT    rb3_<time>.json.gz, the results read from a Rock Band 3 save (RB3_SAVE_PATH)
     working/                       rebuilt when needed / used in production of reports
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
         flags.csv         WORKING  duplicate charts, charts with no notes, copies with different scoring settings
         state.json        WORKING  library status hashed/counts, and the table's version - check for rebuild
-    reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx
+    reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx, rb3_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
 
 The song folders come from Clone Hero's and YARG's own settings (library/folders.py), one library for both games
@@ -29,10 +30,14 @@ import sys
 from d_level import PROJECT_DIR
 from d_level.errors import SetupError
 from d_level.levels import LEVELS
+from d_level.rb3.reference import VARIANTS as RB3_VARIANTS
 from d_level.library.fretwork.functions import song_folders
 from d_level.yarg.scores_yarg import BUILDS
 
 LIBRARY_GAMES = ("both", "ch", "yarg")
+
+# what the report rates you by: D level and dd, D level only, or dd only (dd: progress/pp.py)
+RATINGS = ("both", "d_level", "dd")
 
 # settings.py is loaded under this module name
 SETTINGS_MODULE = "d_level_user_settings"
@@ -94,6 +99,11 @@ class Settings:
     YARG_KEEP: int = 5                      # YARG backups kept (the newest n, plus any holding more plays), None/0 all
     WORKING_LEVEL: str = "auto"             # "auto" or a level
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
+    CACHE_LOCK: bool = False                # True: reuse the song cache without checking the song folders
+    RATING: str = "both"                    # "both", "d_level" or "dd": what the report rates you by
+    PP: bool = True                         # older settings files: PP = False means RATING = "d_level"
+    RB3_SAVE_PATH: str = None               # the Rock Band 3 save: RPCS3 / PS3 SAVE.DAT, or an Xbox 360 save.dat
+    RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
 
 
 def _check(settings):
@@ -122,6 +132,14 @@ def _check(settings):
     keep = settings.YARG_KEEP
     if keep is not None and (isinstance(keep, bool) or not isinstance(keep, int) or keep < 0):
         raise SetupError(f"settings.py: YARG_KEEP must be a whole number (0 or None keeps every backup), not {keep!r}")
+    if not isinstance(settings.CACHE_LOCK, bool):
+        raise SetupError(f"settings.py: CACHE_LOCK must be True or False, not {settings.CACHE_LOCK!r}")
+    if settings.RATING not in RATINGS:
+        raise SetupError(f"settings.py: RATING must be \"both\", \"d_level\" or \"dd\", not {settings.RATING!r}")
+    if settings.RB3_VARIANT not in RB3_VARIANTS:
+        raise SetupError(f"settings.py: RB3_VARIANT must be 'rb3dx' or 'vanilla', not {settings.RB3_VARIANT!r}")
+    if settings.RB3_SAVE_PATH is not None and not isinstance(settings.RB3_SAVE_PATH, str):
+        raise SetupError(f"settings.py: RB3_SAVE_PATH must be a path in quotes, or None, not {settings.RB3_SAVE_PATH!r}")
     if settings.YARG_BUILD not in ("auto",) + BUILDS:
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
 
@@ -145,6 +163,11 @@ def load_settings(path=None):
     values = {f.name: getattr(module, f.name) for f in dataclasses.fields(Settings) if hasattr(module, f.name)}
     values["YARG_BUILD"] = values.get("YARG_BUILD") or "auto"
     values["LIBRARY_GAMES"] = values.get("LIBRARY_GAMES") or "both"
+    values["RB3_VARIANT"] = values.get("RB3_VARIANT") or "rb3dx"
+    if "RATING" not in values and values.get("PP") is False:        # an older settings.py
+        values["RATING"] = "d_level"
+    if values.get("RATING") == "pp":                                # before pp was renamed dd
+        values["RATING"] = "dd"
     settings = Settings(**values)
     _check(settings)
     return settings

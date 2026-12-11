@@ -4,9 +4,11 @@ GAMES:
 a Clone Hero update (python -m d_level ch)
     OR
 a YARG update (python -m d_level yarg)
+    OR
+a Rock Band 3 update (python -m d_level rb3)
 
-Each game's scores are matched on its own checksums and scored by its own rules through its view of the library
-clonehero/game_ch.py and yarg/game_yarg.py define these
+Each game's scores are matched on its own keys (CH and YARG checksums, RB3 song ids) and scored by its own rules
+through its view of the library: clonehero/game_ch.py, yarg/game_yarg.py and rb3/game_rb3.py define these
 
 What a game has to provide is written down below (HOOKS, SCORING) and checked when this module is imported
 a game module missing a piece fails at start-up, by name, rather than part-way through a report
@@ -18,6 +20,7 @@ import re
 from d_level.clonehero import game_ch, scoring_ch
 from d_level.errors import SetupError
 from d_level.progress import targets
+from d_level.rb3 import game_rb3, scoring_rb3
 from d_level.yarg import game_yarg, scoring_yarg
 from d_level.yarg.scores_yarg import GOLD
 
@@ -96,7 +99,10 @@ CH = Game(key="clonehero", name="Clone Hero", star_values=(7, 6, 5, 4, 3, 2, 1, 
 YARG = Game(key="yarg", name="YARG", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold"},
             scoring=scoring_yarg, hooks=game_yarg,
             targets=targets.TARGETS_YARG, cli="yarg", profile_setting="YARG_PROFILE")
-GAMES = {g.cli: g for g in (CH, YARG)}
+RB3 = Game(key="rb3", name="Rock Band 3", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold"},
+           scoring=scoring_rb3, hooks=game_rb3,
+           targets=targets.TARGETS_YARG, cli="rb3")
+GAMES = {g.cli: g for g in (CH, YARG, RB3)}
 
 for _game in GAMES.values():
     for _part, _needed in (("hooks", HOOKS), ("scoring", SCORING)):
@@ -109,5 +115,5 @@ def get(key):
     if isinstance(key, Game):
         return key
     if key not in GAMES:
-        raise SetupError(f"expected 'ch' or 'yarg', not {key!r}")
+        raise SetupError(f"expected 'ch', 'yarg' or 'rb3', not {key!r}")
     return GAMES[key]

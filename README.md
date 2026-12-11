@@ -83,6 +83,10 @@ Nothing is required on standard installs:
 | [YARC-Official/YARG](https://github.com/YARC-Official/YARG) & [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring & star rules, and how it handles BREs. Also compared for songs.dta guitar diff thresholds. No code from either is included: everything here adapted from reading the source / documentation |
 | [arkem/py360](https://github.com/arkem/py360) | BSD 2-Clause | The STFS block-address math in `rb3con_parser.py` is adapted from py360's `stfs.py`; its copyright notice and license are reproduced in that file |
 | The [Free60 project](https://free60.org/System-Software/Formats/STFS/)'s STFS documentation | Unk | The CON (STFS) package layout behind `rb3con_parser.py`, as credited by py360 |
+| [mtolly/onyx](https://github.com/mtolly/onyx) & [StackOverflow0x/RB3-Difficulty-Slider](https://github.com/StackOverflow0x/RB3-Difficulty-Slider) | GPL-3.0 / Unk | Rock Band's difficulty rank-to-tier values in `rb3con_parser.py` |
+| [DarkRTA/rb3](https://github.com/DarkRTA/rb3), the Rock Band 3 decompilation | Unk | The save file's song details for `scores_rb3.py`, and the scoring and star cutoff rules behind `scoring_rb3.py`. No code from it is included: adapted from reading the source |
+| [RBEnhanced/RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) | GPL-2.0+ | Song ids for customs, adapted from reading the source |
+| [Rock Band 3 Deluxe](https://github.com/hmxmilohax/rock-band-3-deluxe) by MiloHax | Unk | RB3DX's song updates (its `songs_updates.dta`, from YARG's song updates download) give the reference table's `rb3dx` ratings and some songs' missing ids |
 
 **Special thanks to:**
 

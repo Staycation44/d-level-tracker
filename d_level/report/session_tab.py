@@ -1,7 +1,7 @@
 """
 SESSION TAB: what changed between the two newest snapshots, and what moved D level
 
-the charts played, the D level and the plays that moved it, then Target progress
+the charts played, movement on D Level or dd, then Target progress
 (the session's counts at a glance are worked out for the console's "This session: ..." line only)
 """
 
@@ -69,7 +69,7 @@ def _target_font(rec, column):
 
 
 # goals: {(song path, level title): target names met this session}
-def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
+def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', sections=()):
     ys = yd.session if yd is not None else None
     moved_rows = ys.rows if ys is not None else None
     paint_canvas(worksheet, {**SESSION_WIDTHS, 'A': fit_width(chart_names(sess.rows, moved_rows), CHART_WIDTH),
@@ -110,6 +110,10 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix=''):
             g = write_table(worksheet, moved, row + 2, 1, 'Plays that moved D level', formats=YOUR_D_FORMATS,
                             align={'Chart': 'left'}, default_align='center')
             row = g['bottom'] + 3
+
+    # extra sections (pp/dd)
+    for section in sections:
+        row = section(worksheet, row)
 
     # then the targets
     results = [r for r in results if r.in_summary]

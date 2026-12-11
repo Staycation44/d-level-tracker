@@ -200,6 +200,14 @@ def origin_icon(song_entry):
         return RBN_ICON if str(song_entry[0]).upper().startswith(RBN_ID_PREFIX) else None
     return ORIGIN_ALIASES.get(origin, origin.replace('_', ''))
 
+# (song_id N) -> N, RB3 score key
+def song_id(song_entry):
+    value = find_text(song_entry, 'song_id')
+    if value is None:
+        return None
+    value = str(value).strip()
+    return int(value) if value.isdigit() else None
+
 
 # song entry -> ini-style pairs for ini_parser.ini_metadata_from_pairs
 def song_pairs(song_entry):
