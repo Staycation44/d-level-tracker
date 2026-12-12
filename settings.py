@@ -87,8 +87,7 @@ YARG_DATA_PATH = None
 # Each run reads the save only when it has changed, and keeps its results in snapshots/rb3/ as your history
 RB3_SAVE_PATH = None
 
-# The charts the reference table rates songs by: "rb3dx" (Rock Band 3 Deluxe) or "vanilla" (Rock Band 3 as shipped)
-# Songs in your own library (CONs or songs.dta packs in your Clone Hero / YARG song folders) are rated from your copy
+# The chart versions the reference table rates songs by: "rb3dx" (Rock Band 3 Deluxe) or "vanilla" (Rock Band 3 as shipped)
 RB3_VARIANT = "rb3dx"
 
 # Optional: Rock Band songs kept on your PC outside your Clone Hero / YARG folders

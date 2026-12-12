@@ -2,7 +2,7 @@
 RB3CON_PARSER: RB3 CON (STFS) packages -> the same metadata row / note stream shapes as a song folder (from fretwork)
 
 STFS block-address math (_fix_blocknum/_get_blockhash) is adapted from arkem/py360: https://github.com/arkem/py360
-whose own credited source is the Free60 project's STFS documentation: https://free60.org/System-Software/Formats/STFS/
+which credits the Free60 project's STFS documentation: https://free60.org/System-Software/Formats/STFS/
 
 Only the .mid and songs.dta entries inside each song's folder are read, .mogg audio is never opened
 DTA parsing lives in dta.py (shared with dta_parser)

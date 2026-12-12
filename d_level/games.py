@@ -7,8 +7,8 @@ a YARG update (python -m d_level yarg)
     OR
 a Rock Band 3 update (python -m d_level rb3)
 
-Each game's scores are matched on its own keys (CH and YARG checksums, RB3 song ids) and scored by its own rules
-through its view of the library: clonehero/game_ch.py, yarg/game_yarg.py and rb3/game_rb3.py define these
+Each game's scores are matched on that game's keys (CH and YARG checksums, RB3 song ids) and scored by its scoring
+rules through its view of the library: clonehero/game_ch.py, yarg/game_yarg.py and rb3/game_rb3.py define these
 
 What a game has to provide is written down below (HOOKS, SCORING) and checked when this module is imported
 a game module missing a piece fails at start-up, by name, rather than part-way through a report

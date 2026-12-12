@@ -58,7 +58,7 @@ def target_values(r):
     return {'Complete': r.met, 'Of': r.total, 'Remaining': remaining}
 
 
-# the Step up row's own number formats, over the table's per-column ones
+# number formats for the Step up row, over the table's per-column ones
 def format_target_rows(worksheet, g, table, results):
     columns = list(table.columns)
     for i, r in enumerate(results):

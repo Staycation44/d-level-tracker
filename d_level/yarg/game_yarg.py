@@ -128,7 +128,7 @@ def play_scopes(_score_file):
 
 # profile picking: the profiles a run reports -> [name], or [None] for the one with the most guitar plays
 # YARG_PROFILE: None (most plays) / a name / a list of names / or "all" (every named profile with YARG_MIN_PLAYS)
-# Each is reported on its own file when multiple
+# Each profile gets a separate report when there's more than one
 def profiles(settings, score_path, paths):
     wanted = settings.YARG_PROFILE
     if isinstance(wanted, (list, tuple)):
@@ -259,7 +259,7 @@ def score_db(settings):
     return path, build, [p for _b, p in scores_yarg.db_candidates(settings.YARG_BUILD)]
 
 # the score database as read during this run:
-_LIVE = {}                      
+_LIVE = {}
 
 
 # the active database

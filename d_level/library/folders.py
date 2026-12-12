@@ -11,7 +11,7 @@ The games' own settings files are read by the bundled fretwork's song_folders.py
 
 library_folders(settings) -> Library:
     roots        every listed folder (resolved, duplicates and nested folders dropped), missing ones included
-    game_roots   {game: its own listed folders, resolved} - which songs count for which game (table.rows_for_game)
+    game_roots   {game: the folders that game lists, resolved} - which songs count for which game (table.rows_for_game)
     notes        one-line notes: a game skipped, a song folder not found
     source       how the source is shown: "Clone Hero + YARG"
 

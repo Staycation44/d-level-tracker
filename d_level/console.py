@@ -1,7 +1,7 @@
 """
 CONSOLE: what an update prints about its report - the summary line, Step up, the session, notes and the -v detail
 
-update.py runs the steps and prints their progress lines, the report's lines are written here also
+update.py runs the steps and prints their progress lines, the report's result lines are written here
 """
 
 import math

@@ -12,7 +12,7 @@ Anything else is a bug and shows the traceback
 class LevelError(Exception):
     pass
 
-# settings.py or the install: a missing or wrong setting, a missing file of the tool's own
+# settings.py or the install: a missing or wrong setting, a missing file required by the tracker
 class SetupError(LevelError):
     pass
 

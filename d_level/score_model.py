@@ -164,7 +164,7 @@ def newest(folder, taken):
 
 
 # what reading a snapshot can raise when the file is damaged or in a format this version doesn't know: each game's
-# format error is a ValueError; gzip and file errors; SQLite's own
+# format error is a ValueError / gzip and file errors / sqlite3 errors
 READ_ERRORS = (ValueError, OSError, EOFError, sqlite3.Error, zlib.error)
 
 

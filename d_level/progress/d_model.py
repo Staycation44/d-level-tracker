@@ -253,7 +253,7 @@ def fit(table):
         return out
     ln_d, low, high = _arrays(table)
     perfect = np.isneginf(low)
-    if perfect.all():   # all-FC: the hardest FC's own D
+    if perfect.all():   # all-FC: the hardest FC's D
         out.update(value=float(math.exp(ln_d[perfect].max())), floor=True)
         return out
     x, w, out['bound'] = _solve_checked(ln_d, low, high)
