@@ -1,34 +1,22 @@
 """
-SUMMARY: the report's summary header strip and the tables behind the Charts tab
-
-headline KPIs, Progress, Targets and D Level/dd sections
+SUMMARY: the tables and headline KPIs behind the Charts tab
 """
 
 import math
 
 import pandas as pd
-from openpyxl.styles import Alignment, Border, PatternFill, Side
 
-from d_level.progress import join, targets
+from d_level.columns import D_LEVEL
+from d_level.progress import join
 from d_level.progress.official import tier_position
 from d_level.report.detail_tab import ACCURACY_ORDER
 from d_level.report.theme import (
-    ALT_FILL,
     CALCTIER,
     COUNT,
-    HEADLINE_GROUPS,
-    KPI_FONT,
-    NOTE_FONT,
     PCT,
-    SESSION_BEST_FONT,
     TIER_FORMAT,
-    WARN_FONT,
     YOUR_D_CHANGE,
     YOUR_D_DECIMALS,
-    paint_canvas,
-    put_label,
-    put_title,
-    style_header_cell,
 )
 
 
@@ -50,48 +38,6 @@ def fc_count(completed):
 def count_passed(completed):
     return sum(join.is_full_speed({'speed': speed}) for speed in completed['Speed'])
 
-
-# Step up message
-READY_TAG = ': Ready!'
-
-
-def step_up_label(r):
-    return f"{r.name}{READY_TAG}" if r.ready else r.name
-
-
-def ready_font(rec, _column):
-    return SESSION_BEST_FONT if str(rec['Target']).endswith(READY_TAG) else None
-
-
-# Step up's row measures how close you are to the threshold
-STEP_UP_FORMATS = {'D level': {'Complete': YOUR_D_DECIMALS, 'Of': YOUR_D_DECIMALS,
-                                'Remaining': YOUR_D_DECIMALS, 'This session': YOUR_D_CHANGE}}
-
-
-def target_values(r):
-    if r.unit is not None:
-        remaining = r.left
-    else:
-        remaining = r.left if r.left is not None else (
-            r.total - r.met if r.met is not None and r.total is not None else None)
-    return {'Complete': r.met, 'Of': r.total, 'Remaining': remaining}
-
-
-# the Step up row's own number formats, over the table's per-column ones
-def format_target_rows(worksheet, g, table, results):
-    columns = list(table.columns)
-    for i, r in enumerate(results):
-        for name, fmt in STEP_UP_FORMATS.get(r.unit, {}).items():
-            if name in columns:
-                worksheet.cell(row=g['first_row'] + i, column=g['col'] + columns.index(name)).number_format = fmt
-
-
-def target_label(r):
-    if r.kind == targets.STAR:
-        return f"{r.name} on all played charts"
-    if r.kind == targets.STEP_UP:
-        return step_up_label(r)
-    return r.name
 
 # header caption's first part (library data)
 def library_line(counts):
@@ -125,36 +71,8 @@ def your_d_headline(yd):
     v = None if math.isnan(yd.value) else yd.value
     fmt = f'"≥ "{YOUR_D_DECIMALS}' if yd.floor else YOUR_D_DECIMALS
     tier_fmt = f'"≥ "{TIER_FORMAT}' if yd.floor else TIER_FORMAT
-    return [('D level', v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
+    return [(D_LEVEL, v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
             ('D Δ', yd.change, YOUR_D_CHANGE, 'level')]
-
-# Summary header with KPIs
-def write_headline(worksheet, page_title, kpis, caption, warning, title_tag=None):
-    paint_canvas(worksheet, {'A': 17, 'D': 16}, 12)
-    put_title(worksheet, page_title, title_tag)
-    put_label(worksheet, 2, 1, caption, NOTE_FONT)
-    if warning:
-        put_label(worksheet, 3, 1, warning, WARN_FONT)
-
-    previous = None
-    for offset, (label, value, fmt, group) in enumerate(kpis):
-        tint, accent = HEADLINE_GROUPS.get(group, group)
-        head = worksheet.cell(row=4, column=1 + offset, value=label)
-        style_header_cell(head, wrap=True)
-        head.fill = PatternFill('solid', fgColor=tint)
-        cell = worksheet.cell(row=5, column=1 + offset, value=value)
-        cell.font = KPI_FONT
-        cell.fill = ALT_FILL
-        cell.number_format = fmt
-        cell.alignment = Alignment(horizontal='center', vertical='center')
-        # each group gets its own color
-        edge = Side(style='medium', color=accent) if previous is not None and group != previous else None
-        head.border = Border(bottom=Side(style='medium', color=accent), left=edge)
-        cell.border = Border(left=edge)
-        previous = group
-    worksheet.row_dimensions[4].height = 30
-    worksheet.row_dimensions[5].height = 28
-    worksheet.freeze_panes = 'A6'
 
 
 # -------

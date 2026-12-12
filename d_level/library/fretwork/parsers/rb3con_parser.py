@@ -39,8 +39,9 @@ FILENAME_SUFFIXES = ('_rb3con',)
 # _Stfs reads this much header up front, so anything smaller can't be a package
 STFS_HEADER_SIZE = 0x971A
 
+# Raised for a malformed/unrecognized rb3con package
 class Rb3ConError(ValueError):
-    """Raised for a malformed/unrecognized rb3con package."""
+    pass
 
 
 def is_rb3con_filename(name):

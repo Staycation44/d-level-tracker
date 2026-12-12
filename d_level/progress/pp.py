@@ -188,12 +188,9 @@ def result_pp(d, notes, pct, fc=False, exact=None):
     return float(worth(d, ratio(y)))
 
 
+# what one new result adds to the pp total, from the counted plays' pp
+# A play is worth little unless it lands near the top of your list, so the playlists rate max Expected
 class Gains:
-    """what one new result adds to the pp total, from the counted plays' pp
-
-    A play is worth little unless it lands near the top of your list, so the playlists price max Expected (the top of
-    a chart's Expected range, about one attempt in three)"""
-
     def __init__(self, pp_values):
         s = np.sort(np.asarray(pp_values, dtype=float))[::-1]
         self.s = s[np.isfinite(s)]

@@ -138,7 +138,7 @@ def _under(df, game_roots):
 # a game's rows of the library / unanalyzed table
 def rows_for_game(df, game, game_roots=None):
     if "games" in df.columns:
-        df = df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names)]
+        df = df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names).astype(bool)]
     if game_roots is None:
         return df
     return df[_under(df, game_roots)]

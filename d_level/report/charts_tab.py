@@ -1,5 +1,5 @@
 """
-CHARTS: Summary header + charts showing library coverage, star mix, accuracy mix, and D Level/dd history
+CHARTS: the header strip (title, caption, KPIs) + charts showing library coverage, star mix, accuracy mix, and D Level/dd history
 - dark chart frames
 - titles & axes
 - series colors
@@ -30,29 +30,39 @@ from openpyxl.drawing.text import (
 )
 from openpyxl.drawing.text import Font as DrawingFont
 from openpyxl.drawing.xdr import XDRPoint2D, XDRPositiveSize2D
+from openpyxl.styles import Alignment, Border, PatternFill, Side
 from openpyxl.utils.units import cm_to_EMU
 
+from d_level.columns import D_LEVEL
 from d_level.progress.official import tier_position
 from d_level.progress.pp import NAME as PP_NAME
 from d_level.report.detail_tab import ACCURACY_ORDER
-from d_level.report.summary_tab import write_headline
 from d_level.report.theme import (
     ACCURACY_COLORS,
+    ALT_FILL,
     AXIS,
     BG,
     CALCTIER,
     FONT_NAME,
     GRAY,
     GRID,
+    HEADLINE_GROUPS,
+    KPI_FONT,
     LEVEL_COLORS,
-    PINK,
     MUTED,
+    NOTE_FONT,
+    PINK,
     PLAYED_COLOR,
     STAR_COLORS,
     TEXT,
     UNPLAYED_COLOR,
+    WARN_FONT,
     YOUR_D_COLOR,
     YOUR_D_DECIMALS,
+    paint_canvas,
+    put_label,
+    put_title,
+    style_header_cell,
 )
 
 # ---------------
@@ -161,6 +171,36 @@ def tier_bar(sheet, g, first_col_offset, last_col_offset, grouping, colors, titl
 # -----------
 # Charts tab
 # -----------
+
+# the header strip: title, caption, warning and the KPIs
+def write_headline(worksheet, page_title, kpis, caption, warning, title_tag=None):
+    paint_canvas(worksheet, {'A': 17, 'D': 16}, 12)
+    put_title(worksheet, page_title, title_tag)
+    put_label(worksheet, 2, 1, caption, NOTE_FONT)
+    if warning:
+        put_label(worksheet, 3, 1, warning, WARN_FONT)
+
+    previous = None
+    for offset, (label, value, fmt, group) in enumerate(kpis):
+        tint, accent = HEADLINE_GROUPS.get(group, group)
+        head = worksheet.cell(row=4, column=1 + offset, value=label)
+        style_header_cell(head, wrap=True)
+        head.fill = PatternFill('solid', fgColor=tint)
+        cell = worksheet.cell(row=5, column=1 + offset, value=value)
+        cell.font = KPI_FONT
+        cell.fill = ALT_FILL
+        cell.number_format = fmt
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+        # each group gets its own color
+        edge = Side(style='medium', color=accent) if previous is not None and group != previous else None
+        head.border = Border(bottom=Side(style='medium', color=accent), left=edge)
+        cell.border = Border(left=edge)
+        previous = group
+    worksheet.row_dimensions[4].height = 30
+    worksheet.row_dimensions[5].height = 28
+    worksheet.freeze_panes = 'A6'
+
+
 
 # hidden sheet for chart values
 CHART_DATA = 'Chart data'
@@ -304,14 +344,14 @@ def pp_history_chart(data, pp_trend):
 # pp_trend: dd at the same points, on a second axis (for RATING = "both")
 def history_chart(data, trend, pp_trend=None):
     n = len(trend)
-    values = [None if v is None or v != v else float(v) for v in trend['D level']]
+    values = [None if v is None or v != v else float(v) for v in trend[D_LEVEL]]
     levels = [str(v).lower() if isinstance(v, str) and v else '' for v in
               (trend['Level'] if 'Level' in trend else [None] * n)]
     shown = [lvl for lvl in LEVEL_COLORS if lvl in levels]
     working = next((lvl for lvl in reversed(levels) if lvl in LEVEL_COLORS), None)
     pp_at = _pp_by_point(pp_trend) if pp_trend is not None and len(pp_trend) else None
     pp_col = 3 + len(shown)
-    for col, head in enumerate(['Scores at', 'D level'] + [lvl.title() for lvl in shown], start=1):
+    for col, head in enumerate(['Scores at', D_LEVEL] + [lvl.title() for lvl in shown], start=1):
         data.cell(row=1, column=col, value=head)
     if pp_at is not None:
         data.cell(row=1, column=pp_col, value=PP_NAME)
@@ -365,7 +405,7 @@ def history_chart(data, trend, pp_trend=None):
         series.dLbls = DataLabelList(dLbl=[label], showVal=False, showSerName=False, showCatName=False,
                                      showLegendKey=False, showPercent=False)
     style_axis(line.x_axis)
-    style_axis(line.y_axis, 'D level', gridlines=True, number_format='0.00')
+    style_axis(line.y_axis, D_LEVEL, gridlines=True, number_format='0.00')
     _set_bounds(line.y_axis, bounds)
     title = 'D Level History'
     tier = None if last is None else tier_position(values[last])

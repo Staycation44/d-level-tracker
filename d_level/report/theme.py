@@ -10,6 +10,7 @@ from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from d_level.columns import D_LEVEL, MOVED_D_LEVEL
 from d_level.values import is_missing
 
 CALCTIER = 'CalcTier'
@@ -82,7 +83,7 @@ ACCURACY_COLORS = {'FC': RANKS[0], '100': RANKS[1], '99': RANKS[2],
 GROUP_COLORS = {'Complete': PLAYED_COLOR, 'Incomplete': GRAY, 'Unplayed': UNPLAYED_COLOR}     # target tabs' bars
 YOUR_D_COLOR = GOLD
 
-# the Summary header, color per group (header / separator)
+# the Charts tab header, color per group (header / separator)
 HEADLINE_GROUPS = {'songs': ('24364F', BLUE), 'fc': ('463C1C', GOLD),
                    'plays': ('35304F', VIOLET), 'level': ('1E4441', TEAL)}
 
@@ -101,8 +102,8 @@ D_FORMAT = '0.0'
 YOUR_D_DECIMALS = '0.000'
 YOUR_D_CHANGE = '+0.000;-0.000;0.000'
 TIER_FORMAT = '0.00'
-YOUR_D_FORMATS = {'D level': YOUR_D_DECIMALS, 'Change': YOUR_D_CHANGE, 'D': D_FORMAT,
-                  'Moved D level': YOUR_D_CHANGE}
+YOUR_D_FORMATS = {D_LEVEL: YOUR_D_DECIMALS, 'Change': YOUR_D_CHANGE, 'D': D_FORMAT,
+                  MOVED_D_LEVEL: YOUR_D_CHANGE}
 
 
 # ----------------
@@ -159,8 +160,8 @@ def style_header_cell(cell, wrap=False):
                                wrap_text=wrap, shrink_to_fit=not wrap)
 
 
+# 'left' / 'center', or (horizontal, indent) -> Alignment; None stays None
 def alignment_of(spec):
-    """'left' / 'center', or (horizontal, indent) -> Alignment; None stays None"""
     if spec is None:
         return None
     horizontal, indent = (spec, 0) if isinstance(spec, str) else spec

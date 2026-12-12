@@ -4,7 +4,6 @@ REFERENCE: Rock Band ratings by song id, every instrument fretwork rates, shippe
 built from the reference table (a collection of the typical RB3DX library songs >9000, so covers more than most consoles can handle)
 """
 
-import json
 import pathlib
 
 import pandas as pd
@@ -14,7 +13,6 @@ REFERENCE = pathlib.Path(__file__).with_name("reference.csv.gz")
 RB3DX, VANILLA = "rb3dx", "vanilla"
 VARIANTS = (RB3DX, VANILLA)
 GUITAR = "guitar"
-INSTRUMENTS = ("guitar", "coop", "rhythm", "bass", "keys", "drums", "vocals", "harmonies")
 COLUMNS = ["song_id", "title", "artist", "origin", "variant", "instrument", "level", "note_count", "note_count_2x",
            "D", "D_2x", "calc_tier", "duration_s"]
 
@@ -56,18 +54,3 @@ def library_rows(variant=RB3DX, instrument=GUITAR, path=REFERENCE):
     df = df.rename(columns=LIBRARY_NAMES).reset_index(drop=True)
     df.insert(0, "song_path", SOURCE + ":" + df["rb_song_id"].astype(str))
     return df
-
-
-# the build information beside a table
-def info_path(path=REFERENCE):
-    path = pathlib.Path(path)
-    name = path.name
-    for suffix in (".gz", ".csv"):
-        if name.lower().endswith(suffix):
-            name = name[:-len(suffix)]
-    return path.with_name(name + ".json")
-
-
-def load_info(path=REFERENCE):
-    path = info_path(path)
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}

@@ -21,7 +21,7 @@ RB3DX
 =======
 RB3/RB3DX/RB3E save files can be parsed if you transfer them to your PC and set RB3_SAVE_PATH below
 360 band3 con saves or extracted SAVE.DAT, RPCS3/decrypted ps3 SAVE.DAT
-The files are rated against the CH/YARG library & a reference library (rb3/reference.csv)
+The files are rated against the CH/YARG library & a reference library
 
 if you play mostly official/RB3DX songs, the reference library included will allow rating without con parsing required
 customs will be skipped unless they are also in your main cache
@@ -65,7 +65,7 @@ CH_PORTABLE_PATH = None
 #   "all" = every profile with at least YARG_MIN_PLAYS guitar plays.
 #
 # Each profile gets a separate report (reports/yarg_<profile>_report.xlsx)
-YARG_PROFILE = "all"
+YARG_PROFILE = None
 
 # Which YARG build's scores to report - "auto" (build with recent plays), "nightly", or "release"
 # Standard locations:
@@ -91,14 +91,21 @@ RB3_SAVE_PATH = None
 # Songs in your own library (CONs or songs.dta packs in your Clone Hero / YARG song folders) are rated from your copy
 RB3_VARIANT = "rb3dx"
 
+# Optional: Rock Band songs kept on your PC outside your Clone Hero / YARG folders
+# a folder or a list of folders in quotes to build a separate cache
+RB3_SONG_PATHS = None
+
+# True = reuse the RB3 song cache without checking RB3_SONG_PATHS
+RB3_CACHE_LOCK = False
+
 
 # -------
 # REPORT
 # -------
 
 # What the report rates you by (see D_LEVEL.md):
-#   "both"     D level and dd (similar to osu's pp)
-#   "d_level"  D level only
+#   "both"     D Level and dd (similar to osu's pp)
+#   "d_level"  D Level only
 #   "dd"       dd only
 RATING = "both"
 

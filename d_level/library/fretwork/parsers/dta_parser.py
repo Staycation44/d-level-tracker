@@ -34,8 +34,9 @@ MIDI_SUFFIXES = ('.mid', '.mid' + EDAT_SUFFIX)
 EDAT_MAGIC = b'NPD'
 
 
+# Raised for a song whose chart can't be located or read
 class DtaPackError(ValueError):
-    """Raised for a song whose chart can't be located or read."""
+    pass
 
 # a .mid path
 def _midi_candidates(rel):

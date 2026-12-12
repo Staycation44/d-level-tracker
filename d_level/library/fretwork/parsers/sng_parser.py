@@ -24,8 +24,9 @@ MAGIC = b'SNGPKG'
 WANTED_FILES = {'notes.mid', 'notes.chart'}
 
 
+# Raised for a malformed/unrecognized .sng container
 class SngError(ValueError):
-    """Raised for a malformed/unrecognized .sng container."""
+    pass
 
 
 def _read_exact(f, n, what):

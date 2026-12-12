@@ -8,11 +8,14 @@ Anything else is a bug and shows the traceback
 """
 
 
+# a problem the user can fix; str() is the message to show
 class LevelError(Exception):
-    """a problem the user can fix; str() is the message to show"""
+    pass
 
+# settings.py or the install: a missing or wrong setting, a missing file of the tool's own
 class SetupError(LevelError):
-    """settings.py or the install: a missing or wrong setting, a missing file of the tool's own"""
+    pass
 
+# a missing input: a score file, the library table, the song cache
 class MissingInputError(LevelError):
-    """a missing input: a score file, the library table, the song cache"""
+    pass

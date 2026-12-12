@@ -6,7 +6,8 @@ progress by CalcTier as a chart and table, then every chart still short of it (n
 
 from openpyxl.utils import get_column_letter
 
-from d_level.progress.playlists import LEVEL_AT, LIST_FORMATS, PP_GAIN
+from d_level.columns import LEVEL_AT
+from d_level.progress.playlists import LIST_FORMATS, PP_GAIN
 from d_level.report.charts_tab import place_chart, tier_bar
 from d_level.report.summary_tab import floor_share
 from d_level.report.theme import (

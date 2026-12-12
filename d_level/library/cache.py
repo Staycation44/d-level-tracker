@@ -64,12 +64,14 @@ class BuildError(LevelError):
     pass
 
 
+# A cache file whose hash this tool did not record
 class UnknownCacheError(LevelError):
-    """A cache file whose hash this tool did not record."""
+    pass
 
 
+# The cache is locked, but this version can't read it
 class LockedCacheError(LevelError):
-    """The cache is locked, but this version can't read it."""
+    pass
 
 
 # -----------------
@@ -166,7 +168,7 @@ def needs_build(library, roots, paths=PATHS):
     if not paths.cache(library).is_file():
         return "the song cache file is missing", current
     if entry.get("cache_version") != CACHE_VERSION:
-        return f"the song cache's format changed: v{entry.get('cache_version')} -> v{CACHE_VERSION}", current
+        return "the tracker was updated", current
     if entry.get("search_paths") != roots:
         return "the song folders changed", current
     before = entry.get("fingerprints") or {}
@@ -191,9 +193,9 @@ def locked_reason(library, paths=PATHS, setting="CACHE_LOCK"):
     if not paths.cache(library).is_file():
         return "the song cache file is missing"
     if entry.get("cache_version") != CACHE_VERSION:
-        raise LockedCacheError(f"The song cache is locked ({setting} in settings.py), but it was built by another "
-                               f"version (cache v{entry.get('cache_version')}, this version reads v{CACHE_VERSION}).\n"
-                               f"Rebuild it once: run with --rebuild (the lock stays on), or set {setting} = False")
+        raise LockedCacheError(f"Song cache locked, but built by another version (v{entry.get('cache_version')}, "
+                               f"this version reads v{CACHE_VERSION}) (--rebuild once to refresh, or set {setting} = "
+                               f"False)")
     return ""
 
 
@@ -242,7 +244,6 @@ def load(library, paths=PATHS):
         return None
     actual = sha256_file(path)
     if actual != entry["sha256"]:
-        raise UnknownCacheError(f"{path} isn't the song cache this tool wrote (SHA-256 {actual[:12]}...) - refusing "
-                                f"to open it. Rebuild it: python -m d_level ch --rebuild (or yarg)")
+        raise UnknownCacheError("The song cache file doesn't match what the tracker recorded (--rebuild to rebuild it)")
     with open(path, "rb") as f:
         return pickle.load(f), entry

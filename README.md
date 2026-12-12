@@ -90,6 +90,7 @@ Nothing is required on standard installs:
 | Setting | What it does |
 | --- | --- |
 | `LIBRARY_GAMES` | set game libraries: `"both"` (default), `"ch"` or `"yarg"` (pulls from both release & nightly) |
+| `CACHE_LOCK` | `True` reuses the song cache without checking the song folders (for folders that aren't always connected) |
 | `CH_PORTABLE_PATH` | Clone Hero portable install's folder, or the folder holding CH's `settings.ini` if Documents has moved |
 | `YARG_DATA_PATH` | YARG's data folder, if it isn't in the default place (used for both song folders and scores) |
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
@@ -99,6 +100,17 @@ Nothing is required on standard installs:
 | `RB3_SONG_PATHS` | Optional: Rock Band 3 library file path(s) outside your Clone Hero / YARG folders, with their own song cache |
 | `RB3_CACHE_LOCK` | `True` reuses the RB3 song cache without checking `RB3_SONG_PATHS` |
 | `RATING` | What the report rates you by: `"both"` (default), `"d_level"`, or `"dd"` |
+
+Advanced:
+
+| Setting | What it does |
+| --- | --- |
+| `YARG_MIN_PLAYS` | Guitar plays a profile needs for `YARG_PROFILE = "all"` to report it (default 20) |
+| `YARG_KEEP` | YARG backups kept in `snapshots/` (default 5, `None` or `0` keeps every one) |
+| `WORKING_LEVEL` | The level the report covers: `"auto"` (the level with the most new or improved results lately) or `"easy"`, `"medium"`, `"hard"`, `"expert"` |
+| `DETAIL_LEVELS` | Which levels get a Detail tab: `"auto"` (the working level and the next one up), a level, or a list of levels |
+
+Choice settings accept any capitalization.
 
 ## 5. Third-party credits
 

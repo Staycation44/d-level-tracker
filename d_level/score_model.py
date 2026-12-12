@@ -1,21 +1,24 @@
 """
-SCORE_MODEL: the one shape both games' scores are read into
+SCORE_MODEL: the one shape every game's scores are read into
 
-A SongScore is one chart under the checksum (MD5 for CH / SHA1 for YARG)
+A SongScore is one chart under its key (MD5 for CH / SHA1 for YARG / song id for RB3)
 keyed to the library view and joined by checksum
 
 A ScoreEntry's code is the instrument code and EMHX level code
 
-SNAPSHOTS: each game's score history, listed the same way for both games
+SNAPSHOTS: each game's score history, listed the same way for every game
 
     snapshots/clonehero/scoredata_<time>.bin.gz                                 clonehero/game_ch.py saves these
     snapshots/yarg_nightly/yarg_<time>.db.gz (or yarg_release/, or yarg/)       yarg/game_yarg.py saves these
+    snapshots/rb3/rb3_<time>.json.gz (the results read from the save)           rb3/game_rb3.py saves these
 
-A snapshot is dated by its name and is a complete archive of the scoring file, written by write_gz below
+A snapshot is dated by its name and is a complete archive of the scoring file (RB3: of the results read from it),
+written by write_gz below
 
 HISTORY: one session per snapshot, read once per run by the game's history hook
     Clone Hero      each snapshot parsed (broken files skipped/excluded from history)
     YARG            scores.db holds every play with timestamps, so session can be built directly
+    Rock Band 3     each snapshot parsed, like Clone Hero
 """
 
 import dataclasses
@@ -61,7 +64,7 @@ class SongScores:
 @dataclasses.dataclass(frozen=True)
 class ScoreFile:
     songs: tuple
-    # the module by game (scores_ch or scores_yarg)
+    # the game's scores module (scores_ch, scores_yarg, or scores_rb3)
     source: object = dataclasses.field(default=None, compare=False, repr=False)
 
     # {(key, code, difficulty): {score fields + plays}}, worked out once per ScoreFile for the report's many readers

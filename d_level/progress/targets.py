@@ -101,11 +101,11 @@ class TargetResult:
     since_last: int = None          # change in met since previous snap
     by_group: pd.DataFrame = None   # per calctier, every chart at the level: Met, Short (played), Unplayed
     axis: str = TIER
-    left: int = None                # how many charts the list holds in all (for Summary)
+    left: int = None                # how many charts the list holds
     sections: list = None
     lines: list = None
     in_summary: bool = True
-    ready: bool = None              # Step up: the next level is signalled (Summary and Session mark the row)
+    ready: bool = None              # Step up: the next level is signaled
     unit: str = None                # Step up: what met / total measure, "D level" or "FCs" (None: charts)
     kind: str = STAR                # STAR, STEP_UP or PLAYLIST
     newly: list = None              # charts that newly meet the target

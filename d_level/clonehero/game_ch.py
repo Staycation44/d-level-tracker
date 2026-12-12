@@ -1,7 +1,7 @@
 """
 GAME (Clone Hero): Specifics for a Clone Hero derived report
 
-The library table (library/table.py) holds both games' details
+The library table (library/table.py) holds every game's details
 Report generation reads that through the game's view to get specifics (differences in scoring/star/note hash, etc)
 
 Clone Hero specifics:
@@ -163,6 +163,6 @@ def _read_current(score_path, portable, folder):
                                 f"Portable Clone Hero: set CH_PORTABLE_PATH in settings.py")
     snap, sf = score_model.newest_readable(folder, taken, parse)
     if snap is None:
-        raise LevelError(f"No score file at {path} and no readable snapshots")
+        raise LevelError(f"Clone Hero scores not found at {path}, and no snapshot could be read")
     return (sf, f"Snapshot {us_stamp(snap.taken)}",
             f"score file not found at {path} - reporting last snapshot")

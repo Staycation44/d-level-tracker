@@ -1,20 +1,15 @@
 """
-SESSION TAB: what changed between the two newest snapshots, and what moved D level
+SESSION TAB: what changed between the two newest snapshots, and what moved D Level
 
-the charts played, movement on D Level or dd, then Target progress
-(the session's counts at a glance are worked out for the console's "This session: ..." line only)
+the charts played, movement on D Level or dd, then Target progress (the star targets and Step up's row)
 """
 
 import math
 
 import pandas as pd
 
-from d_level.report.summary_tab import (
-    format_target_rows,
-    ready_font,
-    target_label,
-    target_values,
-)
+from d_level.columns import D_LEVEL, MOVED_D_LEVEL
+from d_level.progress import targets
 from d_level.report.theme import (
     CALCTIER,
     D_FORMAT,
@@ -23,6 +18,8 @@ from d_level.report.theme import (
     SESSION_BEST_FONT,
     SESSION_QUIET_FONT,
     SIGNED_COUNT,
+    YOUR_D_CHANGE,
+    YOUR_D_DECIMALS,
     YOUR_D_FORMATS,
     fit_width,
     paint_canvas,
@@ -30,6 +27,53 @@ from d_level.report.theme import (
     put_title,
     write_table,
 )
+
+# ----------------
+# Target progress
+# ----------------
+
+# Step up message
+READY_TAG = ': Ready!'
+
+
+def step_up_label(r):
+    return f"{r.name}{READY_TAG}" if r.ready else r.name
+
+
+def ready_font(rec, _column):
+    return SESSION_BEST_FONT if str(rec['Target']).endswith(READY_TAG) else None
+
+
+# Step up's row measures how close you are to the threshold
+STEP_UP_FORMATS = {D_LEVEL: {'Complete': YOUR_D_DECIMALS, 'Of': YOUR_D_DECIMALS,
+                               'Remaining': YOUR_D_DECIMALS, 'This session': YOUR_D_CHANGE}}
+
+
+def target_values(r):
+    if r.unit is not None:
+        remaining = r.left
+    else:
+        remaining = r.left if r.left is not None else (
+            r.total - r.met if r.met is not None and r.total is not None else None)
+    return {'Complete': r.met, 'Of': r.total, 'Remaining': remaining}
+
+
+# the Step up row's own number formats, over the table's per-column ones
+def format_target_rows(worksheet, g, table, results):
+    columns = list(table.columns)
+    for i, r in enumerate(results):
+        for name, fmt in STEP_UP_FORMATS.get(r.unit, {}).items():
+            if name in columns:
+                worksheet.cell(row=g['first_row'] + i, column=g['col'] + columns.index(name)).number_format = fmt
+
+
+def target_label(r):
+    if r.kind == targets.STAR:
+        return f"{r.name} on all played charts"
+    if r.kind == targets.STEP_UP:
+        return step_up_label(r)
+    return r.name
+
 
 # column widths, besides A (Chart) and F (Changes)
 SESSION_WIDTHS = {'B': 12, 'C': 11, 'D': 20, 'E': 14, 'G': 14, 'H': 16}
@@ -99,15 +143,15 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
     if ys is not None and not math.isnan(ys.after):
         before, after = ys.before, ys.after
         at_least = "≥ " if ys.floor else ""          # an all-FC record, D level is a floor
-        text = (f"D level {at_least}{after:.3f}" if math.isnan(before) else
-                f"D level {before:.3f} -> {at_least}{after:.3f}  ({after - before:+.3f})")
+        text = (f"{D_LEVEL} {at_least}{after:.3f}" if math.isnan(before) else
+                f"{D_LEVEL} {before:.3f} -> {at_least}{after:.3f}  ({after - before:+.3f})")
         put_label(worksheet, row, 1, text, KPI_FONT)
         if ys.rows.empty:
             put_label(worksheet, row + 1, 1, 'No results changed this session', NOTE_FONT)
             row += 4
         else:
-            moved = _with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', 'Moved D level']]
-            g = write_table(worksheet, moved, row + 2, 1, 'Plays that moved D level', formats=YOUR_D_FORMATS,
+            moved = _with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', MOVED_D_LEVEL]]
+            g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {D_LEVEL}', formats=YOUR_D_FORMATS,
                             align={'Chart': 'left'}, default_align='center')
             row = g['bottom'] + 3
 

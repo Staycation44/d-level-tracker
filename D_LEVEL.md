@@ -9,7 +9,7 @@ A metric like this requires 3 parts:
 
 D Level uses:
 - **Unified Difficulty:** [fretwork](https://github.com/Staycation44/fretwork)'s D for Lead Guitar
-- **Score Data:** CH's scoredata.bin *or* YARG's scores.db to provide accuracy scores
+- **Score Data:** CH's scoredata.bin, YARG's scores.db, *or* a Rock Band 3 save file to provide accuracy scores
 - **Fixed Model:** A log scale linear model, balancing miss rate vs chart D
 
 ## How It Works
@@ -68,7 +68,7 @@ Because of the slope, the model can essentially run in reverse to use your level
 This shows up in the Report in a few ways:
 - **Expected Result:** The accuracy range predicted from your D Level for a chart (displayed for both played and unplayed charts). The middle of the range is used in calculations.
 - **Below expected:** Played charts ≥50% of your level where you're furthest under Expected, a good list of replays
-- **+D level at Expected:** Estimated increase to your D Level if a below-expected result reaches its Expected %
+- **+D Level at Expected:** Estimated increase to your D Level if a below-expected result reaches its Expected %
 
 ## D Level compared to osu!'s pp
 

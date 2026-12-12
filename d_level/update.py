@@ -25,19 +25,18 @@ For >1 YARG profiles (a list or "all") steps 1-2 run once and step 3 runs per pr
 import argparse
 import dataclasses
 import datetime
-import math
 import pathlib
 import sys
 import time
 
-from d_level import __version__, games, report
+from d_level import __version__, console, games, report
 from d_level.config import PATHS, load_settings, rb3_song_paths
 from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.levels import LEVELS
 from d_level.library import cache, folders, table
 from d_level.library.fretwork.functions import song_folders
 from d_level.library.fretwork.parsers import pool
-from d_level.progress import pp, session
+from d_level.progress import session
 from d_level.score_model import us_stamp
 
 # the one library both games share or RB3_SONG_PATHS RB3 cache when set
@@ -48,36 +47,6 @@ RB3_LIBRARY = "rb3"
 def _elapsed(began):
     s = time.time() - began
     return f"{s:.0f}s" if s < 90 else f"{s / 60:.0f} min"
-
-# terminal output
-def summary_lines(result):
-    songs_, done = result.songs, result.completed
-    parts = [f"{done:,} of {songs_:,} completed ({done / songs_:.1%})" if songs_ else "no songs with this part",
-             f"{result.fcs:,} FCs"]
-    yd = result.your_d
-    show_d = getattr(result, "rating", "both") != "dd"
-    if show_d and not math.isnan(yd.value):
-        change = f" ({yd.change:+.3f})" if yd.change else ""
-        parts.append(f"D level {'≥ ' if yd.floor else ''}{yd.value:.3f}{change}")
-    points = getattr(result, "pp", None)
-    if points is not None and points.counted:
-        change = f" ({points.change:+,.1f})" if points.change else ""
-        parts.append(f"{points.value:,.0f} {pp.NAME}{change}")
-    lines = ["  " + " | ".join(parts)]
-    up = yd.step_up
-    if up and up.ready:
-        if up.all_fc:
-            why = "every result is an FC!" + (f" (covers at least {up.covers:,} {up.level.title()} charts at 95%+)"
-                                              if up.covers else "")
-        else:
-            why = f"{'your D level covers' if show_d else 'you cover'} {up.covers:,} {up.level.title()} charts at 95%+"
-        lines.append(f"  Step up! ready for {up.level.title()} - {why}")
-    sess = result.progress.session
-    if not sess.note:
-        moved = {k: n for k, n in sess.counts.items() if n and k != "No new best"}
-        if moved:
-            lines.append("  This session: " + ", ".join(f"{n} {k[0].lower() + k[1:]}" for k, n in moved.items()))
-    return lines
 
 # songs in the cache: the count recorded at build, else the fingerprint's song files
 def _song_count(entry, current):
@@ -107,6 +76,7 @@ def _analyzed(latest):
 
 # song cache + library table, up to date
 def prepare(game, rebuild=False, settings=None, paths=PATHS, verbose=False, quiet=False):
+    settings = settings or load_settings()
     say = (lambda *a: None) if quiet else print
     say(f"D Level Tracker {__version__} - {game.name} update")
     rb3_roots = rb3_song_paths(settings) if game.cli == "rb3" else []
@@ -123,19 +93,18 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, verbose=False, quie
             say(f"  {note}")
         game_roots = _game_roots(game, settings)
         if game_roots == ():
-            raise SetupError(f"No {game.name} song folders found - add song folders in {game.name}, or if it's "
-                             f"installed somewhere else set {song_folders.SETTING[game.cli]} in settings.py")
+            raise SetupError(f"No {game.name} song folders found ({song_folders.SETTING[game.cli]} in settings.py)")
     elif not rb3_roots:
         say("No song folders: every rating comes from the RB3 reference table")      # RB3 needs no library
 
     # one set of workers for cache build/analysis
     with pool.shared():
         if found is not None:
-            _prepare_library(LIBRARY, found.roots, bool(getattr(settings, "CACHE_LOCK", False)), "CACHE_LOCK",
+            _prepare_library(LIBRARY, found.roots, settings.CACHE_LOCK, "CACHE_LOCK",
                              rebuild, paths, verbose, quiet, lambda: _unreadable_songs(game, LIBRARY, paths, game_roots))
         if rb3_roots:
             say(f"Rock Band 3 songs from: {', '.join(rb3_roots)}")
-            _prepare_library(RB3_LIBRARY, rb3_roots, bool(getattr(settings, "RB3_CACHE_LOCK", False)),
+            _prepare_library(RB3_LIBRARY, rb3_roots, settings.RB3_CACHE_LOCK,
                              "RB3_CACHE_LOCK", rebuild, paths, verbose, quiet,
                              lambda: _unreadable_songs(None, RB3_LIBRARY, paths), label="RB3 song cache")
 
@@ -155,7 +124,7 @@ def _prepare_library(library, roots, locked, setting, rebuild, paths, verbose, q
     if reason:
         if not any(pathlib.Path(root).is_dir() for root in roots):
             where = " (RB3_SONG_PATHS in settings.py)" if library == RB3_LIBRARY else ""
-            hint = (f" - to keep using the last cache while they're away, set {setting} = True in settings.py"
+            hint = (f" - or set {setting} = True to use the last cache"
                     if cache.recorded(library, paths) and paths.cache(library).is_file() else "")
             raise SetupError(f"None of these song folders exist: {', '.join(str(r) for r in roots)}{where}{hint}")
         say(f"Building the {label} ({reason}) ...")
@@ -168,8 +137,8 @@ def _prepare_library(library, roots, locked, setting, rebuild, paths, verbose, q
         built = True
     elif locked:
         entry = cache.recorded(library, paths)
-        say(f"{label[0].upper()}{label[1:]} locked: {_song_count(entry, current):,} songs, built {_built_on(entry)} - "
-            f"song folders not checked ({setting} in settings.py; --rebuild to refresh it)")
+        say(f"{label[0].upper()}{label[1:]} locked: {_song_count(entry, current):,} songs, built {_built_on(entry)} "
+            f"(--rebuild to refresh)")
     else:
         say(f"{'Library' if library == LIBRARY else 'Rock Band 3 songs'} unchanged "
             f"({_song_count(cache.recorded(library, paths), current):,} songs)")
@@ -182,29 +151,14 @@ def _prepare_library(library, roots, locked, setting, rebuild, paths, verbose, q
         summary = table.run(library, paths=paths, quiet=not verbose)
         unread = unreadable()
         say(f"  {summary['rows']:,} charts in {_elapsed(began)}"
-            + (f" ({unread:,} songs couldn't be read - see working/{paths.table('unanalyzed', library).name})"
+            + (f" ({unread:,} songs couldn't be read: see working/{paths.table('unanalyzed', library).name})"
                if unread else ""))
-
-# verbose report contents
-def print_details(result, game=None):
-    missing = ("played charts with no rating" if getattr(game, "cli", None) == "rb3"
-               else "scores for songs no longer in the library")
-    print(f"  {result.analyzed:,} analyzed, {result.unanalyzable:,} couldn't be parsed, "
-          f"{result.not_in_library:,} {missing}")
-    for r in result.progress.results:
-        if not r.in_summary:
-            continue
-        if r.unit == "D level":
-            fmt, signed = (lambda v: "-" if v is None else f"{v:.3f}"), "+.3f"
-        else:
-            fmt, signed = (lambda v: "-" if v is None else f"{v:,}"), "+d"
-        since = f"  ({r.since_last:{signed}} this session)" if r.since_last else ""
-        print(f"  target  {r.name[:30]:<30} {fmt(r.met):>5} / {fmt(r.total):<5}{since}")
 
 # Charts tab caption
 def caption_for(game, scores, level, now=None, lock_note=None):
     now = now or datetime.datetime.now()
-    parts = [game.hooks.caption(scores.info, level), f"Report {us_stamp(now)}", lock_note, scores.note]
+    parts = [game.hooks.caption(scores.info, level), f"Report {us_stamp(now)} (v{__version__})", lock_note,
+             scores.note]
     return "   |   ".join(p for p in parts if p)
 
 # the report for one game (and YARG profile): library table + scores -> reports/<game>_report.xlsx
@@ -222,17 +176,19 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     if game.cli == "rb3" and rb3_song_paths(settings):
         own, own_missing = game.hooks.with_rb3_songs(own, own_missing, *(_rb3_tables(paths) or (None, None)))
     library, unanalyzed = game.hooks.library_view(own, own_missing, _game_roots(game, settings), scores.info)
+    if library.empty:
+        raise MissingInputError(f"No {game.name} charts in the song library yet (add songs to your song folders, "
+                                f"then run {game.command} again)")
     history = game.hooks.history(scores)
     level, detail_levels = session.report_levels(settings, history.files(scores.score_file), level)
-    locks = [f"Song cache locked, built {_built_on(cache.recorded(LIBRARY, paths))}"
-             if getattr(settings, "CACHE_LOCK", False) else None,
-             f"RB3 song cache locked, built {_built_on(cache.recorded(RB3_LIBRARY, paths))}"
-             if game.cli == "rb3" and getattr(settings, "RB3_CACHE_LOCK", False) and rb3_song_paths(settings) else None]
+    locks = ["Song cache locked (--rebuild to add new songs)" if settings.CACHE_LOCK else None,
+             "RB3 song cache locked (--rebuild to add new songs)"
+             if game.cli == "rb3" and settings.RB3_CACHE_LOCK and rb3_song_paths(settings) else None]
     lock_note = "   |   ".join(n for n in locks if n) or None
     caption = caption_for(game, scores, level, lock_note=lock_note)
     return report.build_report(library, unanalyzed, scores.score_file, level, report_path, caption,
-                               scores.warning, history, game, scores.info, detail_levels, quiet,
-                               rating=getattr(settings, "RATING", "both"))
+                               warning=scores.warning, history=history, game=game, info=scores.info,
+                               detail_levels=detail_levels, quiet=quiet, rating=settings.RATING)
 
 # the RB3 cache's library and unanalyzed tables, or None before its first build
 def _rb3_tables(paths):
@@ -253,21 +209,11 @@ def _read_library(path):
 def produce(game, score_path, settings, paths, verbose, quiet, level, profile=games.UNSET):
     say = (lambda *a: None) if quiet else print
     result = report_run(game, score_path, paths=paths, settings=settings, level=level, profile=profile, quiet=quiet)
-    if result.warning:
-        say(f"Warning: {result.warning}")
-    say(f"Report: {result.path.resolve()}")
-    for line in summary_lines(result):
+    for line in console.result_lines(result, game, settings):
         say(line)
-    if getattr(settings, "CACHE_LOCK", False) and getattr(result, "not_in_library", 0):
-        say(f"  {result.not_in_library:,} scores are for songs the locked cache doesn't have")
-    if game.cli == "rb3" and getattr(result, "not_in_library", 0):
-        say(f"  {result.not_in_library:,} played charts have no rating (not in your song folders or the reference "
-            f"table)")
-    if game.cli == "rb3" and getattr(settings, "RB3_CACHE_LOCK", False) and rb3_song_paths(settings) \
-            and getattr(result, "not_in_library", 0):
-        say("  the RB3 song cache is locked, run with --rebuild")
     if verbose:
-        print_details(result, game)
+        for line in console.detail_lines(result, game):
+            print(line)
     return result
 
 # game (CH/YARG) -> pipeline -> report output
@@ -300,6 +246,7 @@ USAGE = """usage: python -m d_level ch | yarg | rb3 [options]
   yarg        Rebuild the song cache if library changed, analyze, write the spreadsheet for YARG
   rb3         The same for Rock Band 3, from its save (RB3_SAVE_PATH in settings.py)
   help        this message
+  --version   the tracker's version
 
 options (python -m d_level ch -h for details): --rebuild, --scores FILE, --level LEVEL, -v
 yarg also takes --profile NAME [NAME ...] or --profile all"""
@@ -333,6 +280,9 @@ def main(argv=None):
         print(USAGE)
         if not argv:
             raise SystemExit("\nChoose a run: python -m d_level ch, python -m d_level yarg, or python -m d_level rb3")
+        return
+    if argv[0] in ("--version", "-V"):
+        print(f"D Level Tracker {__version__}")
         return
     game = argv[0]
     if game not in games.GAMES:

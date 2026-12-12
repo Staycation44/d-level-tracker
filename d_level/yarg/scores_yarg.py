@@ -76,8 +76,9 @@ REQUIRED = {
 _TICKS_EPOCH = datetime.datetime(1, 1, 1)
 
 
+# scores.db does not match the known layout; nothing is reported from it
 class YargFormatError(ValueError):
-    """scores.db does not match the known layout; nothing is reported from it."""
+    pass
 
 # one players result
 @dataclasses.dataclass(frozen=True)

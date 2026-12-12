@@ -148,8 +148,8 @@ def profiles(_settings, _score_path, _paths):
 
 def read_scores(score_path, settings, paths, _profile=None):
     folder = pathlib.Path(paths.snapshots) / FOLDER
-    score_file, note, warning = read_current(score_path, getattr(settings, "RB3_SAVE_PATH", None), folder)
-    info = {"variant": getattr(settings, "RB3_VARIANT", reference.RB3DX) or reference.RB3DX}
+    score_file, note, warning = read_current(score_path, settings.RB3_SAVE_PATH, folder)
+    info = {"variant": settings.RB3_VARIANT}
     return score_model.Scores(score_file, note, warning, None if score_path else folder, info)
 
 
@@ -188,7 +188,7 @@ def from_json(data):
         results = tuple(tuple(scores_rb3.PartResult(p[0], p[1], p[2], p[3], tuple(p[4])) for p in levels)
                         for levels in s["parts"])
         records.append(scores_rb3.SongRecord(
-            slot=slot, song_id=s["id"], instrument_mask=0, review=s["review"],
+            slot=slot, song_id=s["id"], review=s["review"],
             last_played=datetime.datetime.fromisoformat(s["last_played"]) if s["last_played"] else None,
             play_count=s["plays"], high_scores=tuple(tuple(h) for h in s["high"]), results=results))
     return records
@@ -254,7 +254,7 @@ def _read_current(score_path, save_path, folder):
                 "")
     if not save_path:
         if newest(folder) is None:
-            raise SetupError("set RB3_SAVE_PATH in settings.py to your save file")
+            raise SetupError("No Rock Band 3 save found (set RB3_SAVE_PATH in settings.py)")
     path = pathlib.Path(save_path) if save_path else None
     if path is not None and path.is_file():
         snap, _written = save(_save_bytes(path), path.stat().st_mtime, folder, path)

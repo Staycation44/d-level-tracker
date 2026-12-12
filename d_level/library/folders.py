@@ -43,7 +43,7 @@ def _key(settings):
 
 
 def _locked(settings):
-    return bool(getattr(settings, "CACHE_LOCK", False))
+    return settings.CACHE_LOCK
 
 
 def library_folders(settings):

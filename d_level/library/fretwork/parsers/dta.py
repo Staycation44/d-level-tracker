@@ -27,8 +27,9 @@ CLOSERS = ')}]'
 _DELIMS = OPENERS + CLOSERS + ';"\''
 
 
+# Raised for malformed DTA text
 class DtaError(ValueError):
-    """Raised for malformed DTA text."""
+    pass
 
 
 def tokenize(text):

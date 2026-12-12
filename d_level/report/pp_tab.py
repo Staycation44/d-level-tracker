@@ -3,7 +3,7 @@ PP TAB: everything used to build out dd for the report, kept modular
 
     write_pp            the Top plays tab: the total and its change, the top plays with each one's weight
                         (pp over time is on the Charts tab, charts_tab.history_chart)
-    headline            the Charts header's pp and its change (pp Δ) (summary_tab.write_headline)
+    headline            the Charts header's pp and its change (pp Δ) (charts_tab.write_headline)
     session_section     the Session tab's pp before -> after and the plays that moved it (session_tab.write_session)
     DETAIL_COLUMNS      the Detail tabs' pp column (detail_tab.frame_for / write_detail), filled by with_detail
 

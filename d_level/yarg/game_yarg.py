@@ -1,7 +1,7 @@
 """
 GAME (YARG): Specifics for a YARG derived report
 
-The library table (library/table.py) holds both games' details
+The library table (library/table.py) holds every game's details
 Report generation reads that through the game's view to get specifics (differences in scoring/star/note hash, etc)
 
 YARG specifics:
@@ -373,7 +373,7 @@ def read_current(score_path=None, settings=None, snapshot_root=None, profile=Non
         if path.is_file():
             db, when, written = save_snapshot(path, folder)
             if written:
-                prune(folder, getattr(settings, "YARG_KEEP", None))
+                prune(folder, settings.YARG_KEEP)
             warning = ""
         else:
             snap, db = _newest_database(path, folder, checked)

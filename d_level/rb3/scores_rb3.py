@@ -50,7 +50,7 @@ VOCAL_PARTS = (PARTS.index("vocals"), PARTS.index("harmony"))
 LEVELS = ("easy", "medium", "hard", "expert")
 GOLD = 6
 
-FLAG_BRE, FLAG_FULL_COMBO, FLAG_DRUM_ROLLS, FLAG_UNSYNCED = 0x01, 0x04, 0x10, 0x80
+FLAG_FULL_COMBO = 0x04
 
 RECORD_SIZES = {470: 3, 454: 2}
 KEY_SIZE = 4                               # song id
@@ -63,8 +63,9 @@ LAYOUTS = tuple((size + key, key) for key in (KEY_SIZE, 0) for size in RECORD_SI
 SEC_DAY, SEC_MONTH, SEC_YEAR = 86400, 0x2A3000, 0x1FA4000
 YEARS = (2008, 2100)                # valid years, rip people playing RB3DX in 80 years
 
+# the file holds no song records this reader recognizes
 class Rb3SaveError(ValueError):
-    """the file holds no song records this reader recognizes"""
+    pass
 
 
 @dataclasses.dataclass(frozen=True)
@@ -88,7 +89,6 @@ class PartResult:
 class SongRecord:
     slot: int
     song_id: int
-    instrument_mask: int
     review: int
     last_played: datetime.datetime         # None when 0 / not a date
     play_count: int
@@ -108,16 +108,6 @@ class SongRecord:
 class SaveScores:
     path: pathlib.Path
     records: tuple                         # SongRecord, non-empty slots only, in slot order
-    offset: int                            # where the record block starts in the (decompressed) file
-    record_size: int
-    endian: str                            # '>' or '<' (a real PS3 / RPCS3 save is little-endian)
-    lookups_matched: int                   # songs whose (id, last played) were also found in the slot table
-    compressed_at: int = None              # offset of the zlib stream the records were in, if they were
-    key_size: int = 0                      # bytes of song id before each record (4 in a real save)
-    seed_at: int = None                    # where the obfuscation seed was, if the records were obfuscated
-
-    def by_song(self):
-        return {r.song_id: r for r in self.records}
 
 
 def date_from_code(code):
@@ -132,11 +122,6 @@ def date_from_code(code):
         return datetime.datetime(year + 2000, month + 1, day, hour, minute, second)
     except ValueError:
         return None
-
-
-def date_to_code(when):
-    return ((when.year - 2000) * SEC_YEAR + (when.month - 1) * SEC_MONTH + when.day * SEC_DAY
-            + when.hour * 3600 + when.minute * 60 + when.second)
 
 
 # ------------------
@@ -167,7 +152,7 @@ def decode(buf, offset, size=470, endian=">", slot=0):
             levels.append(PartResult(b[q], b[q + 1], int.from_bytes(b[q + 2:q + 4], order), b[q + 4],
                                      tuple(b[q + 5:q + 8])))
         results.append(tuple(levels))
-    return SongRecord(slot=slot, song_id=sid, instrument_mask=int.from_bytes(b[4:6], order), review=b[6],
+    return SongRecord(slot=slot, song_id=sid, review=b[6],
                       last_played=date_from_code(int.from_bytes(b[7:11], order)),
                       play_count=int.from_bytes(b[11:15], order, signed=True),
                       high_scores=tuple(high), results=tuple(results))
@@ -267,23 +252,6 @@ def find_block(data):
     return offset, size, endian, slots, good, key
 
 
-def lookups_matched(data, records, endian):
-    want = {(r.song_id, date_to_code(r.last_played) if r.last_played else 0) for r in records}
-    if not want:
-        return 0
-    order = "big" if endian == ">" else "little"
-    raw = bytes(data)
-    best = 0
-    for residue in range(8):
-        found = set()
-        for at in range(residue, len(raw) - 7, 8):
-            pair = (int.from_bytes(raw[at:at + 4], order, signed=True), int.from_bytes(raw[at + 4:at + 8], order))
-            if pair in want:
-                found.add(pair)
-        best = max(best, len(found))
-    return best
-
-
 def _records(data, offset, size, endian, slots, key=0):
     out = []
     for slot in range(min(slots, MAX_SLOTS * 2)):
@@ -359,7 +327,7 @@ def _rank(found):
 def read_bytes(data, path=None):
     data = bytes(data)
     plain, found = data, None
-    compressed_at = seed_at = None
+    seed_at = None
     for at, endian in seed_candidates(plain):
         inner = unobfuscate(plain, at, endian)
         inside = find_block(inner[:(MAX_SLOTS + 1) * max(size for size, _key in LAYOUTS) + 8])
@@ -368,18 +336,16 @@ def read_bytes(data, path=None):
     if found is None:
         found = find_block(plain)
     if seed_at is None and (found is None or found[3] < WEAK_RUN):
-        for at, inner in _zlib_streams(plain):
+        for _at, inner in _zlib_streams(plain):
             inside = find_block(inner)
             if inside is not None and _rank(inside) > _rank(found):
-                found, data, compressed_at = inside, inner, at
+                found, data = inside, inner
                 break
     if found is None:
         raise Rb3SaveError(f"{path or 'save file'}: no Rock Band 3 song records found - not an RB3 save")
     offset, size, endian, slots, _good, key = found
     records = _records(data, offset, size, endian, slots, key)
-    return SaveScores(path=pathlib.Path(path) if path else None, records=records, offset=offset,
-                      record_size=size - key, endian=endian, lookups_matched=lookups_matched(data, records, endian),
-                      compressed_at=compressed_at, key_size=key, seed_at=seed_at)
+    return SaveScores(path=pathlib.Path(path) if path else None, records=records)
 
 
 SAVE_NAMES = ("save.dat", "band3")
@@ -409,20 +375,6 @@ def read(path):
     return read_bytes(path.read_bytes() if inner is None else inner, path)
 
 
-def summary(scores):
-    guitar = [r for r in scores.records if any(res.played for res in r.results[GUITAR])]
-    lines = [f"{len(scores.records)} songs in the save ({len(guitar)} with guitar results), "
-             f"block at byte {scores.offset}, {scores.record_size}-byte records, "
-             f"{'big' if scores.endian == '>' else 'little'}-endian"
-             + (", keyed by song id" if scores.key_size else "")
-             + (f", obfuscated (seed at byte {scores.seed_at})" if scores.seed_at is not None else "")
-             + (f", inside a zlib stream at byte {scores.compressed_at}" if scores.compressed_at is not None else "")]
-    if scores.key_size == 0:
-        lines.append(f"slot table check: {scores.lookups_matched} of {len(scores.records)} songs found there")
-    if len(scores.records) >= MAX_SLOTS:
-        lines.append("the save is full (1000 songs): RB3 is now dropping the least recently played songs' results")
-    return "\n".join(lines)
-
 
 # ------------------------------
 # the tracker score model
@@ -448,11 +400,3 @@ def score_file(records):
 def lookup_entry(song, e):
     return {"score": e.score, "stars": e.stars, "pct": e.percent, "fc": e.fc, "plays": song.plays, "speed": e.speed,
             "pct_exact": None, "preset": None}
-
-
-# ------------------
-# song ids
-# ------------------
-
-# RB3Enhanced's id for a text song_id: (fretwork parsers/dta.py)
-from d_level.library.fretwork.parsers.dta import rb3e_song_id

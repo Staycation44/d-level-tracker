@@ -111,7 +111,7 @@ class ReportData:
             progress=self.progress, your_d=self.your_d, warning=self.warning, pp=self.pp, rating=self.rating)
 
 # the report's steps, in order (the progress bar's ticks)
-STEPS = ("joining scores", "D level history", "targets and session", "detail tabs",
+STEPS = ("joining scores", "D Level history", "targets and session", "detail tabs",
          "writing spreadsheet")
 
 
@@ -190,7 +190,7 @@ def write_spreadsheet(data, out_path):
         _write_tabs(data, out_path, details, extra, drop)
     except PermissionError:
         # Windows refuses to overwrite a spreadsheet that's open in Excel
-        raise LevelError(f"Couldn't write {out_path} - close the spreadsheet if it's open, then run again")
+        raise LevelError(f"Couldn't write {out_path} (close the spreadsheet, then run again)")
     return out_path
 
 

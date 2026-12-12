@@ -19,7 +19,8 @@ Where every pipeline file lives:
     reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx, rb3_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
 
-The song folders come from Clone Hero's and YARG's own settings (library/folders.py), one library for both games
+The song folders come from Clone Hero's and YARG's settings (library/folders.py), one library for both games
+Rock Band 3 rates from that library, its reference table, and its own song cache when RB3_SONG_PATHS is set
 """
 
 import dataclasses
@@ -101,8 +102,7 @@ class Settings:
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
     CACHE_LOCK: bool = False                # True: reuse the song cache without checking the song folders
     RATING: str = "both"                    # "both", "d_level" or "dd" for the report
-    PP: bool = True                         # older settings files: PP = False means RATING = "d_level"
-    RB3_SAVE_PATH: str = None               # the Rock Band 3 save: RPCS3 / PS3 SAVE.DAT, or an Xbox 360 save.dat
+    RB3_SAVE_PATH: str = None               # the RB3 save: RPCS3 / PS3 SAVE.DAT, or an Xbox 360 band3/save.dat
     RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
     RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache
     RB3_CACHE_LOCK: bool = False            # True: reuse the RB3 song cache without checking RB3_SONG_PATHS
@@ -115,14 +115,14 @@ def _check(settings):
     if problem:
         raise SetupError(problem)
     if settings.WORKING_LEVEL != "auto" and settings.WORKING_LEVEL not in LEVELS:
-        raise SetupError(f"settings.py: WORKING_LEVEL {settings.WORKING_LEVEL!r}: expected \"auto\" or one of "
-                         f"{', '.join(LEVELS)}")
+        raise SetupError(f"settings.py: WORKING_LEVEL must be \"auto\", {', '.join(LEVELS[:-1])} or {LEVELS[-1]}, "
+                         f"not {settings.WORKING_LEVEL!r}")
     detail = settings.DETAIL_LEVELS
     if detail is not None and detail != "auto":
         bad = [lvl for lvl in ([detail] if isinstance(detail, str) else detail) if lvl not in LEVELS]
         if bad:
-            raise SetupError(f"settings.py: DETAIL_LEVELS: unknown level(s) {bad}; expected \"auto\" or a list of "
-                             f"{', '.join(LEVELS)}")
+            raise SetupError(f"settings.py: DETAIL_LEVELS must be \"auto\", a level or a list of levels "
+                             f"({', '.join(LEVELS)}), not {detail!r}")
     profile = settings.YARG_PROFILE
     names = profile if isinstance(profile, (list, tuple)) else [profile]
     if not (profile is None or (names and all(isinstance(n, str) for n in names))):
@@ -153,7 +153,7 @@ def _check(settings):
 
 # RB3_SONG_PATHS as a list of folders ([] when unset), or None when it isn't a folder or list of folders
 def rb3_song_paths(settings):
-    value = getattr(settings, "RB3_SONG_PATHS", None)
+    value = settings.RB3_SONG_PATHS
     if value is None:
         return []
     folders = [value] if isinstance(value, str) else value
@@ -176,16 +176,27 @@ def _module(path):
     return module
 
 
+# settings, read in any capitalization
+CHOICES = ("LIBRARY_GAMES", "YARG_BUILD", "WORKING_LEVEL", "DETAIL_LEVELS", "RATING", "RB3_VARIANT")
+
+
+def _lower(value):
+    if isinstance(value, str):
+        return value.strip().lower()
+    if isinstance(value, (list, tuple)):
+        return [v.strip().lower() if isinstance(v, str) else v for v in value]
+    return value
+
+
 def load_settings(path=None):
     module = _module(path)
     values = {f.name: getattr(module, f.name) for f in dataclasses.fields(Settings) if hasattr(module, f.name)}
     values["YARG_BUILD"] = values.get("YARG_BUILD") or "auto"
     values["LIBRARY_GAMES"] = values.get("LIBRARY_GAMES") or "both"
     values["RB3_VARIANT"] = values.get("RB3_VARIANT") or "rb3dx"
-    if "RATING" not in values and values.get("PP") is False:
-        values["RATING"] = "d_level"
-    if values.get("RATING") == "pp":
-        values["RATING"] = "dd"
+    for name in CHOICES:
+        if name in values:
+            values[name] = _lower(values[name])
     settings = Settings(**values)
     _check(settings)
     return settings
