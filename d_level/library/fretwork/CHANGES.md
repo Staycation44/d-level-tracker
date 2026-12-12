@@ -19,3 +19,5 @@ Based on [fretwork](https://github.com/Staycation44/fretwork/) v1.3, D values & 
 | --- | --- |
 | Score data | `ticks`, `sustain` & associated ini settings, `sustain_lanes`, `star_power`, `solos`, and .mid `BREs` (for YARG accuracy) |
 | `settings` (per song and per copy) | the `song.ini` scoring settings (`sustain_cutoff_threshold`, `multiplier_note`, `hopo_frequency`), compared across copies of a chart |
+| Rock Band `songs_updates` / `songs_upgrades` (`rb_mods.py`) | update and upgrade MIDIs laid over the songs they name before they're read |
+| `SongId` (Rock Band songs) | the numeric `song_id` Rock Band 3 keys its scores on |

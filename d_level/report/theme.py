@@ -5,9 +5,12 @@ THEME: the spreadsheet's color palette, fonts, number formats, and the cell and 
 import copy
 import platform
 
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from d_level.columns import D_LEVEL, MOVED_D_LEVEL
 from d_level.values import is_missing
 
 CALCTIER = 'CalcTier'
@@ -37,6 +40,8 @@ ORANGE = 'D08A3E'
 RED = 'C0605C'
 LEVEL_COLORS = {'easy': GREEN, 'medium': BLUE, 'hard': ORANGE, 'expert': RED}
 VIOLET = '9B7BEA'
+PINK = 'E07BB0'
+PINK_TINT = '47283A'
 TEAL = '3FB8AF'
 CHARTS_BLUE = '3D6FB8'
 GRAY = '6B7280'
@@ -69,6 +74,7 @@ RANKS = [GOLD, GREEN, BLUE, VIOLET, ORANGE, RED]
 STAR_COLORS = {
     'clonehero': {7: RANKS[0], 6: RANKS[1], 5: RANKS[2], 4: RANKS[3], 3: RANKS[4], 2: RANKS[5], 1: GRAY, 0: GRAY},
     'yarg': {6: RANKS[0], 5: RANKS[1], 4: RANKS[2], 3: RANKS[3], 2: RANKS[4], 1: RANKS[5], 0: GRAY},     # 6 = Gold
+    'rb3': {6: RANKS[0], 5: RANKS[1], 4: RANKS[2], 3: RANKS[3], 2: RANKS[4], 1: RANKS[5], 0: GRAY},      # 6 = Gold
 }
 UNPLAYED_COLOR = SLATE
 PLAYED_COLOR = BLUE
@@ -77,7 +83,7 @@ ACCURACY_COLORS = {'FC': RANKS[0], '100': RANKS[1], '99': RANKS[2],
 GROUP_COLORS = {'Complete': PLAYED_COLOR, 'Incomplete': GRAY, 'Unplayed': UNPLAYED_COLOR}     # target tabs' bars
 YOUR_D_COLOR = GOLD
 
-# the Summary header, color per group (header / separator)
+# the Charts tab header, color per group (header / separator)
 HEADLINE_GROUPS = {'songs': ('24364F', BLUE), 'fc': ('463C1C', GOLD),
                    'plays': ('35304F', VIOLET), 'level': ('1E4441', TEAL)}
 
@@ -96,8 +102,8 @@ D_FORMAT = '0.0'
 YOUR_D_DECIMALS = '0.000'
 YOUR_D_CHANGE = '+0.000;-0.000;0.000'
 TIER_FORMAT = '0.00'
-YOUR_D_FORMATS = {'D level': YOUR_D_DECIMALS, 'Change': YOUR_D_CHANGE, 'D': D_FORMAT,
-                  'Moved D level': YOUR_D_CHANGE}
+YOUR_D_FORMATS = {D_LEVEL: YOUR_D_DECIMALS, 'Change': YOUR_D_CHANGE, 'D': D_FORMAT,
+                  MOVED_D_LEVEL: YOUR_D_CHANGE}
 
 
 # ----------------
@@ -136,6 +142,15 @@ def put_label(worksheet, row, col, value, font):
     cell.fill = BG_FILL
     return cell
 
+# every tab's title (yarg gets the engine tag)
+def put_title(worksheet, text, tag=None):
+    if tag:
+        tag_text, color = tag
+        title_font = dict(rFont=PAGE_TITLE_FONT.name, sz=PAGE_TITLE_FONT.sz, b=True)
+        text = CellRichText([TextBlock(InlineFont(color=PAGE_TITLE_FONT.color.rgb, **title_font), text + " "),
+                             TextBlock(InlineFont(color=color, **title_font), tag_text)])
+    return put_label(worksheet, 1, 1, text, PAGE_TITLE_FONT)
+
 # shrinking headers
 def style_header_cell(cell, wrap=False):
     cell.fill = HEADER_FILL
@@ -145,8 +160,8 @@ def style_header_cell(cell, wrap=False):
                                wrap_text=wrap, shrink_to_fit=not wrap)
 
 
+# 'left' / 'center', or (horizontal, indent) -> Alignment; None stays None
 def alignment_of(spec):
-    """'left' / 'center', or (horizontal, indent) -> Alignment; None stays None"""
     if spec is None:
         return None
     horizontal, indent = (spec, 0) if isinstance(spec, str) else spec

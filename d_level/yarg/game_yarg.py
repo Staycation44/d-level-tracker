@@ -1,7 +1,7 @@
 """
 GAME (YARG): Specifics for a YARG derived report
 
-The library table (library/table.py) holds both games' details
+The library table (library/table.py) holds every game's details
 Report generation reads that through the game's view to get specifics (differences in scoring/star/note hash, etc)
 
 YARG specifics:
@@ -19,9 +19,9 @@ Only songs in YARG's own song folders are in its view
 SNAPSHOTS: SQLite backups of YARG's scores.db, one per session
 
     snapshots/yarg_nightly/yarg_2026-10-18T2130.db.gz       one folder per launcher build, named by the newest play
-    snapshots/yarg/                                         a portable download's scores, or YARG_DATA_PATH's
+    snapshots/yarg/                                         a portable install scores, or YARG_DATA_PATH
 
-A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing.
+A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing
 
 HISTORY: scores.db keeps every play with its time, so the history is read from it directly
 
@@ -108,6 +108,15 @@ def caption(info, level):
         parts.append(f"engine {scores_yarg.preset_name(main)} ({n:,} of {total:,} plays)")
     return "   |   ".join(parts)
 
+# YARG engine Preset (text, color)
+def title_tag(info, level):
+    used = scores_yarg.presets_used(info['db'], info['player'], score_model.LEAD, levels.index(level)) \
+        if info.get('player') else {}
+    if not used:
+        return None
+    name, color = scores_yarg.preset_tag(next(iter(used)))
+    return f"({name})", color
+
 # play time: five-fret guitar plays only
 def plays_and_seconds(score_file, info, length):
     mine = [p for p in scores_yarg.plays_of(info['db'].plays, info.get('player'))
@@ -119,7 +128,7 @@ def play_scopes(_score_file):
 
 # profile picking: the profiles a run reports -> [name], or [None] for the one with the most guitar plays
 # YARG_PROFILE: None (most plays) / a name / a list of names / or "all" (every named profile with YARG_MIN_PLAYS)
-# Each is reported on its own file when multiple
+# Each profile gets a separate report when there's more than one
 def profiles(settings, score_path, paths):
     wanted = settings.YARG_PROFILE
     if isinstance(wanted, (list, tuple)):
@@ -232,9 +241,9 @@ def read_backup(gz_path):
     return dataclasses.replace(db, path=pathlib.Path(gz_path), build="")
 
 
-# ---------
+# ------------------
 # read snapshots
-# ---------
+# ------------------
 
 # nightly or release, or "" (a portable download or YARG_DATA_PATH): snapshots/yarg/
 def snapshot_folder(root, build):
@@ -249,11 +258,11 @@ def score_db(settings):
     path, build = scores_yarg.default_db_path(settings.YARG_BUILD)
     return path, build, [p for _b, p in scores_yarg.db_candidates(settings.YARG_BUILD)]
 
+# the score database as read during this run:
+_LIVE = {}
 
-_LIVE = {}                      # the score database as read during this run: {file key: [Database, digest or None]}
 
-
-# the live database (or a --scores file), read once per run however many profiles are reported
+# the active database
 def live_database(path):
     key = _file_key(path)
     if key not in _LIVE:
@@ -364,7 +373,7 @@ def read_current(score_path=None, settings=None, snapshot_root=None, profile=Non
         if path.is_file():
             db, when, written = save_snapshot(path, folder)
             if written:
-                prune(folder, getattr(settings, "YARG_KEEP", None))
+                prune(folder, settings.YARG_KEEP)
             warning = ""
         else:
             snap, db = _newest_database(path, folder, checked)

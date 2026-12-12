@@ -9,7 +9,7 @@ A metric like this requires 3 parts:
 
 D Level uses:
 - **Unified Difficulty:** [fretwork](https://github.com/Staycation44/fretwork)'s D for Lead Guitar
-- **Score Data:** CH's scoredata.bin *or* YARG's scores.db to provide accuracy scores
+- **Score Data:** CH's scoredata.bin, YARG's scores.db, *or* a Rock Band 3 save file to provide accuracy scores
 - **Fixed Model:** A log scale linear model, balancing miss rate vs chart D
 
 ## How It Works
@@ -68,7 +68,7 @@ Because of the slope, the model can essentially run in reverse to use your level
 This shows up in the Report in a few ways:
 - **Expected Result:** The accuracy range predicted from your D Level for a chart (displayed for both played and unplayed charts). The middle of the range is used in calculations.
 - **Below expected:** Played charts ≥50% of your level where you're furthest under Expected, a good list of replays
-- **Gain at Expected:** Estimated increase to your D Level if a below-expected result reaches its Expected %
+- **+D Level at Expected:** Estimated increase to your D Level if a below-expected result reaches its Expected %
 
 ## D Level compared to osu!'s pp
 
@@ -79,6 +79,22 @@ If you've played **osu!**, you'll be familiar with **performance points (pp)**. 
 **D Level is a moving measurement:** A fitted estimate based on best recorded results, on the same D scale from fretwork. Playing more can raise it, but typically just makes the estimate more certain. One excellent play barely moves it, easy charts stop counting once you've outgrown them, and it falls whenever new results come in below what it expects.
 
 D Level is a bit more comparable to **Etterna's skill rating.** Chart difficulty (MSD) and player rating share the same scale, accuracy is the measure of performance, and your rating is found by searching for a level that fits your best results. The main difference is that Etterna's fit excludes results below a threshold, meaning it can't really go down. D Level counts results on both sides of the fit so new charts can drop your Level.
+
+## dd in the Report
+
+The report also keeps **dd**, an osu!-style running total of your best plays. How it works is in [DD.md](DD.md).
+
+`RATING` in settings.py determines what the report shows you:
+
+| `RATING` | What you get |
+| --- | --- |
+| `"both"` (default) | D Level and dd together on the report |
+| `"d_level"` | D Level only report |
+| `"dd"` | dd only report |
+
+dd is built on the same model: a play's **performance D** is based on D Level, so a 98% is worth the chart's D, and better results are worth more. The **dd gains** tab ranks each chart at the top of its Expected range, so overperformance is rewarded.
+
+**Below expected** and **dd gains** are separate lists. Below expected finds results under what your level predicts (consistency) & dd gains finds the improvements that would move your total (top performance).
 
 ## Limitations
 

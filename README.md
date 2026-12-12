@@ -1,6 +1,6 @@
 # D Level Tracker
 
-A report builder that tracks 5-Fret Guitar skill progress over time in **Clone Hero** & **YARG** using [fretwork](https://github.com/Staycation44/fretwork)'s D difficulty ratings to calculate a player's **D Level**, estimating typical performance against score history for a given song library.
+A report builder that tracks 5-Fret Guitar skill progress over time in **Clone Hero**, **YARG** & **Rock Band 3** using [fretwork](https://github.com/Staycation44/fretwork)'s D difficulty ratings to calculate a player's **D Level** (typical chart difficulty level) & **dd** (a pp clone based on D scores), estimating performance against score history for your song library.
 
 [Explainer Video](https://www.youtube.com/watch?v=jjli-x-4Pcw)
 
@@ -9,6 +9,8 @@ A report builder that tracks 5-Fret Guitar skill progress over time in **Clone H
 The tracker reads your song library using a modified version of [fretwork](https://github.com/Staycation44/fretwork), your game's score files using custom parsers, fits scores against difficulty using a simple model, and writes a spreadsheet with the results.
 
 **D Level** = The D rating of charts you score 98% or better on about half the time. Detailed explainer in [D_LEVEL.md](D_LEVEL.md)
+
+**dd** = An osu!-style running total of your best plays on hard charts. Explainer in [DD.md](DD.md)
 
 Chart, Midi, .sng, rb3con, extracted CON & PKG files are supported, yargsongs are excluded from the cache.
 
@@ -23,7 +25,9 @@ If you have a portable or non-standard install, `settings.py` requires a couple 
 - `CH_PORTABLE_PATH`: the portable install location or the Clone Hero folder holding `settings.ini` if your Documents folder has moved
 - `YARG_DATA_PATH`: YARG's data folder (holding `settings.json` and `scores`) - YARG's "Open Persistent Data Path" button opens it
 
-This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the code to overwrite your library diff tags to display CalcTier in-game, which definitely makes using the tracker easier, but isn't required. Don't worry, it doesn't break leaderboards in CH (they use an MD5 hash of the notes file to confirm charts for validity, not song.ini data).
+Rock Band 3 always needs `RB3_SAVE_PATH` set to your save file's path on your PC, `RB3_SONG_PATHS` is optional (only necessary if you store your RB3DX songs on your PC), otherwise your library is rated against a reference library.
+
+This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the code to overwrite your library diff tags to display CalcTier in CH & YARG, which definitely makes using the tracker easier, but isn't required. Don't worry, it doesn't break leaderboards in CH (they use an MD5 hash of the notes file to confirm charts for validity, not song.ini data).
 
 ## 2. Running The Tracker
 
@@ -31,46 +35,80 @@ This tool uses fretwork's D & CalcTier for song tiering. Fretwork contains the c
 | --- | --- |
 | Clone Hero | `python -m d_level ch` *or* `update_ch.bat` |
 | YARG | `python -m d_level yarg` *or* `update_yarg.bat` |
+| Rock Band 3 | `python -m d_level rb3` *or* `update_rb3.bat` with `RB3_SAVE_PATH` set in `settings.py` |
 
 Run an update after each session and check the report for your progress. The .bats are the easiest method, but you can also run the commands in your preferred terminal.
 
-The first run builds the fretwork song cache of your library, which takes ~1 min per 3,000 songs. After that an updated report should take a few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed.
+The first run builds the fretwork song cache of your library, which takes ~30 secs per 3,000 songs. After that an updated report should take a few seconds. The cache is rebuilt automatically whenever songs are added, deleted, or changed, unless locked in the settings.
 
-A few new folders & files are created during the initial run. Keep your snapshots safe, YARG can maintain history due to the structure of its scores, but if you delete the CH snaps you will lose your history.
+A few new folders & files are created during the initial run. Keep your snapshots safe, YARG can maintain history due to the structure of its scores, but if you delete the CH/RB snaps you will lose your history.
 
 | Folder | What's in it |
 | --- | --- |
-| `snapshots/` | A compressed copy of your score files from each run/game |
+| `snapshots/` | A compressed copy of your score files from each run/game, RB3 saves only required data as a json |
 | `working/` | The data used to build the spreadsheet |
 | `caches/` | The library cache & any parsing errors |
 | `reports/` | The reports, open them up and review your progress |
 
-**Windows Task Scheduler:** you can create a task that runs `python` with the arguments `-m d_level ch` or `-m d_level yarg` with *Start in* set to the script folder to run updates on a regular cadence.
+### Rock Band 3 (DX/E) Support
+
+The tracker can read Rock Band 3 save data directly. Set `RB3_SAVE_PATH` in `settings.py` to it:
+
+| Platform | Save |
+| --- | --- |
+| RPCS3 | `dev_hdd0\home\00000001\savedata\BLUS30463-AUTOSAVE\SAVE.DAT` in an RPCS3 folder |
+| PS3 | `SAVE.DAT` copied off the console and decrypted first (with Apollo Save Tool or similar) |
+| Xbox 360 | The save package copied off the console (`band3`), or the `save.dat` inside it |
+
+RB3, RB3DX, and RB3E saves should all function the same way.
+
+**Where the D Scores come from for console songs:** most charts are encrypted (or stored only on the console), so the tracker includes a reference table of D scores matched to song id for ~9,000 commonly available officials and customs pre-parsed through fretwork.
+
+**Rock Band 3 song folders (optional):** if you keep RB songs on your PC, set `RB3_SONG_PATHS`. They get their own song cache. Customs with a text song id are matched the way RB3Enhanced saves them. `RB3_VARIANT` picks which charts the table rates: `"rb3dx"` (Rock Band 3 Deluxe updates, the default) or `"vanilla"` (Rock Band 3 charts with no updates).
 
 ## 3. The Report
 
 The spreadsheet produced per game/profile that tracks your progress and D Level history
 
+`RATING` in `settings.py` picks what the report rates you by: `"d_level"`, `"dd"`, or `"both"` (default)
+
 | Tab | What it shows |
 | --- | --- |
-| Charts | Summary header, with a graph describing D Level change over time, plus some library performance/completion graphs |
-| Session | What changed in the most recent snapshot and plays that moved D Level, if below Expert will also let you know when you're ready to move up a level |
-| Targets (Expert) | **CH: 5★, 6★, 7★, FC or YARG: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
+| Charts | Summary header, with a graph describing D Level and dd over time, plus some library performance/completion graphs |
+| Session | What changed in the most recent snapshot and plays that moved D Level and dd, if below Expert will also let you know when you're ready to move up a level |
+| Targets (Expert) | **CH: 5★, 6★, 7★, FC or YARG / RB3: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
 | Target (below Expert) | **Step up to [next level]:** 25 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level reaches the typical (median) official chart at your current level |
-| Playlists |  **Next up:** 50 unplayed charts around your D Level, **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level |
-| EMHX Detail | One tab per active level containing the complete library, song rows sorted by D, with each play's current **D impact** |
+| Playlists |  **Next up:** 50 unplayed charts around your D Level, **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd gains:** Played charts where a good run (the top of your Expected range) would add to your dd |
+| Top plays | Your top 100 plays and what each adds to your dd |
+| EMHX Detail | One tab per active level containing the complete library, song rows sorted by D, with each play's current **D impact** and **dd** |
 
 ## 4. Settings
 
-Nothing is required on standard installs:
+Nothing is required on standard CH/YARG installs, just run the updates. If you want to change anything, these are the options available:
 
 | Setting | What it does |
 | --- | --- |
 | `LIBRARY_GAMES` | set game libraries: `"both"` (default), `"ch"` or `"yarg"` (pulls from both release & nightly) |
 | `CH_PORTABLE_PATH` | Clone Hero portable install's folder, or the folder holding CH's `settings.ini` if Documents has moved |
 | `YARG_DATA_PATH` | YARG's data folder, if it isn't in the default place (used for both song folders and scores) |
-| `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
 | `YARG_PROFILE` | The YARG profile(s) to report: `None` for main profile, a single `"Profile"`, a list `["Player1", "Lefty"]`, or `"all"` (every profile w/ enough guitar plays) |
+| `RB3_SAVE_PATH` | Your Rock Band 3 save (required for the RB3 report) |
+| `RB3_SONG_PATHS` | Optional: Rock Band 3 library file path(s) outside your Clone Hero / YARG folders, with their own song cache |
+| `RATING` | What the report rates you by: `"both"` (default), `"d_level"`, or `"dd"` |
+
+Advanced:
+
+| Setting | What it does |
+| --- | --- |
+| `CACHE_LOCK` | `True` reuses the song cache without checking the song folders (for folders that aren't always connected) |
+| `RB3_CACHE_LOCK` | `True` reuses the RB3 song cache without checking `RB3_SONG_PATHS` |
+| `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
+| `YARG_MIN_PLAYS` | Guitar plays a profile needs for `YARG_PROFILE = "all"` to report it (default 20) |
+| `YARG_KEEP` | YARG backups kept in `snapshots/` (default 5, `None` or `0` keeps every one) |
+| `RB3_VARIANT` | The reference table subset to use: `"rb3dx"` (default) or `"vanilla"` |
+| `WORKING_LEVEL` | The level the report covers: `"auto"` (the level with the most new or improved results lately) or `"easy"`, `"medium"`, `"hard"`, `"expert"` |
+| `DETAIL_LEVELS` | Which levels get a Detail tab: `"auto"` (the working level and the next one up), a level, or a list of levels |
+
 
 ## 5. Third-party credits
 
@@ -83,6 +121,14 @@ Nothing is required on standard installs:
 | [YARC-Official/YARG](https://github.com/YARC-Official/YARG) & [YARG.Core](https://github.com/YARC-Official/YARG.Core) | LGPL-3.0 | The layout of YARG's `scores.db`, how it identifies songs, its scoring & star rules, and how it handles BREs. Also compared for songs.dta guitar diff thresholds. No code from either is included: everything here adapted from reading the source / documentation |
 | [arkem/py360](https://github.com/arkem/py360) | BSD 2-Clause | The STFS block-address math in `rb3con_parser.py` is adapted from py360's `stfs.py`; its copyright notice and license are reproduced in that file |
 | The [Free60 project](https://free60.org/System-Software/Formats/STFS/)'s STFS documentation | Unk | The CON (STFS) package layout behind `rb3con_parser.py`, as credited by py360 |
+| [mtolly/onyx](https://github.com/mtolly/onyx) & [StackOverflow0x/RB3-Difficulty-Slider](https://github.com/StackOverflow0x/RB3-Difficulty-Slider) | GPL-3.0 / Unk | Rock Band's difficulty rank-to-tier values in `rb3con_parser.py` |
+| [DarkRTA/rb3](https://github.com/DarkRTA/rb3), the Rock Band 3 decompilation | Unk | The save file structure `scores_rb3.py`, and the scoring and star cutoff rules behind `scoring_rb3.py`. No code from it is included: adapted from reading the source |
+| [RBEnhanced/RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) | GPL-2.0+ | The song id info for customs with a text song id used. Adapted from reading the source |
+| [Rock Band 3 Deluxe](https://github.com/hmxmilohax/rock-band-3-deluxe) by MiloHax | Unk | RB3DX's song updates give the reference table's `rb3dx` ratings and some songs' missing ids |
+| The [osu! wiki](https://osu.ppy.sh/wiki/en/Performance_points) | CC BY-NC 4.0 | The 0.95ⁿ⁻¹ top-play weighting `pp.py` |
+| [ppy/osu](https://github.com/ppy/osu) | MIT | guidance on the rating constants / pp math |
+
+**The RB3 reference table**  holds only numbers worked out from charts: song ids, titles and artists, note counts, durations and fretwork's D and CalcTier - no charts or audio data
 
 **Special thanks to:**
 
@@ -91,6 +137,8 @@ Supersonicboss1 (Leo) - helping with exPKG support
 Wyrdough - reminding me I could just read the games' settings files for Library folders, enabling auto-detection
 
 Okaii - for finding the limits of the model with nearly a full library of FCs
+
+Synkoda - for pushing for the pp analog and testing the RB3DX support on console
 
 ## 6. License
 

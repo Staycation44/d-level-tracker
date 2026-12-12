@@ -14,7 +14,7 @@ working/state.json records the cache, and is what decides whether to rebuild:
     search_paths    the song folders read, in order
     cache_version   version when built, any other version triggers a rebuild
     fingerprints    per song folder: the relative path, size and modified time of the files that make songs
-                    (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages),
+                    (song_kind: song.ini, notes.*, .sng, .mid / .mid.edat, songs.dta, CON packages,
                     read from the folder listing and one stat each - no file is ever opened
     table           {"cache_sha256", "version"}: the cache and table version library.csv was analyzed from
                     (written by table.run, cleared by a rebuild)
@@ -46,10 +46,12 @@ from d_level.library.fretwork.parsers import rb3con_parser
 #   6  song.ini sustain_cutoff_threshold fix
 #   7  Rock Band song formats, note times stored as float32 (cache size reduction)
 #   8  autodetection update
-#   9  other inst SP markers (other_sp) for YARG's new star cutoffs
-CACHE_VERSION = 9
+#   9  other parts' Star Power (other_sp) for YARG's SP-presence star cutoffs
+#  10  Rock Band: songs_updates / songs_upgrades MIDIs laid over the songs
+CACHE_VERSION = 10
 
-NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta"}  # the files the build reads, for fingerprint
+# the files the build reads, for fingerprint (update / upgrade MIDIs are .mid)
+NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta", "songs_updates.dta", "upgrades.dta"}
 EXTS = {".sng", ".mid"}
 SUFFIXES = (".mid.edat",)       # PS3 PKG midis in extracted packs (dta_parser reads them)
 CON_EXTS = {""}                 # unnamed CON packages have no extension: counted by size
@@ -62,8 +64,14 @@ class BuildError(LevelError):
     pass
 
 
+# A cache file whose hash this tool did not record
 class UnknownCacheError(LevelError):
-    """A cache file whose hash this tool did not record."""
+    pass
+
+
+# The cache is locked, but this version can't read it
+class LockedCacheError(LevelError):
+    pass
 
 
 # -----------------
@@ -160,7 +168,7 @@ def needs_build(library, roots, paths=PATHS):
     if not paths.cache(library).is_file():
         return "the song cache file is missing", current
     if entry.get("cache_version") != CACHE_VERSION:
-        return f"the song cache's format changed: v{entry.get('cache_version')} -> v{CACHE_VERSION}", current
+        return "the tracker was updated", current
     if entry.get("search_paths") != roots:
         return "the song folders changed", current
     before = entry.get("fingerprints") or {}
@@ -175,6 +183,20 @@ def needs_build(library, roots, paths=PATHS):
         delta = current["songs"] - sum(f["songs"] for f in before.values() if f)
         return "library changed" + (f", {delta:+,d} songs" if delta else ""), current
     return "", current
+
+
+# locked cache rebuild required message
+def locked_reason(library, paths=PATHS, setting="CACHE_LOCK"):
+    entry = recorded(library, paths)
+    if entry is None or "sha256" not in entry:
+        return "no song cache yet"
+    if not paths.cache(library).is_file():
+        return "the song cache file is missing"
+    if entry.get("cache_version") != CACHE_VERSION:
+        raise LockedCacheError(f"Song cache locked, but built by another version (v{entry.get('cache_version')}, "
+                               f"this version reads v{CACHE_VERSION}) (--rebuild once to refresh, or set {setting} = "
+                               f"False)")
+    return ""
 
 
 # ---------------
@@ -222,7 +244,6 @@ def load(library, paths=PATHS):
         return None
     actual = sha256_file(path)
     if actual != entry["sha256"]:
-        raise UnknownCacheError(f"{path} isn't the song cache this tool wrote (SHA-256 {actual[:12]}...) - refusing "
-                                f"to open it. Rebuild it: python -m d_level ch --rebuild (or yarg)")
+        raise UnknownCacheError("The song cache file doesn't match what the tracker recorded (--rebuild to rebuild it)")
     with open(path, "rb") as f:
         return pickle.load(f), entry

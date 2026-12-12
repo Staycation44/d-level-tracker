@@ -39,8 +39,9 @@ _HEAD = struct.Struct("<4sI")         # header, song count: 8 bytes
 _SONG = struct.Struct("<16sB3s")      # checksum, score count, plays (uint24): 20 bytes
 _BLOCK = struct.Struct("<HBHHBII")    # instrument, difficulty, percent, speed, stars, flag, score: 16 bytes
 
+# scoredata.bin does not match the known layout
 class ScoreFormatError(ValueError):
-    """scoredata.bin does not match the known layout."""
+    pass
 
 
 def _entry(raw, where):

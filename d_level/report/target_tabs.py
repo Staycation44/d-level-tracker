@@ -6,7 +6,8 @@ progress by CalcTier as a chart and table, then every chart still short of it (n
 
 from openpyxl.utils import get_column_letter
 
-from d_level.progress.playlists import LIST_FORMATS
+from d_level.columns import LEVEL_AT
+from d_level.progress.playlists import LIST_FORMATS, PP_GAIN
 from d_level.report.charts_tab import place_chart, tier_bar
 from d_level.report.summary_tab import floor_share
 from d_level.report.theme import (
@@ -15,16 +16,16 @@ from d_level.report.theme import (
     GROUP_COLORS,
     LINE_FONT,
     NOTE_FONT,
-    PAGE_TITLE_FONT,
     fit_width,
     paint_canvas,
     put_label,
+    put_title,
     write_table,
 )
 
 TARGET_LIST_COLUMNS = ['Title', 'Artist', 'Charter', 'D', CALCTIER, 'Now', 'Needs']
 TARGET_WIDTHS = {'Title': 40, 'Artist': 24, 'Charter': 18,
-                 'D': 9, CALCTIER: 10, 'Now': 16, 'Needs': 40}
+                 'D': 9, CALCTIER: 12, 'Now': 16, 'Needs': 40}
 TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
 
 NOW_WIDTH = (16, 30) # Now column range
@@ -45,7 +46,7 @@ def sheet_name(name, taken):
     return candidate
 
 
-LIST_WIDTHS = {**TARGET_WIDTHS, 'Expected': 10, 'Gain at Expected': 17,
+LIST_WIDTHS = {**TARGET_WIDTHS, 'Expected': 12, LEVEL_AT: 17, PP_GAIN: 10,
                'Easy result': 16, 'Medium result': 16, 'Hard result': 16}
 
 GROUP_NAMES = {'Met': 'Complete', 'Short': 'Incomplete'}
@@ -57,13 +58,13 @@ def _is_d(name):
     return name == 'D' or name.endswith(' D')
 
 
-def write_list_tab(worksheet, r, suffix=''):
+def write_list_tab(worksheet, r, suffix='', title_tag=None):
     first = next((df for _t, df, _n in r.sections if len(df.columns)), None)
     columns = list(first.columns) if first is not None else ['Title']
     widths = {**LIST_WIDTHS, 'Now': now_width(*(df for _t, df, _n in r.sections))}
     paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 9 if _is_d(name) else 11)
                              for i, name in enumerate(columns, start=1)}, 11)
-    put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
+    put_title(worksheet, f"{r.name}{suffix}", title_tag)
     row = 2
     for k, line in enumerate(r.lines or []):
         put_label(worksheet, row, 1, line, LINE_FONT if k == 0 else NOTE_FONT)
@@ -88,16 +89,16 @@ def write_list_tab(worksheet, r, suffix=''):
     worksheet.freeze_panes = 'A2'
 
 # chart and table by tier at the top, the charts still short of the target underneath
-def write_target_tab(worksheet, r, suffix=''):
+def write_target_tab(worksheet, r, suffix='', title_tag=None):
     if r.sections is not None:
-        return write_list_tab(worksheet, r, suffix)
+        return write_list_tab(worksheet, r, suffix, title_tag)
     cols = [c for c in TARGET_LIST_COLUMNS if c in r.remaining]
     remaining = r.remaining[cols]
     widths = {**TARGET_WIDTHS, 'Now': now_width(remaining.head(TARGET_ROWS))}
     paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 11)
                              for i, name in enumerate(remaining.columns, start=1)}, 11)
 
-    put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
+    put_title(worksheet, f"{r.name}{suffix}", title_tag)
     since = f"   |   {r.since_last:+d} this session" if r.since_last else ""
     put_label(worksheet, 2, 1, f"{r.scope[:1].upper()}{r.scope[1:]}: {r.met:,} of {r.total:,} complete "
                                f"({floor_share(r.met, r.total):.1%}){since}", LINE_FONT)

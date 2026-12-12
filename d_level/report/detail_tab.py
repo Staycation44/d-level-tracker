@@ -52,8 +52,8 @@ def report_frames(j, game, yd):
     detail['Accuracy'] = [accuracy_bucket(p, fc) if played else None
                           for p, fc, played in zip(detail['Pct'], detail['FC'], detail['Played'])]
     detail = detail.rename(columns={
-        'title': 'Title', 'artist': 'Artist', 'charter': 'Charter', 'release': 'Release', 'song_tier': 'CalcTier',
-        'key': 'Key', 'song_path': 'SongPath',        # Key is the game's checksum (MD5 Clone Hero, SHA-1 YARG)
+        'title': 'Title', 'artist': 'Artist', 'charter': 'Charter', 'release': 
+        'Release', 'song_tier': 'CalcTier', 'key': 'Key', 'song_path': 'SongPath',
     })
     detail['Notes'] = detail.get('note_count')
     detail['CalcTier'] = [official.song_or_chart_tier(t, d) for t, d in zip(detail['CalcTier'], detail['D'])]
@@ -81,8 +81,9 @@ def report_frames(j, game, yd):
 # Detail tabs
 # -------------
 
-CH_ONLY, YARG_ONLY = frozenset({'clonehero'}), frozenset({'yarg'})
-BOTH = CH_ONLY | YARG_ONLY
+CH_ONLY, YARG_ONLY, RB3_ONLY = frozenset({'clonehero'}), frozenset({'yarg'}), frozenset({'rb3'})
+BOTH = CH_ONLY | YARG_ONLY | RB3_ONLY
+WITH_SPEED = CH_ONLY | YARG_ONLY
 
 
 @dataclasses.dataclass(frozen=True)
@@ -108,7 +109,7 @@ COLUMNS = [
     Column('Title', width=34, text=True), Column('Artist', width=22, text=True),
     Column('Charter', width=16, text=True), Column('Release', width=20, text=True),
     Column('D', number_format=D_FORMAT), Column('CalcTier', number_format='0'),
-    Column('Score', width=12, **SCORE), Column('Speed', number_format='0"%"'),
+    Column('Score', width=12, **SCORE), Column('Speed', number_format='0"%"', games=WITH_SPEED),
     Column('Preset', width=12, games=YARG_ONLY),
     Column('Stars', width=8), Column('To next ★', shown='To next', **SCORE),
     Column('Pct', shown='%', width=7, number_format='0"%"'),
@@ -121,24 +122,25 @@ COLUMNS = [
 FROZEN = 'C2'
 
 
-def columns_for(game):
-    return [c for c in COLUMNS if game.key in c.games]
+def columns_for(game, extra=(), drop=()):
+    shown = [c for c in COLUMNS if game.key in c.games and c.name not in drop]
+    return shown[:-1] + [c for c in extra if game.key in c.games] + shown[-1:]
 
 
 def fc_text(value):
     return '' if is_missing(value) or not bool(value) else 'FC'
 
 
-def frame_for(frame, game):
-    columns = columns_for(game)
+def frame_for(frame, game, extra=(), drop=()):
+    columns = columns_for(game, extra, drop)
     out = frame.sort_values(['D', 'Title'], ascending=[False, True])[[c.name for c in columns]]
     out = out.set_axis([c.header for c in columns], axis=1)
     out['FC'] = out['FC'].map(fc_text)
     return out
 
 # detail styling
-def write_detail(worksheet, game, n_rows):
-    columns = columns_for(game)
+def write_detail(worksheet, game, n_rows, extra=(), drop=()):
+    columns = columns_for(game, extra, drop)
     paint_canvas(worksheet)
     if n_rows:
         paint_range(worksheet, 2, n_rows + 1, 1, len(columns), banded=True)

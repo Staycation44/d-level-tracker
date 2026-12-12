@@ -16,6 +16,8 @@ is rewritten by mid_repair.py and read again, with a MidiRepaired warning
 
 Only lead guitar (PART GUITAR / T1 GEMS) is read, plus other parts' Star Power (116) for YARG's unison check
 A file with other parts but no lead guitar gives a song with no instruments
+
+Rock Band update / upgrade MIDIslaid over a song's MIDI before it's read when present
 """
 
 import io
@@ -239,9 +241,30 @@ def _read_midi(data):
             ) from exc
 
 
-def mid_notes_from_bytes(data, song_path, warn_label=None, ini=None):
+# overlay tracks
+def merge_tracks(mid, overlay):
+    for track in overlay.tracks[1:]:
+        name = track.name
+        if not name:
+            mid.tracks.append(track)
+            continue
+        index = next((i for i in range(1, len(mid.tracks)) if mid.tracks[i].name == name), None)
+        if index is None:
+            mid.tracks.append(track)
+        elif name != 'VENUE':
+            mid.tracks[index] = track
+    return mid
+
+
+def mid_notes_from_bytes(data, song_path, warn_label=None, ini=None, overlays=()):
     warn_label = warn_label if warn_label is not None else song_path
     mid, repaired = _read_midi(data)
+    overlay_repairs = []
+    for label, raw in overlays:
+        overlay, fixed = _read_midi(raw)
+        merge_tracks(mid, overlay)
+        if fixed is not None:
+            overlay_repairs.append(f"{label}: " + ("; ".join(fixed) or "events rewritten with explicit status bytes"))
 
     tick_res = mid.ticks_per_beat
     tempos, dropped = _mid_tempos(mid)
@@ -254,6 +277,8 @@ def mid_notes_from_bytes(data, song_path, warn_label=None, ini=None):
     if repaired is not None:
         warn('MidiRepaired', "read after repair (mido can't read the file as written, or would misread it): "
              + ("; ".join(repaired) or "events rewritten with explicit status bytes"))
+    if overlay_repairs:
+        warn('MidiRepaired', "update / upgrade MIDI read after repair: " + " | ".join(overlay_repairs))
 
     track_map = {t.name.strip(): t for t in mid.tracks if t.name}
 

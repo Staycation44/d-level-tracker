@@ -10,15 +10,17 @@ Where every pipeline file lives:
         yarg_nightly/     INPUT    yarg_<time>.db.gz
         yarg_release/     INPUT    yarg_<time>.db.gz
         yarg/             INPUT    yarg_<time>.db.gz, from a portable YARG download or YARG_DATA_PATH
+        rb3/              INPUT    rb3_<time>.json.gz, the results read from a Rock Band 3 save (RB3_SAVE_PATH)
     working/                       rebuilt when needed / used in production of reports
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
         flags.csv         WORKING  duplicate charts, charts with no notes, copies with different scoring settings
         state.json        WORKING  library status hashed/counts, and the table's version - check for rebuild
-    reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx
+    reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx, rb3_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
 
-The song folders come from Clone Hero's and YARG's own settings (library/folders.py), one library for both games
+The song folders come from Clone Hero's and YARG's settings (library/folders.py), one library for both games
+Rock Band 3 rates from that library, its reference table, and its own song cache when RB3_SONG_PATHS is set
 """
 
 import dataclasses
@@ -29,10 +31,14 @@ import sys
 from d_level import PROJECT_DIR
 from d_level.errors import SetupError
 from d_level.levels import LEVELS
+from d_level.rb3.reference import VARIANTS as RB3_VARIANTS
 from d_level.library.fretwork.functions import song_folders
 from d_level.yarg.scores_yarg import BUILDS
 
 LIBRARY_GAMES = ("both", "ch", "yarg")
+
+# what the report rates you by: D level and dd, D level only, or dd only (dd: progress/pp.py)
+RATINGS = ("both", "d_level", "dd")
 
 # settings.py is loaded under this module name
 SETTINGS_MODULE = "d_level_user_settings"
@@ -94,6 +100,12 @@ class Settings:
     YARG_KEEP: int = 5                      # YARG backups kept (the newest n, plus any holding more plays), None/0 all
     WORKING_LEVEL: str = "auto"             # "auto" or a level
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
+    CACHE_LOCK: bool = False                # True: reuse the song cache without checking the song folders
+    RATING: str = "both"                    # "both", "d_level" or "dd" for the report
+    RB3_SAVE_PATH: str = None               # the RB3 save: RPCS3 / PS3 SAVE.DAT, or an Xbox 360 band3/save.dat
+    RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
+    RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache
+    RB3_CACHE_LOCK: bool = False            # True: reuse the RB3 song cache without checking RB3_SONG_PATHS
 
 
 def _check(settings):
@@ -103,14 +115,14 @@ def _check(settings):
     if problem:
         raise SetupError(problem)
     if settings.WORKING_LEVEL != "auto" and settings.WORKING_LEVEL not in LEVELS:
-        raise SetupError(f"settings.py: WORKING_LEVEL {settings.WORKING_LEVEL!r}: expected \"auto\" or one of "
-                         f"{', '.join(LEVELS)}")
+        raise SetupError(f"settings.py: WORKING_LEVEL must be \"auto\", {', '.join(LEVELS[:-1])} or {LEVELS[-1]}, "
+                         f"not {settings.WORKING_LEVEL!r}")
     detail = settings.DETAIL_LEVELS
     if detail is not None and detail != "auto":
         bad = [lvl for lvl in ([detail] if isinstance(detail, str) else detail) if lvl not in LEVELS]
         if bad:
-            raise SetupError(f"settings.py: DETAIL_LEVELS: unknown level(s) {bad}; expected \"auto\" or a list of "
-                             f"{', '.join(LEVELS)}")
+            raise SetupError(f"settings.py: DETAIL_LEVELS must be \"auto\", a level or a list of levels "
+                             f"({', '.join(LEVELS)}), not {detail!r}")
     profile = settings.YARG_PROFILE
     names = profile if isinstance(profile, (list, tuple)) else [profile]
     if not (profile is None or (names and all(isinstance(n, str) for n in names))):
@@ -122,8 +134,32 @@ def _check(settings):
     keep = settings.YARG_KEEP
     if keep is not None and (isinstance(keep, bool) or not isinstance(keep, int) or keep < 0):
         raise SetupError(f"settings.py: YARG_KEEP must be a whole number (0 or None keeps every backup), not {keep!r}")
+    if not isinstance(settings.CACHE_LOCK, bool):
+        raise SetupError(f"settings.py: CACHE_LOCK must be True or False, not {settings.CACHE_LOCK!r}")
+    if settings.RATING not in RATINGS:
+        raise SetupError(f"settings.py: RATING must be \"both\", \"d_level\" or \"dd\", not {settings.RATING!r}")
+    if settings.RB3_VARIANT not in RB3_VARIANTS:
+        raise SetupError(f"settings.py: RB3_VARIANT must be 'rb3dx' or 'vanilla', not {settings.RB3_VARIANT!r}")
+    if settings.RB3_SAVE_PATH is not None and not isinstance(settings.RB3_SAVE_PATH, str):
+        raise SetupError(f"settings.py: RB3_SAVE_PATH must be a path in quotes, or None, not {settings.RB3_SAVE_PATH!r}")
+    if not isinstance(settings.RB3_CACHE_LOCK, bool):
+        raise SetupError(f"settings.py: RB3_CACHE_LOCK must be True or False, not {settings.RB3_CACHE_LOCK!r}")
+    if rb3_song_paths(settings) is None:
+        raise SetupError("settings.py: RB3_SONG_PATHS must be None, a folder in quotes, or a list of folders, "
+                         f"not {settings.RB3_SONG_PATHS!r}")
     if settings.YARG_BUILD not in ("auto",) + BUILDS:
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
+
+
+# RB3_SONG_PATHS as a list of folders ([] when unset), or None when it isn't a folder or list of folders
+def rb3_song_paths(settings):
+    value = settings.RB3_SONG_PATHS
+    if value is None:
+        return []
+    folders = [value] if isinstance(value, str) else value
+    if not isinstance(folders, (list, tuple)) or not all(isinstance(f, str) and f.strip() for f in folders):
+        return None
+    return [f.strip() for f in folders]
 
 
 def _module(path):
@@ -140,11 +176,27 @@ def _module(path):
     return module
 
 
+# settings, read in any capitalization
+CHOICES = ("LIBRARY_GAMES", "YARG_BUILD", "WORKING_LEVEL", "DETAIL_LEVELS", "RATING", "RB3_VARIANT")
+
+
+def _lower(value):
+    if isinstance(value, str):
+        return value.strip().lower()
+    if isinstance(value, (list, tuple)):
+        return [v.strip().lower() if isinstance(v, str) else v for v in value]
+    return value
+
+
 def load_settings(path=None):
     module = _module(path)
     values = {f.name: getattr(module, f.name) for f in dataclasses.fields(Settings) if hasattr(module, f.name)}
     values["YARG_BUILD"] = values.get("YARG_BUILD") or "auto"
     values["LIBRARY_GAMES"] = values.get("LIBRARY_GAMES") or "both"
+    values["RB3_VARIANT"] = values.get("RB3_VARIANT") or "rb3dx"
+    for name in CHOICES:
+        if name in values:
+            values[name] = _lower(values[name])
     settings = Settings(**values)
     _check(settings)
     return settings

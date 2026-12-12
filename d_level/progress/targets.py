@@ -3,7 +3,7 @@ TARGETS: progress toward the set targets
 
 the star targets on every completed chart:
      Clone Hero 5★, 6★, 7★, FC
-    YARG 5★, Gold, FC
+    YARG / Rock Band 3 5★, Gold, FC
 """
 
 import dataclasses
@@ -47,14 +47,14 @@ def gap(target, chart, game):
     return total, "; ".join(needs)
 
 
-# the score the star thresholds compare with: minus the solo bonus it likely earned, by the game's own scoring rules
+# the score the star thresholds compare with
 def star_score(chart, rec, game):
     return rec["score"] - game.scoring.solo_bonus_estimate(chart.get("solo_bonus_max"), rec["pct"], rec["fc"])
 
 # score gap for stars
 def star_gap(chart, rec, stars, game):
     base, target = chart.get("base"), (chart.get("thresholds") or {}).get(stars)
-    if not base or not target:
+    if not base or not target or rec["score"] is None:
         return (stars - rec["stars"]) / 7, f"{game.star_label(stars)} (now {game.star_label(rec['stars'])})"
     need = target - star_score(chart, rec, game)
     if need <= 0:
@@ -101,11 +101,11 @@ class TargetResult:
     since_last: int = None          # change in met since previous snap
     by_group: pd.DataFrame = None   # per calctier, every chart at the level: Met, Short (played), Unplayed
     axis: str = TIER
-    left: int = None                # how many charts the list holds in all (for Summary)
+    left: int = None                # how many charts the list holds
     sections: list = None
     lines: list = None
     in_summary: bool = True
-    ready: bool = None              # Step up: the next level is signalled (Summary and Session mark the row)
+    ready: bool = None              # Step up: the next level is signaled
     unit: str = None                # Step up: what met / total measure, "D level" or "FCs" (None: charts)
     kind: str = STAR                # STAR, STEP_UP or PLAYLIST
     newly: list = None              # charts that newly meet the target

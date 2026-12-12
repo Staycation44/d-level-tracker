@@ -10,14 +10,14 @@ Low D plays drop out as level rises
 
 CH/YARG: plays less than 1.00x speed don't count
 CH/YARG: plays above 1.00x speed count as a harder chart, D x speed ** 0.8 (capped at 1000%)
-YARG: every chart's best play counts regardless of engine preset (Summary caption names the profile's main preset)
+YARG: every chart's best play counts regardless of engine preset
 
 ALL FCs
 An all-FC record (every counted result 100%/FC) has no ceiling, its D level is a floor:
 Set by the hardest FC D score (d_model.fit), or the last D level the fit placed if that's higher, so a completely FCed library can't drop d-level
 
 BELOW EXPERT
-Step up (pre-Expert): the next EMHX level is signalled once D Level minus margin of error clears official.STEP_UP
+Step up (pre-Expert): the next EMHX level is signaled once D Level minus margin of error clears official.STEP_UP
 
 Threshold: the median D of the current level's official charts (98%)
 """
@@ -28,6 +28,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from d_level.columns import D_LEVEL, MOVED_D_LEVEL
 from d_level.progress import d_model, join, official, session
 from d_level.levels import LEVELS, level_above
 
@@ -118,7 +119,7 @@ def plays_all(charts, score_file, left_out=None):
 def walk(tables, levels=None, each=None):
     out, last_placed = [], None
     pairs = list(zip(tables, levels or [LEVELS[-1]] * len(tables)))
-    for t, lvl in (each(pairs, "D level history") if each else pairs):
+    for t, lvl in (each(pairs, "D Level history") if each else pairs):
         f = d_model.fit(t)
         if f['floor']:
             if last_placed is not None and last_placed > f['value']:
@@ -170,7 +171,7 @@ class DLevel:
     step_up: StepUp             # None at Expert
 
 
-MOVED_COLUMNS = ['Moved D level', 'Level', 'Title', 'Artist', 'Charter', 'D', 'Expected', 'Before', 'After']
+MOVED_COLUMNS = [MOVED_D_LEVEL, 'Level', 'Title', 'Artist', 'Charter', 'D', 'Expected', 'Before', 'After']
 
 # plays that impacted D level between 2 snapshots (largest first)
 # a play is listed if it counted at either D level
@@ -194,7 +195,7 @@ def moved(before, after, left_out=None):
         reverted = after.drop(path)
         if b is not None:
             reverted = pd.concat([reverted, before.loc[[path]]])
-        rows.append({'Moved D level': now - d_model.value(reverted),
+        rows.append({MOVED_D_LEVEL: now - d_model.value(reverted),
                      'Level': str(a.get('level', '')).title() or None,
                      'Title': a['title'], 'Artist': a['artist'],
                      'Charter': a['charter'], 'D': a['chart_D'],
@@ -203,7 +204,7 @@ def moved(before, after, left_out=None):
                      'After': a['result']})
     df = pd.DataFrame(rows, columns=MOVED_COLUMNS)
     if not df.empty:
-        df = df.sort_values('Moved D level', ascending=False, key=lambda s: s.abs())
+        df = df.sort_values(MOVED_D_LEVEL, ascending=False, key=lambda s: s.abs())
     return df
 
 
@@ -253,7 +254,7 @@ def point_levels(files, working):
     return levels
 
 
-TREND_COLUMNS = ['Snapshot', 'Level', 'D level', 'Change', 'Plays counted']
+TREND_COLUMNS = ['Snapshot', 'Level', D_LEVEL, 'Change', 'Plays counted']
 
 # no change
 def _same_plays(a, b):
@@ -303,7 +304,7 @@ def report_parts(joins, score_file, working, history, each=None):
     rows, last = [], None
     for (taken, _sf, _k), t, f, lvl in zip(points, tables, fits, levels or [None] * len(points)):
         v = f['value']
-        rows.append({'Snapshot': taken, 'Level': lvl.title() if lvl and len(t) else None, 'D level': v,
+        rows.append({'Snapshot': taken, 'Level': lvl.title() if lvl and len(t) else None, D_LEVEL: v,
                      'Change': (v - last) if last is not None and not math.isnan(last) else None,
                      'Plays counted': len(t),
                      'Bound': '≥' if at_least(f) and not math.isnan(v) else None})
@@ -338,3 +339,12 @@ def report_parts(joins, score_file, working, history, each=None):
                   change=None if change is None or pd.isna(change) else float(change),
                   table=table, by_level=by_level, trend=trend, session=moved_session,
                   step_up=step_up(working, now, charts, previous))
+
+
+# the line a list shows when there's no D Level to place it
+def no_level_line(yd):
+    if yd.floor:
+        return "No D Level: everything is an FC!" + (
+            "" if (yd.table is not None and len(yd.table) >= FLOOR_MIN_PLAYS)
+            else f" (it needs {FLOOR_MIN_PLAYS}+ plays)")
+    return "No D Level yet: play a few more songs (at 100% speed or faster)"
