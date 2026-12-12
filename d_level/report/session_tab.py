@@ -20,7 +20,6 @@ from d_level.report.theme import (
     D_FORMAT,
     KPI_FONT,
     NOTE_FONT,
-    PAGE_TITLE_FONT,
     SESSION_BEST_FONT,
     SESSION_QUIET_FONT,
     SIGNED_COUNT,
@@ -28,6 +27,7 @@ from d_level.report.theme import (
     fit_width,
     paint_canvas,
     put_label,
+    put_title,
     write_table,
 )
 
@@ -69,12 +69,12 @@ def _target_font(rec, column):
 
 
 # goals: {(song path, level title): target names met this session}
-def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', sections=()):
+def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', sections=(), title_tag=None):
     ys = yd.session if yd is not None else None
     moved_rows = ys.rows if ys is not None else None
     paint_canvas(worksheet, {**SESSION_WIDTHS, 'A': fit_width(chart_names(sess.rows, moved_rows), CHART_WIDTH),
                              'F': fit_width(sess.rows['Changes'], CHANGES_WIDTH)}, 11)
-    put_label(worksheet, 1, 1, f'Session{suffix}', PAGE_TITLE_FONT)
+    put_title(worksheet, f'Session{suffix}', title_tag)
     if sess.note:
         put_label(worksheet, 2, 1, sess.note, NOTE_FONT)
         return
@@ -95,7 +95,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
         put_label(worksheet, row, 1, 'Nothing changed at any level', NOTE_FONT)
         row += 3
 
-    # D level + the plays that moved it
+    # D Level + the plays that moved it
     if ys is not None and not math.isnan(ys.after):
         before, after = ys.before, ys.after
         at_least = "≥ " if ys.floor else ""          # an all-FC record, D level is a floor
@@ -111,7 +111,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
                             align={'Chart': 'left'}, default_align='center')
             row = g['bottom'] + 3
 
-    # extra sections (pp/dd)
+    # dd + plays that moved it
     for section in sections:
         row = section(worksheet, row)
 

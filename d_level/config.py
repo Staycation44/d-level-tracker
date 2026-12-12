@@ -100,10 +100,12 @@ class Settings:
     WORKING_LEVEL: str = "auto"             # "auto" or a level
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
     CACHE_LOCK: bool = False                # True: reuse the song cache without checking the song folders
-    RATING: str = "both"                    # "both", "d_level" or "dd": what the report rates you by
+    RATING: str = "both"                    # "both", "d_level" or "dd" for the report
     PP: bool = True                         # older settings files: PP = False means RATING = "d_level"
     RB3_SAVE_PATH: str = None               # the Rock Band 3 save: RPCS3 / PS3 SAVE.DAT, or an Xbox 360 save.dat
     RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
+    RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache
+    RB3_CACHE_LOCK: bool = False            # True: reuse the RB3 song cache without checking RB3_SONG_PATHS
 
 
 def _check(settings):
@@ -140,8 +142,24 @@ def _check(settings):
         raise SetupError(f"settings.py: RB3_VARIANT must be 'rb3dx' or 'vanilla', not {settings.RB3_VARIANT!r}")
     if settings.RB3_SAVE_PATH is not None and not isinstance(settings.RB3_SAVE_PATH, str):
         raise SetupError(f"settings.py: RB3_SAVE_PATH must be a path in quotes, or None, not {settings.RB3_SAVE_PATH!r}")
+    if not isinstance(settings.RB3_CACHE_LOCK, bool):
+        raise SetupError(f"settings.py: RB3_CACHE_LOCK must be True or False, not {settings.RB3_CACHE_LOCK!r}")
+    if rb3_song_paths(settings) is None:
+        raise SetupError("settings.py: RB3_SONG_PATHS must be None, a folder in quotes, or a list of folders, "
+                         f"not {settings.RB3_SONG_PATHS!r}")
     if settings.YARG_BUILD not in ("auto",) + BUILDS:
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
+
+
+# RB3_SONG_PATHS as a list of folders ([] when unset), or None when it isn't a folder or list of folders
+def rb3_song_paths(settings):
+    value = getattr(settings, "RB3_SONG_PATHS", None)
+    if value is None:
+        return []
+    folders = [value] if isinstance(value, str) else value
+    if not isinstance(folders, (list, tuple)) or not all(isinstance(f, str) and f.strip() for f in folders):
+        return None
+    return [f.strip() for f in folders]
 
 
 def _module(path):
@@ -164,9 +182,9 @@ def load_settings(path=None):
     values["YARG_BUILD"] = values.get("YARG_BUILD") or "auto"
     values["LIBRARY_GAMES"] = values.get("LIBRARY_GAMES") or "both"
     values["RB3_VARIANT"] = values.get("RB3_VARIANT") or "rb3dx"
-    if "RATING" not in values and values.get("PP") is False:        # an older settings.py
+    if "RATING" not in values and values.get("PP") is False:
         values["RATING"] = "d_level"
-    if values.get("RATING") == "pp":                                # before pp was renamed dd
+    if values.get("RATING") == "pp":
         values["RATING"] = "dd"
     settings = Settings(**values)
     _check(settings)

@@ -47,7 +47,7 @@ def gap(target, chart, game):
     return total, "; ".join(needs)
 
 
-# the score the star thresholds compare to
+# the score the star thresholds compare with
 def star_score(chart, rec, game):
     return rec["score"] - game.scoring.solo_bonus_estimate(chart.get("solo_bonus_max"), rec["pct"], rec["fc"])
 

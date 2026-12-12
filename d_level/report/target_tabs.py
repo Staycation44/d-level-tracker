@@ -15,10 +15,10 @@ from d_level.report.theme import (
     GROUP_COLORS,
     LINE_FONT,
     NOTE_FONT,
-    PAGE_TITLE_FONT,
     fit_width,
     paint_canvas,
     put_label,
+    put_title,
     write_table,
 )
 
@@ -57,13 +57,13 @@ def _is_d(name):
     return name == 'D' or name.endswith(' D')
 
 
-def write_list_tab(worksheet, r, suffix=''):
+def write_list_tab(worksheet, r, suffix='', title_tag=None):
     first = next((df for _t, df, _n in r.sections if len(df.columns)), None)
     columns = list(first.columns) if first is not None else ['Title']
     widths = {**LIST_WIDTHS, 'Now': now_width(*(df for _t, df, _n in r.sections))}
     paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 9 if _is_d(name) else 11)
                              for i, name in enumerate(columns, start=1)}, 11)
-    put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
+    put_title(worksheet, f"{r.name}{suffix}", title_tag)
     row = 2
     for k, line in enumerate(r.lines or []):
         put_label(worksheet, row, 1, line, LINE_FONT if k == 0 else NOTE_FONT)
@@ -88,16 +88,16 @@ def write_list_tab(worksheet, r, suffix=''):
     worksheet.freeze_panes = 'A2'
 
 # chart and table by tier at the top, the charts still short of the target underneath
-def write_target_tab(worksheet, r, suffix=''):
+def write_target_tab(worksheet, r, suffix='', title_tag=None):
     if r.sections is not None:
-        return write_list_tab(worksheet, r, suffix)
+        return write_list_tab(worksheet, r, suffix, title_tag)
     cols = [c for c in TARGET_LIST_COLUMNS if c in r.remaining]
     remaining = r.remaining[cols]
     widths = {**TARGET_WIDTHS, 'Now': now_width(remaining.head(TARGET_ROWS))}
     paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 11)
                              for i, name in enumerate(remaining.columns, start=1)}, 11)
 
-    put_label(worksheet, 1, 1, f"{r.name}{suffix}", PAGE_TITLE_FONT)
+    put_title(worksheet, f"{r.name}{suffix}", title_tag)
     since = f"   |   {r.since_last:+d} this session" if r.since_last else ""
     put_label(worksheet, 2, 1, f"{r.scope[:1].upper()}{r.scope[1:]}: {r.met:,} of {r.total:,} complete "
                                f"({floor_share(r.met, r.total):.1%}){since}", LINE_FONT)

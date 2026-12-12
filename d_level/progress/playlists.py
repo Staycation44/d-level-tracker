@@ -1,8 +1,15 @@
 """
-PLAYLISTS: the chart lists built around D level + dd
+PLAYLISTS: the chart lists built around D level and dd
 
     pre-Expert   Step up, Below expected, dd gains
-    Expert       Next up, Below expected, dd gains
+    Expert       Next up, Below expected, dd gains   (after 5★ / 6★ / 7★ / FC)
+
+    RATING (settings.py) picks: 
+        "both" all of them
+        "d_level" no dd gains
+        "dd" no Below expected, 'Step up' and 'Next up' without D level numbers
+
+    D level is still fitted with RATING = "dd" every list's Expected % comes from it
 
 
     Step up             Charts you are expected to be able to hit ~95%, just around and beyond your level
@@ -12,7 +19,7 @@ PLAYLISTS: the chart lists built around D level + dd
     Next up             Unplayed charts nearest your D level (Expected ~97-98%), easiest first
     dd gains            Every played chart where reaching max Expected would add 1+ dd, most first
 
-MAX EXPECTED is the top of a chart's Expected range
+MAX EXPECTED is the top of a chart's Expected range, used for dd gains
 """
 
 import dataclasses
@@ -34,7 +41,6 @@ LIST_FORMATS = {LEVEL_AT: "+0.000;-0.000;0.000", PP_GAIN: "+#,##0.0;-#,##0.0;0.0
 PP_GAINS = f"{pp.NAME} gains"
 MIN_PP_GAIN = 1.0
 
-
 # D Level expected threshold
 def _ready_line(level):
     return official.ready_ratio(READY_AT) * level
@@ -43,11 +49,9 @@ def _ready_line(level):
 def _expected(c, level):
     return d_model.expected(c["D"], level, c.get("notes"))
 
-
 # stored result D (scaled for speed)
 def _play_d(c):
     return d_model.effective_d(c["D"], c["current"].get("speed"))
-
 
 # a play's fade weight in the fit at this D level
 def _fade_weight(play_d, level):
@@ -68,7 +72,6 @@ def _no_level_line(yd):
             else f" (it needs {level_fit.FLOOR_MIN_PLAYS}+ plays)")
     return "No D level yet... play a few more songs!"
 
-
 # each result at this level below its Expected %
 # + the D level raising it to Expected adds
 def _to_expected(yd, level):
@@ -85,8 +88,8 @@ def _to_expected(yd, level):
 # Step up
 # --------
 
-# Step up messaging headline
-def _step_up_lines(up, yd, nxt, level, show_d=True):
+# Step up messaging
+def _step_up_lines(up, yd, nxt, level, show_d=True, here=""):
     if up is not None and up.ready and up.all_fc:
         return [f"Try {nxt}: every play is a full combo!"]
     if math.isnan(level):
@@ -97,11 +100,14 @@ def _step_up_lines(up, yd, nxt, level, show_d=True):
             return [f"{ready}: your results cover {up.covers:,} {nxt} charts at {READY_AT}%+"]
         return [ready + ("!" if up is not None and up.ready else "")]
     basis = up.basis if up is not None else float("nan")
-    if math.isnan(basis):
-        return [f"Not ready for {nxt}: you're at {level:.3f}, need {up.threshold:.3f}"]
+    measured = level if math.isnan(basis) else basis
+    bar = f"the typical official {here} chart" if here else "the step up line"
     if up.ready:
-        return [f"Ready for {nxt}! You're at {basis:.3f} (Level-Margin), over {up.threshold:.3f}"]
-    return [f"Not ready for {nxt}: you're at {basis:.3f} (Level-Margin), need {up.threshold:.3f}"]
+        head = f"Ready for {nxt}!"
+    else:
+        head = f"Not ready for {nxt} yet: {min(math.floor(100 * measured / up.threshold), 99)}% of the way"
+    margin = "" if math.isnan(basis) else " (your D Level minus MoE)"
+    return [head, f"{measured:.3f}{margin} vs {up.threshold:.3f}, {bar}"]
 
 
 # Step up's row on Summary and Session (threshold)
@@ -129,7 +135,7 @@ def step_up_target(score_file, main, joins, yd, game, show_d=True):
     here_d, next_d, result = f"{working.title()} D", f"{nxt.title()} D", f"{working.title()} result"
     columns = ["Title", "Artist", "Charter", TIER, here_d, next_d, "Expected", result]
     title = f"Step up to {nxt.title()}"
-    lines = _step_up_lines(up, yd, nxt.title(), level, show_d)
+    lines = _step_up_lines(up, yd, nxt.title(), level, show_d, working.title())
     progress = _step_up_progress(up)
     if not show_d:
         progress = {**progress, "in_summary": False}
@@ -243,10 +249,12 @@ def next_up(charts, yd, game, show_d=True):
 # dd gains
 # ---------
 
+# max Expected: the top of Expected's range
 def _max_expected(e):
     return (100, True) if e.high_fc else (e.high if e.high is not None else e.pct, False)
 
 
+# every played chart where max Expected would add at least MIN_PP_GAIN pp, most first
 def pp_gains(charts, main, yd, game, points, gains):
     level = yd.value
     columns = ["Title", "Artist", "Charter", TIER, "D", "Expected", "Now", PP_GAIN]
@@ -285,7 +293,7 @@ def pp_gains(charts, main, yd, game, points, gains):
                    None)])
 
 
-# the playlists in tab order
+# the playlists in tab order, based on RATING choice
 def all_goals(score_file, main, joins, charts, yd, game, rating="both", points=None):
     show_d = rating != "dd"
     gains = pp.Gains(points.plays["pp"]) if points is not None else None

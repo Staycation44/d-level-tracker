@@ -32,7 +32,7 @@ Stars, accuracy and streak is kept as best
 the best % and the best stars on a chart can come from different plays
 The score is kept per part, not per difficulty
 
-1000 song cap in RB3 saves
+1000 song score cap in RB3 saves
 """
 
 import dataclasses
@@ -61,7 +61,7 @@ LAYOUTS = tuple((size + key, key) for key in (KEY_SIZE, 0) for size in RECORD_SI
 
 # DateTime::ToCode radices
 SEC_DAY, SEC_MONTH, SEC_YEAR = 86400, 0x2A3000, 0x1FA4000
-YEARS = (2008, 2100)                # valid years
+YEARS = (2008, 2100)                # valid years, rip people playing RB3DX in 80 years
 
 class Rb3SaveError(ValueError):
     """the file holds no song records this reader recognizes"""
@@ -454,22 +454,5 @@ def lookup_entry(song, e):
 # song ids
 # ------------------
 
-# RB3Enhanced's id for a song_id that isn't a number
-def _rb3e_crc_table():
-    out = []
-    for i in range(256):
-        r = i
-        for _ in range(8):
-            r = (0 if r & 1 else 0xEDB88320) ^ (r >> 1)
-        out.append(r ^ 0xFF000000)
-    return out
-
-
-_RB3E_CRC = _rb3e_crc_table()
-
-
-def rb3e_song_id(text):
-    crc = 0
-    for b in str(text).encode("latin1", errors="replace"):
-        crc = _RB3E_CRC[(crc ^ b) & 0xFF] ^ (crc >> 8)
-    return crc % 9999999 + 2130000000
+# RB3Enhanced's id for a text song_id: (fretwork parsers/dta.py)
+from d_level.library.fretwork.parsers.dta import rb3e_song_id

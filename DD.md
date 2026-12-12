@@ -1,28 +1,28 @@
 # dd in the D Level Tracker
 
-The tracker's report shows two numbers for 5-fret Guitar:
+The tracker's report can show two numbers for 5-fret Guitar:
 
-- **D Level** says where you are now: the chart difficulty you'd play at about 98%.
-- **dd** adds up what you've done: your best plays on hard charts, counted the way osu! counts its performance points (pp).
+- **D Level** says where you are now: the chart difficulty you'd play at about 98% accuracy.
+- **dd** adds up what you've done: your best plays on hard charts, counted using similar math to osu!'s pp (performance points).
 
-You can show both, or just one: set `RATING` in `settings.py` to `"both"`, `"d_level"` or `"dd"`.
+Set `RATING` in `settings.py` to `"both"`, `"d_level"` or `"dd"` to see both or just your preferred system
 
 ## How a play earns dd
 
 Every chart's best counted play is worth dd from two things:
 
-- **How hard the chart is.** fretwork's D for the chart, squared
-- **How well you played it.** Your accuracy against that chart'd difficulty
+- **How hard the chart is.** fretwork's D for the chart, cubed (the same curve osu! uses)
+- **How well you played it.** Your accuracy against that chart's difficulty
 
-Plays above 100% speed count as a harder chart. Plays below 100% speed don't count. Every EMHX level counts, but easier charts count for less.
+Plays above 100% speed count as a harder chart. Plays below 100% speed don't count. Every EMHX level counts, but easier charts count for less due to lower D scores.
 
 ## How your total dd is developed
 
 Your plays are sorted best first, and each one counts 95% as much as the one above it:
 
-```
-total = best + 2nd x 0.95 + 3rd x 0.95² + ...
-```
+
+Total = best + 2nd x 0.95 + 3rd x 0.95² + ...
+
 
 So your top 40 or so plays make up about 90% of your total. The best results on the hardest charts count the most.
 

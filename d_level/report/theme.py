@@ -5,6 +5,8 @@ THEME: the spreadsheet's color palette, fonts, number formats, and the cell and 
 import copy
 import platform
 
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -138,6 +140,15 @@ def put_label(worksheet, row, col, value, font):
     cell.font = font
     cell.fill = BG_FILL
     return cell
+
+# every tab's title (yarg gets the engine tag)
+def put_title(worksheet, text, tag=None):
+    if tag:
+        tag_text, color = tag
+        title_font = dict(rFont=PAGE_TITLE_FONT.name, sz=PAGE_TITLE_FONT.sz, b=True)
+        text = CellRichText([TextBlock(InlineFont(color=PAGE_TITLE_FONT.color.rgb, **title_font), text + " "),
+                             TextBlock(InlineFont(color=color, **title_font), tag_text)])
+    return put_label(worksheet, 1, 1, text, PAGE_TITLE_FONT)
 
 # shrinking headers
 def style_header_cell(cell, wrap=False):

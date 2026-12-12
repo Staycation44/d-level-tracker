@@ -4,9 +4,9 @@ REPORT: library table + game scores combined into the progress spreadsheet (step
 Reads working/library.csv / unanalyzed.csv and the game's score file, saves a snapshot of the score file when it has
 changed and writes the report.xlsx, in two passes:
 
-    compute_report      works out everything the spreadsheet shows (ReportData); the analysis lives in progress/
-                        (targets.py, session.py, level_fit.py ...) and the game definitions, this joins them for one level
-    write_spreadsheet   writes it, one module per tab
+    compute_report      works out everything the spreadsheet shows (ReportData)
+                        the analysis lives in progress/ and the game definitions, this joins them for one level
+    write_spreadsheet   writes the report, one module per tab
 
 Tabs in this order:
     Charts          Summary header, D level & dd over time, coverage, stars, star and accuracy mix    summary_tab.py, charts_tab.py
@@ -91,6 +91,7 @@ class ReportData:
     details: dict = None            # {level: detail frame}, one per Detail tab, in level order
     pp: 'pp.PPReport' = None        # performance points, None when dd is off
     rating: str = "both"            # RATING: "both", "d_level" or "dd"
+    title_tag: tuple = None         # YARG's engine preset text, color
 
     @property
     def show_d(self):
@@ -114,7 +115,7 @@ STEPS = ("joining scores", "D level history", "targets and session", "detail tab
          "writing spreadsheet")
 
 
-# the whole shebang
+# the whole shebang (all the data)
 def compute_report(library, unanalyzed, score_file, level, caption="", warning="", history=None, game=games.CH,
                    info=None, detail_levels=None, steps=bars.SILENT, rating="both"):
     history = history or score_model.History()
@@ -146,7 +147,13 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
                       summary_tables(j, live, game), yd,
                       passed=count_passed(j.completed),
                       progress=progress, details=frames,
-                      playtime=playtime(library, score_file, game, info), pp=points, rating=rating)
+                      playtime=playtime(library, score_file, game, info), pp=points, rating=rating,
+                      title_tag=_title_tag(game, info, level))
+
+# tag for YARG engine preset
+def _title_tag(game, info, level):
+    tag = getattr(game.hooks, "title_tag", None)
+    return tag(info, level) if tag is not None and info is not None else None
 
 # lifetime playtime estimated
 # songs removed from library don't count
@@ -194,19 +201,19 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
         for name, (_level, out) in details.items():
             out.to_excel(writer, sheet_name=name, index=False)
 
-        # every tab's title line names the game
-        suffix = game.title_suffix
+        # every tab's title line names the game (yarg adds the engine tag)
+        suffix, tag = game.title_suffix, data.title_tag
         target_sheets = []
         for r in progress.results:
             name = target_tabs.sheet_name(r.name, spreadsheet.sheetnames)
-            target_tabs.write_target_tab(spreadsheet.create_sheet(name), r, suffix)
+            target_tabs.write_target_tab(spreadsheet.create_sheet(name), r, suffix, tag)
             target_sheets.append(name)
         with_pp, show_d = data.pp is not None, data.show_d
         session_tab.write_session(spreadsheet.create_sheet('Session'), progress.session,
                                   data.your_d if show_d else None, progress.results, progress.goal_moves, suffix,
-                                  sections=[pp_tab.session_section(data.pp)] if with_pp else ())
+                                  sections=[pp_tab.session_section(data.pp)] if with_pp else (), title_tag=tag)
         if with_pp:
-            pp_tab.write_pp(spreadsheet.create_sheet(pp_tab.SHEET), data.pp, suffix)
+            pp_tab.write_pp(spreadsheet.create_sheet(pp_tab.SHEET), data.pp, suffix, tag)
         kpis = (summary_tab.headline(data.joined.completed, data.joined.counts, data.passed)
                 + summary_tab.playtime_headline(data.playtime)
                 + (summary_tab.your_d_headline(data.your_d) if show_d else [])
@@ -214,12 +221,13 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
         # header caption
         caption = "   |   ".join(p for p in (summary_tab.library_line(data.joined.counts), data.caption) if p)
         charts_tab.add_charts(spreadsheet, data.your_d.trend if show_d else None, game, data.page_title, data.tables,
-                              kpis, caption, data.warning, pp_trend=data.pp.trend if with_pp else None)
+                              kpis, caption, data.warning, pp_trend=data.pp.trend if with_pp else None,
+                              title_tag=tag)
 
         for name, (_level, out) in details.items():
             detail_tab.write_detail(writer.sheets[name], game, len(out), extra, drop)
 
-        # tab order and color
+        # tab order and colors
         star_tabs = [n for n, r in zip(target_sheets, progress.results) if r.kind == targets.STAR]
         pp_lists = [n for n, r in zip(target_sheets, progress.results) if r.name == playlists.PP_GAINS]
         colors = {'Charts': CHARTS_BLUE, 'Session': VIOLET,
@@ -234,7 +242,7 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
         spreadsheet.active = 0
 
 
-# write the spreadsheet for the working level -> ReportSummary
+# write the spreadsheet for the working level
 def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", history=None,
                  game=games.CH, info=None, detail_levels=None, quiet=False, rating="both"):
     steps = bars.Steps(STEPS, quiet)

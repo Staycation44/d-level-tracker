@@ -18,8 +18,8 @@ Additions for the tracker:
                  YARG keys CON scores on the SHA-1 of the main midi plus any update / upgrade midi
     container    'rb3con', so the library table can mark the song as YARG only (Clone Hero doesn't load CONs)
     failed       songs.dta rows of songs that failed inside a package that opened, for unanalyzed.csv
-    SongId       the numeric (song_id N), or an update
-    con_index    a package's song names and packed upgrades
+    SongId       the numeric (song_id N), an update, a text song_id gets RB3Enhanced's number
+    con_index    a package's song names and packed upgrades, read before the song
 """
 
 import hashlib
@@ -230,7 +230,7 @@ class _Stfs:
         return next((e for p, e in self.paths.items() if p.lower() == wanted and not e.isdirectory), None)
 
 
-# one file out of a package
+# one file out of a package (a packed upgrade's _plus.mid)
 def read_inner(path, inner):
     stfs = _Stfs(path)
     try:
@@ -290,7 +290,7 @@ def _meta_row(song_entry, song_path, mods=None):
     pairs = dta.song_pairs(song_entry)
     pairs.setdefault('name', song_path.rsplit('::', 1)[-1])
     row = ini_parser.ini_metadata_from_pairs(pairs, song_path)
-    row['SongId'] = (mods.song_id if mods is not None and mods.song_id else None) or dta.song_id(song_entry)
+    row['SongId'] = (mods.song_id if mods is not None and mods.song_id else None) or dta.song_key(song_entry)
     return row
 
 

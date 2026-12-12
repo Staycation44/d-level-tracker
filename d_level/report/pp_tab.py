@@ -1,5 +1,5 @@
 """
-PP TAB: everything pp/dd adds to the spreadsheet, modular
+PP TAB: everything used to build out dd for the report, kept modular
 
     write_pp            the Top plays tab: the total and its change, the top plays with each one's weight
                         (pp over time is on the Charts tab, charts_tab.history_chart)
@@ -22,24 +22,27 @@ from d_level.report.theme import (
     KPI_FONT,
     LINE_FONT,
     NOTE_FONT,
-    PAGE_TITLE_FONT,
     PINK,
     PINK_TINT,
     fit_width,
     paint_canvas,
     put_label,
+    put_title,
     write_table,
 )
 
+# osu pink
 COLOR = PINK
 HEADLINE_COLORS = (PINK_TINT, PINK)
 PP_FORMAT = '#,##0.0'
 TOTAL_FORMAT = '#,##0'
 CHANGE_FORMAT = '+#,##0.0;-#,##0.0;0.0'
 SHEET = 'Top plays'
+
+# the data's dd columns -> their names in the report
 SHOWN = {'pp': NAME, 'Weighted pp': f'Weighted {NAME}', 'Moved pp': f'Moved {NAME}'}
-WIDTHS = {'Rank': 7, 'Title': 40, 'Artist': 24, 'Charter': 18, 'CalcTier': 10, 
-          'D': 8, 'Result': 14, 'pp': 10, 'Weighted pp': 12}
+WIDTHS = {'Rank': 7, 'Title': 40, 'Artist': 24, 'Charter': 18, 'CalcTier': 10,
+           'D': 8, 'Result': 14, 'pp': 10, 'Weighted pp': 12}
 TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
 FORMATS = {'D': '0.00', SHOWN['pp']: PP_FORMAT, SHOWN['Weighted pp']: PP_FORMAT}
 
@@ -57,10 +60,12 @@ def headline(r):
 # -------------
 
 SESSION_FORMATS = {'D': D_FORMAT, SHOWN['pp']: PP_FORMAT, SHOWN['Moved pp']: CHANGE_FORMAT}
-CHART_COLUMN = (30, 90)         # the Session tab's Chart column width range
+
+# the Session tab's Chart column width range
+CHART_COLUMN = (30, 90)
 
 
-# pp before -> after and the plays that moved it: a session_tab section, (worksheet, row) -> next free row
+# pp before -> after and the plays that moved it
 def session_section(r):
     def write(worksheet, row):
         ps = r.session
@@ -109,9 +114,9 @@ def summary_line(r):
     return f"{r.value:,.0f} {NAME} from {r.counted:,} counted plays{since}"
 
 
-def write_pp(worksheet, r, suffix=''):
+def write_pp(worksheet, r, suffix='', title_tag=None):
     paint_canvas(worksheet, {get_column_letter(i): w for i, w in enumerate(WIDTHS.values(), start=1)}, 11)
-    put_label(worksheet, 1, 1, f"Top plays{suffix}", PAGE_TITLE_FONT)
+    put_title(worksheet, f"Top plays{suffix}", title_tag)
     put_label(worksheet, 2, 1, summary_line(r), LINE_FONT)
     worksheet.row_dimensions[1].height = 22
     worksheet.freeze_panes = 'A2'

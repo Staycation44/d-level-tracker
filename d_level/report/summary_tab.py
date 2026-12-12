@@ -1,7 +1,7 @@
 """
 SUMMARY: the report's summary header strip and the tables behind the Charts tab
 
-headline KPIs, Progress, Targets and D Level sections
+headline KPIs, Progress, Targets and D Level/dd sections
 """
 
 import math
@@ -19,7 +19,6 @@ from d_level.report.theme import (
     HEADLINE_GROUPS,
     KPI_FONT,
     NOTE_FONT,
-    PAGE_TITLE_FONT,
     PCT,
     SESSION_BEST_FONT,
     TIER_FORMAT,
@@ -28,6 +27,7 @@ from d_level.report.theme import (
     YOUR_D_DECIMALS,
     paint_canvas,
     put_label,
+    put_title,
     style_header_cell,
 )
 
@@ -125,14 +125,13 @@ def your_d_headline(yd):
     v = None if math.isnan(yd.value) else yd.value
     fmt = f'"≥ "{YOUR_D_DECIMALS}' if yd.floor else YOUR_D_DECIMALS
     tier_fmt = f'"≥ "{TIER_FORMAT}' if yd.floor else TIER_FORMAT
-    return [('D Level', v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
+    return [('D level', v, fmt, 'level'), (CALCTIER, None if v is None else tier_position(v), tier_fmt, 'level'),
             ('D Δ', yd.change, YOUR_D_CHANGE, 'level')]
 
 # Summary header with KPIs
-# each KPI: (label, value, number format, group)
-def write_headline(worksheet, page_title, kpis, caption, warning):
+def write_headline(worksheet, page_title, kpis, caption, warning, title_tag=None):
     paint_canvas(worksheet, {'A': 17, 'D': 16}, 12)
-    put_label(worksheet, 1, 1, page_title, PAGE_TITLE_FONT)
+    put_title(worksheet, page_title, title_tag)
     put_label(worksheet, 2, 1, caption, NOTE_FONT)
     if warning:
         put_label(worksheet, 3, 1, warning, WARN_FONT)
@@ -148,7 +147,7 @@ def write_headline(worksheet, page_title, kpis, caption, warning):
         cell.fill = ALT_FILL
         cell.number_format = fmt
         cell.alignment = Alignment(horizontal='center', vertical='center')
-        # each group in its own color
+        # each group gets its own color
         edge = Side(style='medium', color=accent) if previous is not None and group != previous else None
         head.border = Border(bottom=Side(style='medium', color=accent), left=edge)
         cell.border = Border(left=edge)

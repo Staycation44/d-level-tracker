@@ -82,7 +82,7 @@ D Level is a bit more comparable to **Etterna's skill rating.** Chart difficulty
 
 ## dd in the Report
 
-The report also keeps **dd** (Derformance Doints or Demonstrated Difficulty if you hate fun), an osu!-style running total of your best plays. How it works is in [DD.md](DD.md).
+The report also keeps **dd**, an osu!-style running total of your best plays. How it works is in [DD.md](DD.md).
 
 `RATING` in settings.py determines what the report shows you:
 
@@ -92,9 +92,9 @@ The report also keeps **dd** (Derformance Doints or Demonstrated Difficulty if y
 | `"d_level"` | D Level only report |
 | `"dd"` | dd only report |
 
-dd is built on the same model: a play's **performance D** is based on D Level, so a 98% is worth the chart's D, and better results are worth more. The **dd gains** tab prices each chart at the top of its Expected range, so overperformance is rewarded.
+dd is built on the same model: a play's **performance D** is based on D Level, so a 98% is worth the chart's D, and better results are worth more. The **dd gains** tab ranks each chart at the top of its Expected range, so overperformance is rewarded.
 
-**Below expected** and **dd gains** are separate lists. Below expected finds results under what your level predicts (consistency); dd gains finds the improvements that would move your total (upside).
+**Below expected** and **dd gains** are separate lists. Below expected finds results under what your level predicts (consistency) & dd gains finds the improvements that would move your total (top performance).
 
 ## Limitations
 

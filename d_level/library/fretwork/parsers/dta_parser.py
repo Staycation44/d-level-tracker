@@ -85,7 +85,7 @@ def _meta_row(song_entry, song_path, mods=None):
     pairs = dta.song_pairs(song_entry)
     pairs.setdefault('name', song_path.rsplit('::', 1)[-1])
     row = ini_parser.ini_metadata_from_pairs(pairs, song_path)
-    row['SongId'] = (mods.song_id if mods is not None and mods.song_id else None) or dta.song_id(song_entry)
+    row['SongId'] = (mods.song_id if mods is not None and mods.song_id else None) or dta.song_key(song_entry)
     return row
 
 # one song entry -> (songs, song_errors, failed), the same shape rb3con_songs gives per package

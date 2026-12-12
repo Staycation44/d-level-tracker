@@ -19,9 +19,9 @@ Only songs in YARG's own song folders are in its view
 SNAPSHOTS: SQLite backups of YARG's scores.db, one per session
 
     snapshots/yarg_nightly/yarg_2026-10-18T2130.db.gz       one folder per launcher build, named by the newest play
-    snapshots/yarg/                                         a portable download's scores, or YARG_DATA_PATH's
+    snapshots/yarg/                                         a portable install scores, or YARG_DATA_PATH
 
-A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing.
+A backup is taken when the database has a play the newest backup doesn't, so a run with no new plays writes nothing
 
 HISTORY: scores.db keeps every play with its time, so the history is read from it directly
 
@@ -107,6 +107,15 @@ def caption(info, level):
         main, n = next(iter(used.items()))
         parts.append(f"engine {scores_yarg.preset_name(main)} ({n:,} of {total:,} plays)")
     return "   |   ".join(parts)
+
+# YARG engine Preset (text, color)
+def title_tag(info, level):
+    used = scores_yarg.presets_used(info['db'], info['player'], score_model.LEAD, levels.index(level)) \
+        if info.get('player') else {}
+    if not used:
+        return None
+    name, color = scores_yarg.preset_tag(next(iter(used)))
+    return f"({name})", color
 
 # play time: five-fret guitar plays only
 def plays_and_seconds(score_file, info, length):
@@ -232,9 +241,9 @@ def read_backup(gz_path):
     return dataclasses.replace(db, path=pathlib.Path(gz_path), build="")
 
 
-# ---------
+# ------------------
 # read snapshots
-# ---------
+# ------------------
 
 # nightly or release, or "" (a portable download or YARG_DATA_PATH): snapshots/yarg/
 def snapshot_folder(root, build):
@@ -249,11 +258,11 @@ def score_db(settings):
     path, build = scores_yarg.default_db_path(settings.YARG_BUILD)
     return path, build, [p for _b, p in scores_yarg.db_candidates(settings.YARG_BUILD)]
 
+# the score database as read during this run:
+_LIVE = {}                      
 
-_LIVE = {}                      # the score database as read during this run: {file key: [Database, digest or None]}
 
-
-# the live database (or a --scores file), read once per run however many profiles are reported
+# the active database
 def live_database(path):
     key = _file_key(path)
     if key not in _LIVE:

@@ -2,14 +2,14 @@
 YARG_SCORES: YARG's scores.db, read into the same ScoreFile shape as Clone Hero's scoredata.bin
 
 YARG keeps every play in a SQLite database, in its data folder
-(nightly & release are separate, a portable download keeps its own in the root folder)
+(nightly & release are separate, a portable install keeps its own in the root folder)
 
     GameRecords (one row per play):
     - Date (.NET ticks of local time)
     - SongChecksum (SHA-1 of the notes file)
     - SongSpeed (1.0 = 100%)
     - PlayedWithReplay / HasBots
-    (song name / artist / charter / game version are stored too, but not read: songs are matched by checksum)
+    (song name / artist / charter / game version are stored too, but not needed as songs are matched by checksum)
 
     PlayerScores (one row per player in that play):
     - PlayerId, Instrument, Difficulty, EnginePresetIdScore
@@ -21,14 +21,14 @@ Read from YARG's source (YARG.Core and the game's Scores folder), checked agains
 
 Rules:
     - one profile per report, a snapshot taken before that profile existed reads as no scores
-    - a profile is its player Id(s), not its name: PlayerScores.PlayerId is the profile's Id, which YARG creates once
-      and keeps through a rename (the Players row's Name is overwritten at the next score saved). The name in
-      settings.py is looked up in the current database (Database.player_ids) and every backup is then read by Id,
-      so a rename keeps its history. Two Ids under one name (a profile made again under its old name) are one profile
-    - replays and games with bots are left out, engine presets stored to identify main used
+    - a profile is its player Id(s), not its name:
+        PlayerScores.PlayerId is the profile's Id, which YARG creates once and keeps through a rename 
+        (the Players row's Name is overwritten at the next score saved)
+        The name in settings.py is looked up in the current database
+    - replays and plays with bots are left out, engine presets stored to identify main used
     - per chart (song x instrument x difficulty), the best notes-hit % and the best score
     - read into the shared score model for same process downstream
-    - stars: 0-5, 6 = Gold (Silver and Brutal exist in YARG's code but nothing awards them yet)
+    - stars: 0-5, 6 = Gold (Silver and Brutal exist in YARG's code but not used yet)
 """
 
 import contextlib
@@ -51,7 +51,7 @@ BUILDS = ("nightly", "release")
 INST_CODE = {0: score_model.LEAD}
 UNREP_OFFSET = 1000
 
-# YARG difficulty codes: every one a play can carry: Beginner and Expert+ aren't reported
+# YARG difficulty codes: every one a play can carry (Beginner and Expert+ aren't reported)
 EMHX_DIFF = {0: "beginner", 1: "easy", 2: "medium", 3: "hard", 4: "expert", 5: "expert+"}
 DIFF_TO_LEVEL = {code: levels.index(name) for code, name in EMHX_DIFF.items() if name in levels.LEVELS}
 
@@ -105,6 +105,17 @@ def ticks_to_datetime(ticks):
     return _TICKS_EPOCH + datetime.timedelta(microseconds=int(ticks) // 10)
 
 
+# engine preset colors for YARG
+PRESET_COLORS = {"Default": "BFBFE9", "Casual": "B32CBD", "Precision": "FFF247", "Solo Taps": "BFBFE9"}
+CUSTOM_COLOR = "DD493F"
+
+
+# (short name, color) for the report title
+def preset_tag(preset):
+    name = PRESET_NAMES.get(preset)
+    return (name, PRESET_COLORS[name]) if name else ("Custom", CUSTOM_COLOR)
+
+
 def preset_name(preset):
     if preset in PRESET_NAMES:
         return PRESET_NAMES[preset]
@@ -126,7 +137,7 @@ def db_candidates(build="auto"):
     return [(b, data_folder(b) / "scores" / "scores.db") for b in builds]
 
 
-# version selection (nightly/release, or a portable install's): "auto" is the newest scores.db
+# version selection (nightly/release): "auto" is the newest scores.db
 def default_db_path(build="auto"):
     candidates = db_candidates(build)
     found = [(p.stat().st_mtime, b, p) for b, p in candidates if p.is_file()]
@@ -136,9 +147,8 @@ def default_db_path(build="auto"):
     _mtime, b, p = max(found)
     return p, b
 
-
+# nightly / release from the path
 def build_of(path):
-    """nightly / release from the path, when it's in YARG's data folder"""
     parts = [p.lower() for p in pathlib.Path(path).parts]
     for b in BUILDS:
         if b in parts:
@@ -213,7 +223,7 @@ class Database:
     path: pathlib.Path
     build: str
     players: dict                    # id -> name
-    plays: tuple                     # Play, oldest first
+    plays: tuple
 
     def counts_by_player(self, guitar_only=False):
         out = {}
@@ -248,11 +258,10 @@ class Database:
             return None
         return max(counts, key=lambda pid: (counts[pid], self.players.get(pid) or ""))
 
-    # the player Ids a profile's scores are under -> frozenset: every Id with that name, or for no name the player
-    # with the most guitar plays (and any other Id of the same name). None: no name given and no plays at all
+    # the player Ids a profile's scores are under
     def player_ids(self, name=None):
         if name:
-            self.profile(name)                             # raises for a name no profile has
+            self.profile(name)     # raises for a name no profile has
             return frozenset(self._named(name))
         pid = self.profile()
         if pid is None:
@@ -307,7 +316,7 @@ def best_entry(chart_plays):
         plays=len(chart_plays), preset=by_pct.preset)
 
 
-# whose plays: None every player's, one player Id, or a set of Ids (a profile: Database.player_ids)
+# whose plays: None every player's, one player Id, or a set of Ids
 def _belongs(player):
     if player is None:
         return lambda p: True

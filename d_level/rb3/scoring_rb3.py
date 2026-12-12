@@ -1,7 +1,7 @@
 """
 SCORING_RB3: Rock Band 3's scoring rules applied to a cached lead guitar chart (the RB3 library columns, rb3_*)
 
-Read from the game:
+based on DarkRTA/rb3's decompilation, config/scoring.dta, and the disc archive's config/gen/star_thresholds.dtb.
 
     notes        25 points per note of a gem (a 3-note chord is 75), times the streak multiplier
     multiplier   1x for the first 10 gems, then 2x, 3x, 4x (bass 6x: five steps of 10); Overdrive doubles
@@ -11,7 +11,7 @@ Read from the game:
     stars        cutoff k = floor(new_instrument_thresholds[k] x base + new_bonus_thresholds[k] x bonus), k = 1-5 + Gold
     BRE          notes inside a Big Rock Ending are left out of the base (per YARG)
 
-Used for a player's Rock Band songs
+Used for player's Rock Band songs
 """
 
 import math
@@ -37,10 +37,8 @@ STAR_MULTS = {"guitar": (0.06, 0.12, 0.20, 0.47, 0.78, 1.15),
               "keys": (0.06, 0.12, 0.20, 0.47, 0.78, 1.15)}
 BONUS_MULTS = (0.05, 0.10, 0.20, 0.30, 0.40, 0.95)
 
-
 # star cutoffs
 def thresholds(base, bonus, instrument="guitar", expert=True):
-
     out = {key: int(math.floor(np.float32(m) * np.float32(base) + np.float32(b) * np.float32(bonus)))
            for key, m, b in zip(STAR_KEYS, STAR_MULTS[instrument], BONUS_MULTS)}
     if not expert:
@@ -154,6 +152,6 @@ def next_star_gap(row):
     return gap(int(stars), int(score), thresholds_from_row(row))
 
 
-# the cutoffs already include the bonus, so nothing comes off a score before comparing (as YARG)
+# the cutoffs already include the bonus, similar to YARG
 def solo_bonus_estimate(_solo_max, _pct, _fc):
     return 0

@@ -1,5 +1,5 @@
 """
-CHARTS: Summary header + charts showing library coverage, star mix, accuracy mix, and D level history
+CHARTS: Summary header + charts showing library coverage, star mix, accuracy mix, and D Level/dd history
 - dark chart frames
 - titles & axes
 - series colors
@@ -229,7 +229,7 @@ def _pp_by_point(pp_trend):
     return {(None if w is None or pd.isna(w) else w): float(v) for w, v in zip(pp_trend['Snapshot'], pp_trend['pp'])}
 
 
-# the pp line on the same D level history chart
+# the dd line: secondary axis beside D level, or as the chart's only line (when RATING = "dd")
 def _pp_series(chart, data, col, n, last, position='t'):
     chart.add_data(Reference(data, min_col=col, min_row=1, max_row=n + 1), titles_from_data=True)
     series = chart.series[-1]
@@ -300,7 +300,8 @@ def pp_history_chart(data, pp_trend):
     return dark_chart(line, f"{PP_NAME} History ({pp_trend['pp'].iloc[-1]:,.0f} {PP_NAME})", FULL_W, FULL_H)
 
 
-# D level over its whole history: each snapshot for CH, each day for YARG (added dd)
+# D level over its whole history: each snapshot for CH, each day for YARG
+# pp_trend: dd at the same points, on a second axis (for RATING = "both")
 def history_chart(data, trend, pp_trend=None):
     n = len(trend)
     values = [None if v is None or v != v else float(v) for v in trend['D level']]
@@ -388,13 +389,13 @@ def history_chart(data, trend, pp_trend=None):
     return chart
 
 
-# trend: D level over time / dd over time
-def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warning, pp_trend=None):
+# trend: D level/dd over time
+def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warning, pp_trend=None, title_tag=None):
     star_colors = [STAR_COLORS[game.key].get(v, GRAY) for v in game.star_values]
     charts = spreadsheet.create_sheet('Charts')
     data = spreadsheet.create_sheet(CHART_DATA)
     data.sheet_state = 'hidden'
-    write_headline(charts, page_title.replace('progress', 'charts'), kpis, caption, warning)
+    write_headline(charts, page_title.replace('progress', 'charts'), kpis, caption, warning, title_tag)
     for r, height in STRIP_HEIGHTS.items():
         charts.row_dimensions[r].height = height
 

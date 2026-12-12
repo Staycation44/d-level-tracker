@@ -1,5 +1,5 @@
 """
-GAME (Rock Band 3): Specifics for a Rock Band 3 derived report
+GAME (RB3): Specifics for a Rock Band 3 derived report
 
 Scores come from RB3 save data, set by path
 The save keys every song by its song id, so the report does too:
@@ -38,7 +38,27 @@ def _song_ids(series):
     return pd.to_numeric(series, errors="coerce").astype("Int64")
 
 
-# the player's own Rock Band songs
+def _ids(df):
+    return _song_ids(df["rb_song_id"]) if "rb_song_id" in df else pd.Series(pd.NA, index=df.index, dtype="Int64")
+
+# RB3 cache songs
+def with_rb3_songs(library, unanalyzed, rb3_library=None, rb3_unanalyzed=None):
+    if rb3_library is None:
+        return library, unanalyzed
+    mine = set(_ids(rb3_library).dropna().astype(int))
+    library = pd.concat([rb3_library, library[~_ids(library).isin(mine)]], ignore_index=True, sort=False)
+    unanalyzed = pd.concat([u for u in (rb3_unanalyzed, unanalyzed) if u is not None], ignore_index=True, sort=False)
+    return library, unanalyzed
+
+# unanalyzed rows for a (song id, level) that has a rating (from a cache or the reference table)
+def _rated(missing, rated):
+    have = set(zip(_ids(rated).astype(str), rated["level"].astype(str)))
+    return pd.Series([(i, lvl) in have for i, lvl in zip(missing["rb_song_id"].astype(str), missing["level"].astype(str))],
+                     index=missing.index, dtype=bool)
+
+
+# player's songs (library rows with a song id) and the reference table's rows for the rest
+# keyed by song id
 def library_view(library, unanalyzed, _game_roots=None, info=None):
     info = info if info is not None else {}
     variant = info.get("variant", reference.RB3DX)
@@ -53,20 +73,25 @@ def library_view(library, unanalyzed, _game_roots=None, info=None):
     for col in ("charter", "release", "title", "artist"):
         df[col] = df[col].fillna("") if col in df else ""
     _star_cutoffs(df)
-    info["songs_own"] = int(own["rb_song_id"].nunique())
-    info["songs_reference"] = int(table["rb_song_id"].nunique())
+    info["songs_by_level"] = {lvl: (_songs_at(own, lvl), _songs_at(table, lvl)) for lvl in set(df["level"].dropna())}
     missing = unanalyzed.copy()
     missing["rb_song_id"] = _song_ids(missing["rb_song_id"]) if "rb_song_id" in missing else pd.Series(dtype="Int64")
     missing = missing[missing["rb_song_id"].notna()]
     missing["rb_song_id"] = missing["rb_song_id"].astype(str)
+    if len(missing):
+        missing = missing[~_rated(missing, df)]
     return df, join.keyed(missing, "rb_song_id", "rb_song_id_alt")
+
+# songs with a chart at this level (the header's Library count is the report level's)
+def _songs_at(rows, level):
+    return int(rows.loc[rows["level"] == level, "rb_song_id"].nunique())
 
 
 def _num(df, col):
     return pd.to_numeric(df[col], errors="coerce") if col in df else pd.Series(np.nan, index=df.index)
 
-
 # star cutoffs where the library table has the chart's RB3 scoring
+# no score data for the reference table
 def _star_cutoffs(df):
     base, bonus = _num(df, "rb3_fc_no_sp"), _num(df, "rb3_bonus_max")
     limits = [scoring_rb3.thresholds(int(b), int(s), expert=lvl == "expert")
@@ -92,14 +117,13 @@ def history(scores):
 
 
 # where the ratings came from
-def caption(info, _level):
+def caption(info, level):
     info = info or {}
     parts = [f"{'RB3DX' if info.get('variant') == reference.RB3DX else 'Rock Band 3'} charts"]
-    own = info.get("songs_own")
-    if own:
-        parts.append(f"{own:,} songs rated from your library, the rest from the reference table")
-    elif own is not None:
-        parts.append("rated from the reference table")
+    by_level = info.get("songs_by_level")
+    if by_level is not None:
+        own, ref = by_level.get(level, (0, 0))
+        parts.append(f"{ref:,} from reference, {own:,} from cache")
     return "   |   ".join(parts)
 
 
@@ -186,7 +210,7 @@ def _digest(snap):
         return None
 
 
-# the newest snapshot when it holds the same save, else new
+# a save's bytes -> (snapshot, written)
 def save(data, mtime, folder, source):
     folder = pathlib.Path(folder)
     digest = hashlib.sha256(data).hexdigest()

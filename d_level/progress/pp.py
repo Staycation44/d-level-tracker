@@ -1,29 +1,36 @@
 """
-PP: dd, an osu!-style running total next to D level
+PP: dd, an osu!-style running total of best plays
+
+displays in the report as NAME, the code calls it pp
 
 PER PLAY
 The D model run in reverse for one play gives its performance D, the D level that would expect exactly that result:
 
     perf D  = D x exp((ANCHOR - y) / SLOPE)          
-    y = log2(miss %) the play is read as
+    y       = log2(miss %) the play is read as
     dd      = K x D ** P x (perf D / D) ** Q
 
 D       the play's effective D (d_model.effective_d: raised above 100% speed)
-P       how much harder charts are worth: 2, a chart 25% harder is worth 56% more
-Q       how much accuracy is worth: 1, an FC is worth about 2.2x a 98% on the same chart
-K       the scale: an FC on every Expert chart of the reference library (2,995 charts, hardest D 33.3) = 30,000 pp
+P       how much harder charts are worth: 3 (osu!'s exponent, aim and speed values use 4 x diff^3)
+Q       how much accuracy is worth: 1, an FC is worth ~2.2x compared to 98% on the same chart
+K       the scale, set where an FC on a D 33 chart (GH3 TTFAF) = 1,850 dd, osu!'s record no-miss play
+        1,000 dd is equivalent to an FC on a D 27 (GH3 OGAP) or 99% on a D 31 chart (GH3 DWDTG)
 
 READING A RESULT (y)
-FC / 100%       the chart's FC read: one missed note's share, no better than d_model.FC_FLOOR (FC_MAX_RATIO x D)
+FC / 100%       one missed note's share, no better than d_model.FC_FLOOR (FC_MAX_RATIO x D)
 YARG            the exact share of notes missed
-Clone Hero      whole percents (rounded down)
+Clone Hero      whole percents, rounded down
+                95-98%: the middle of the range (log scale, as d_model.bounds)
+                99%: read as CH_99 (0.65%) missed since A 99% is anything from 1 miss up to 1%
+                the D level model puts a typical one at about 0.65%, since 99s mostly come on charts a bit below your level
 
 TOTAL
-    pp total = pp[1] + pp[2] x 0.95 + pp[3] x 0.95 ** 2 ...       (pp sorted best first)
+    dd total = dd[1] + dd[2] x 0.95 + dd[3] x 0.95 ** 2 ...       (dd sorted best first)
 
-The top ~40 plays make 90% of the total; the 100th counts 0.6%
+The top ~40 plays make up 90% of the total, the 100th counts ~0.6%
 
-No bonus for the number of charts played
+No bonus for the number of charts played - osu! counts maps from one shared ranked pool, 
+while in 5-fret almost every library is different, so a count would mostly reward a big library
 """
 
 import dataclasses
@@ -35,13 +42,13 @@ import pandas as pd
 from d_level.progress import d_model, level_fit
 
 NAME = "dd"             # the unit's name in the report
-P = 2.0                 # difficulty exponent
+P = 3.0                 # difficulty exponent (3 from osu's math)
 Q = 1.0                 # accuracy exponent
-K = 0.6987              # scale, P = 2
-DECAY = 0.95            # each play below the best counts DECAY x the one above it
-CH_99 = 0.65            # a Clone Hero 99% read as 0.65% of notes missed
+K = 0.020592            # scale, w/ P = 3: an FC on a D 33 chart = 1,850 pp
+DECAY = 0.95            # each play below the best counts for DECAY x the one above it
+CH_99 = 0.65            # a Clone Hero 99% read as 0.65% of notes missed (matches d model)
 FC_GAP = 0.5            # a result short of an FC reads at least half a doubling of misses worse than the chart's FC
-TOP_ROWS = 100          # plays listed on the pp tab
+TOP_ROWS = 100          # best plays listed on the pp tab
 
 
 # ---------
@@ -193,7 +200,7 @@ class Gains:
         self.w = weights(len(self.s) + 1)
         self.now = float((self.s * self.w[:len(self.s)]).sum())
 
-    # the total's change
+    # the total's change when a chart's result goes from old pp (None: not counted yet) to new pp
     def gain(self, new, old=None):
         s = self.s
         if old is not None and len(s):
@@ -211,7 +218,7 @@ class Gains:
 class PPSession:
     before: float
     after: float
-    rows: pd.DataFrame          # plays that moved pp
+    rows: pd.DataFrame          # plays that moved pp, largest first
 
 
 @dataclasses.dataclass(frozen=True)
@@ -246,7 +253,8 @@ def _same_plays(a, b):
     return a[cols].sort_index().fillna(-1).equals(b[cols].sort_index().fillna(-1))
 
 
-# every history point's plays table
+# every history point's plays table: [(taken, kind, plays table)], oldest first
+# the same points as D level's history (level_fit.report_parts), built from level_fit's public pieces
 def history_tables(joins, score_file, history):
     charts = level_fit.charts_with_d(joins)
     points = []
