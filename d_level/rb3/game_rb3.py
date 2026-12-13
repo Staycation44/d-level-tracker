@@ -24,6 +24,7 @@ import pandas as pd
 
 from d_level import score_model
 from d_level.errors import LevelError, MissingInputError, SetupError
+from d_level.library.table import SHEET_PREFIX
 from d_level.progress import join
 from d_level.rb3 import reference, scores_rb3, scoring_rb3
 from d_level.score_model import Snapshot, us_stamp
@@ -73,7 +74,11 @@ def library_view(library, unanalyzed, _game_roots=None, info=None):
     for col in ("charter", "release", "title", "artist"):
         df[col] = df[col].fillna("") if col in df else ""
     _star_cutoffs(df)
-    info["songs_by_level"] = {lvl: (_songs_at(own, lvl), _songs_at(table, lvl)) for lvl in set(df["level"].dropna())}
+    from_sheet = own["song_path"].fillna("").astype(str).str.startswith(SHEET_PREFIX) if "song_path" in own \
+        else pd.Series(False, index=own.index)
+    info["songs_by_level"] = {lvl: (_songs_at(own[~from_sheet], lvl), _songs_at(table, lvl),
+                                    _songs_at(own[from_sheet], lvl))
+                              for lvl in set(df["level"].dropna())}
     missing = unanalyzed.copy()
     missing["rb_song_id"] = _song_ids(missing["rb_song_id"]) if "rb_song_id" in missing else pd.Series(dtype="Int64")
     missing = missing[missing["rb_song_id"].notna()]
@@ -122,8 +127,9 @@ def caption(info, level):
     parts = [f"{'RB3DX' if info.get('variant') == reference.RB3DX else 'Rock Band 3'} charts"]
     by_level = info.get("songs_by_level")
     if by_level is not None:
-        own, ref = by_level.get(level, (0, 0))
-        parts.append(f"{ref:,} from reference, {own:,} from cache")
+        own, ref, sheet = by_level.get(level, (0, 0, 0))
+        parts.append(f"{ref:,} from reference, {sheet:,} from sheet, {own:,} from cache"
+                     if info.get("fretwork_sheets") else f"{ref:,} from reference, {own:,} from cache")
     return "   |   ".join(parts)
 
 

@@ -103,4 +103,4 @@ def detail_lines(result, game):
             fmt, signed = (lambda v: "-" if v is None else f"{v:,}"), "+d"
         since = f"  ({r.since_last:{signed}} this session)" if r.since_last else ""
         lines.append(f"  target  {r.name[:30]:<30} {fmt(r.met):>5} / {fmt(r.total):<5}{since}".rstrip())
-    return lines
+    return lines + list(getattr(result, "sheet_lines", ())) + list(getattr(result, "name_match_lines", ()))

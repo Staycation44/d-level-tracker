@@ -33,7 +33,7 @@ from d_level import __version__, console, games, report
 from d_level.config import PATHS, load_settings, rb3_song_paths
 from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.levels import LEVELS
-from d_level.library import cache, folders, table
+from d_level.library import cache, folders, sheets, table
 from d_level.library.fretwork.functions import song_folders
 from d_level.library.fretwork.parsers import pool
 from d_level.progress import session
@@ -155,11 +155,32 @@ def _prepare_library(library, roots, locked, setting, rebuild, paths, verbose, q
                if unread else ""))
 
 # Charts tab caption
-def caption_for(game, scores, level, now=None, lock_note=None):
+def caption_for(game, scores, level, now=None, lock_note=None, sheet_counts=None):
     now = now or datetime.datetime.now()
-    parts = [game.hooks.caption(scores.info, level), f"Report {us_stamp(now)} (v{__version__})", lock_note,
-             scores.note]
+    from_sheets = f"{sheet_counts[0]:,} from sheet, {sheet_counts[1]:,} from cache" if sheet_counts else None
+    parts = [game.hooks.caption(scores.info, level), from_sheets, f"Report {us_stamp(now)} (v{__version__})",
+             lock_note, scores.note]
     return "   |   ".join(p for p in parts if p)
+
+
+# charts from fretwork sheets, charts from the cache
+def _sheet_counts(library, level):
+    at = library[library["level"] == level]
+    from_sheet = table.is_sheet_row(at)
+    return at.loc[from_sheet, "song_path"].nunique(), at.loc[~from_sheet, "song_path"].nunique()
+
+
+# FRETWORK_SHEETS: charts merged into the library and unanalyzed tables
+def _with_sheets(game, own, own_missing, settings, paths, rb3_tables, quiet):
+    found, skipped = sheets.load(settings, paths)
+    rb3_library = rb3_tables[0] if rb3_tables else None
+    own, own_missing, merged = sheets.merge(game.cli, own, own_missing, found, _game_roots(game, settings),
+                                            rb3_library)
+    merged.skipped = skipped
+    if not quiet:
+        for line in [*skipped, merged.line(), *merged.warnings()]:
+            print(line)
+    return own, own_missing, merged
 
 # the report for one game (and YARG profile): library table + scores -> reports/<game>_report.xlsx
 def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, profile=games.UNSET, quiet=False):
@@ -173,9 +194,21 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     # scores first for YARG cutoffs
     scores = game.read_scores(score_path, settings, paths)
     own, own_missing = _read_library(library_path), table.read_unanalyzed(paths.table("unanalyzed", LIBRARY))
+    rb3_tables = _rb3_tables(paths) if game.cli == "rb3" and rb3_song_paths(settings) else None
+    merged = None
+    if sheets.sheet_paths(settings):
+        own, own_missing, merged = _with_sheets(game, own, own_missing, settings, paths, rb3_tables, quiet)
+        if isinstance(scores.info, dict):
+            scores.info["fretwork_sheets"] = True       # RB3's caption splits its own songs into sheet and cache
     if game.cli == "rb3" and rb3_song_paths(settings):
-        own, own_missing = game.hooks.with_rb3_songs(own, own_missing, *(_rb3_tables(paths) or (None, None)))
+        own, own_missing = game.hooks.with_rb3_songs(own, own_missing, *(rb3_tables or (None, None)))
     library, unanalyzed = game.hooks.library_view(own, own_missing, _game_roots(game, settings), scores.info)
+    name_matches = None
+    match_by_name = getattr(game.hooks, "match_by_name", None)
+    if merged is not None and match_by_name is not None:          # sheet runs only
+        library, name_matches = match_by_name(library, unanalyzed, scores.info)
+        if name_matches and not quiet:
+            print(f"  {len(name_matches):,} scores matched by title, artist and charter")
     if library.empty:
         raise MissingInputError(f"No {game.name} charts in the song library yet (add songs to your song folders, "
                                 f"then run {game.command} again)")
@@ -185,10 +218,22 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
              "RB3 song cache locked (--rebuild to add new songs)"
              if game.cli == "rb3" and settings.RB3_CACHE_LOCK and rb3_song_paths(settings) else None]
     lock_note = "   |   ".join(n for n in locks if n) or None
-    caption = caption_for(game, scores, level, lock_note=lock_note)
-    return report.build_report(library, unanalyzed, scores.score_file, level, report_path, caption,
-                               warning=scores.warning, history=history, game=game, info=scores.info,
-                               detail_levels=detail_levels, quiet=quiet, rating=settings.RATING)
+    sheet_counts = _sheet_counts(library, level) if merged is not None and game.cli != "rb3" else None
+    caption = caption_for(game, scores, level, lock_note=lock_note, sheet_counts=sheet_counts)
+    result = report.build_report(library, unanalyzed, scores.score_file, level, report_path, caption,
+                                 warning=scores.warning, history=history, game=game, info=scores.info,
+                                 detail_levels=detail_levels, quiet=quiet, rating=settings.RATING)
+    if merged is not None:
+        result = dataclasses.replace(result, sheet_lines=tuple(merged.detail_lines()))
+    if name_matches:
+        result = dataclasses.replace(result, name_match_lines=tuple(_name_match_lines(name_matches)))
+    return result
+
+
+# -v: one line per score joined by name
+def _name_match_lines(matches):
+    return [f"  name match  {title} - {artist} ({charter or 'no charter'}): score {sha1[:8]} -> "
+            f"{sheets.display_path(path)}" for sha1, (title, artist, charter), path in matches]
 
 # the RB3 cache's library and unanalyzed tables, or None before its first build
 def _rb3_tables(paths):

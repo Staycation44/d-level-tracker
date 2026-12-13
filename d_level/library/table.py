@@ -94,6 +94,9 @@ CONTAINER_GAMES = {"rb3con": "yarg", "rbdta": "yarg"}
 # found_at holds several paths: '|' can't be in a Windows path
 PATH_SEP = "|"
 
+# song_path of a fretwork sheet's chart
+SHEET_PREFIX = "sheet:"
+
 
 def games_for(song):
     return CONTAINER_GAMES.get(song.get("container"), ALL_GAMES)
@@ -141,7 +144,14 @@ def rows_for_game(df, game, game_roots=None):
         df = df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names).astype(bool)]
     if game_roots is None:
         return df
-    return df[_under(df, game_roots)]
+    return df[_under(df, game_roots) | is_sheet_row(df)]
+
+
+# a boolean per row
+def is_sheet_row(df):
+    if "song_path" not in df or df.empty:
+        return pd.Series(False, index=df.index, dtype=bool)
+    return df["song_path"].fillna("").astype(str).str.startswith(SHEET_PREFIX).astype(bool)
 
 # why a song has no row
 NO_PART, UNREADABLE, PARSE_FAILED = "No part", "Unreadable file", "Parse failed"

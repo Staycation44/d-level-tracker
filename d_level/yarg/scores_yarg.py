@@ -225,6 +225,7 @@ class Database:
     build: str
     players: dict                    # id -> name
     plays: tuple
+    song_names: dict = dataclasses.field(default_factory=dict, compare=False)   # sha1 -> (title, artist, charter)
 
     def counts_by_player(self, guitar_only=False):
         out = {}
@@ -289,7 +290,24 @@ def read(path):
         check_schema(con)
         players = {str(pid): name for pid, name in con.execute("select Id, Name from Players")}
         plays = tuple(_play(row) for row in con.execute(QUERY))
-    return Database(path=path, build=build_of(path), players=players, plays=plays)
+        names = _song_names(con)
+    return Database(path=path, build=build_of(path), players=players, plays=plays, song_names=names)
+
+
+# the title, artist and charter YARG recorded with each song checksum
+NAME_COLUMNS = ("SongName", "SongArtist", "SongCharter")
+
+
+def _song_names(con):
+    have = {row[1] for row in con.execute('pragma table_info("GameRecords")')}
+    if not set(NAME_COLUMNS) <= have:
+        return {}
+    names = {}
+    for checksum, *triple in con.execute(f"select SongChecksum, {', '.join(NAME_COLUMNS)} from GameRecords "
+                                         "order by Date, Id"):
+        if isinstance(checksum, bytes):
+            names[checksum.hex()] = tuple(str(v or "") for v in triple)
+    return names
 
 
 # --------------------

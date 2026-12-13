@@ -33,6 +33,7 @@ import datetime
 import gzip
 import os
 import pathlib
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -77,6 +78,63 @@ def library_view(library, unanalyzed, game_roots=None, info=None):
     df["fc_no_sp_stars"] = [scoring_yarg.stars_against(b, lim) for b, lim in zip(base, limits)]
     df["solo_bonus_max"] = 0
     return df, join.keyed(unanalyzed, "sha1", "sha1_alt", as_str=False)
+
+
+_TAGS = re.compile(r"<[^>]*>")
+
+
+# a name compared without case
+def name_key(value):
+    text = "" if value is None or (isinstance(value, float) and np.isnan(value)) else str(value)
+    return " ".join(_TAGS.sub("", text).casefold().split())
+
+
+def _triple(title, artist, charter):
+    return name_key(title), name_key(artist), name_key(charter)
+
+
+def _keys_of(df):
+    keys = set()
+    for col in ("key", "key_alt"):
+        if col in df:
+            keys.update(str(k).lower() for k in df[col].fillna("") if k)
+    if "copy_keys" in df:
+        keys.update(str(k).lower() for ks in df["copy_keys"] for k in (ks or ()) if k)
+    return keys
+
+
+def match_by_name(library, unanalyzed, info):
+    db = (info or {}).get("db")
+    if db is None or not getattr(db, "song_names", None) or library.empty:
+        return library, []
+    mine = {p.sha1 for p in scores_yarg.plays_of(db.plays, info.get("player")) if p.instrument in scores_yarg.INST_CODE}
+    known = _keys_of(library) | _keys_of(unanalyzed)
+    loose = [sha1 for sha1 in sorted(mine) if sha1 not in known and sha1 in db.song_names]
+    if not loose:
+        return library, []
+
+    songs = {}
+    for path, title, artist, charter in zip(library["song_path"], library.get("title", ""), library.get("artist", ""),
+                                            library.get("charter", "")):
+        triple = _triple(title, artist, charter)
+        if triple[0]:
+            songs.setdefault(triple, set()).add(path)
+    matches = []
+    for sha1 in loose:
+        names = db.song_names[sha1]
+        paths = songs.get(_triple(*names), set())
+        if len(paths) == 1:
+            matches.append((sha1, names, next(iter(paths))))
+    if not matches:
+        return library, []
+
+    extra = {}
+    for sha1, _names, path in matches:
+        extra.setdefault(path, []).append(sha1)
+    library = library.copy()
+    library["copy_keys"] = [list(ks or ()) + extra.get(path, []) for path, ks in zip(library["song_path"],
+                                                                                    library["copy_keys"])]
+    return library, matches
 
 
 def _has_db(info):

@@ -46,6 +46,8 @@ LIBRARY_GAMES = "both"
 # True = lock the song cache / False = allow updates
 CACHE_LOCK = False
 
+# Optional: fretwork analyze spreadsheets added to the library (one path or a list of paths, r"...")
+FRETWORK_SHEETS = None
 
 # -----------
 # Clone Hero

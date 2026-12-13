@@ -27,6 +27,7 @@ import dataclasses
 import importlib.util
 import pathlib
 import sys
+import warnings
 
 from d_level import PROJECT_DIR
 from d_level.errors import SetupError
@@ -106,9 +107,32 @@ class Settings:
     RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
     RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache
     RB3_CACHE_LOCK: bool = False            # True: reuse the RB3 song cache without checking RB3_SONG_PATHS
+    FRETWORK_SHEETS: object = None          # None, or a fretwork analyze spreadsheet / list of them (full paths)
+
+
+# the settings that hold paths:
+PATH_SETTINGS = ("CH_PORTABLE_PATH", "YARG_DATA_PATH", "RB3_SAVE_PATH", "RB3_SONG_PATHS", "FRETWORK_SHEETS")
+_CONTROL = {"\n": "\\n", "\t": "\\t", "\r": "\\r", "\a": "\\a", "\b": "\\b", "\f": "\\f", "\v": "\\v",
+            "\0": "\\0"}
+
+
+# a path setting whose text holds a control character
+def _mangled_path(settings):
+    for name in PATH_SETTINGS:
+        value = getattr(settings, name)
+        for text in ([value] if isinstance(value, str) else value if isinstance(value, (list, tuple)) else []):
+            if isinstance(text, str):
+                found = next((shown for ch, shown in _CONTROL.items() if ch in text), None)
+                if found:
+                    return (f"settings.py: {name} has a backslash Python reads as a special character ({found}): "
+                            f"put r in front of its quotes, r\"C:\\...\" (or use forward slashes, \"C:/...\")")
+    return None
 
 
 def _check(settings):
+    mangled = _mangled_path(settings)
+    if mangled:
+        raise SetupError(mangled)
     if settings.LIBRARY_GAMES not in LIBRARY_GAMES:
         raise SetupError(f"settings.py: LIBRARY_GAMES must be \"both\", \"ch\" or \"yarg\", not {settings.LIBRARY_GAMES!r}")
     problem = song_folders.check_location_settings("settings.py", settings.CH_PORTABLE_PATH, settings.YARG_DATA_PATH)
@@ -147,6 +171,9 @@ def _check(settings):
     if rb3_song_paths(settings) is None:
         raise SetupError("settings.py: RB3_SONG_PATHS must be None, a folder in quotes, or a list of folders, "
                          f"not {settings.RB3_SONG_PATHS!r}")
+    if fretwork_sheets(settings) is None:
+        raise SetupError("settings.py: FRETWORK_SHEETS must be None, a spreadsheet's full path in quotes, or a list of "
+                         f"them, not {settings.FRETWORK_SHEETS!r}")
     if settings.YARG_BUILD not in ("auto",) + BUILDS:
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
 
@@ -162,6 +189,17 @@ def rb3_song_paths(settings):
     return [f.strip() for f in folders]
 
 
+# FRETWORK_SHEETS as a list of paths ([] when unset)
+def fretwork_sheets(settings):
+    value = settings.FRETWORK_SHEETS
+    if value is None:
+        return []
+    items = [value] if isinstance(value, str) else value
+    if not isinstance(items, (list, tuple)) or not all(isinstance(p, str) and p.strip() for p in items):
+        return None
+    return [p.strip() for p in items]
+
+
 def _module(path):
     path = pathlib.Path(path or PATHS.settings_file).resolve()
     loaded = sys.modules.get(SETTINGS_MODULE)
@@ -171,9 +209,43 @@ def _module(path):
         raise SetupError(f"settings.py not found at {path}")
     spec = importlib.util.spec_from_file_location(SETTINGS_MODULE, path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            spec.loader.exec_module(module)
+    except SyntaxError as exc:
+        raise SetupError(_syntax_message(exc)) from None
+    except Exception as exc:
+        raise SetupError(_run_message(exc)) from None
     sys.modules[SETTINGS_MODULE] = module
     return module
+
+
+# a settings.py that isn't valid Python
+def _syntax_message(exc):
+    where = f"settings.py line {exc.lineno}" if exc.lineno else "settings.py"
+    line = (exc.text or "").strip()
+    shown = f"\n    {line}" if line else ""
+    if "unicodeescape" in str(exc.msg):
+        return (f"{where}: a Windows path needs r in front of its quotes, r\"C:\\...\" "
+                f"(or use forward slashes, \"C:/...\"){shown}")
+    if "unterminated string" in str(exc.msg) or "EOL while scanning" in str(exc.msg):
+        return f"{where}: a value in quotes is missing its closing quote{shown}"
+    return f"{where}: {exc.msg}{shown}"
+
+
+# settings.py ran into an error
+def _run_message(exc):
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    where = f"settings.py line {tb.tb_lineno}" if tb is not None else "settings.py"
+    if isinstance(exc, NameError):
+        name = getattr(exc, "name", None) or ""
+        if name.lower() in ("true", "false", "none"):
+            return f"{where}: {name} needs a capital letter: {name.capitalize()}"
+        return f"{where}: {name or 'a value'} isn't a setting value - put text values in quotes (\"{name}\")"
+    return f"{where}: {type(exc).__name__}: {exc}"
 
 
 # settings, read in any capitalization

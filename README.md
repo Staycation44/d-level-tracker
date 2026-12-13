@@ -106,6 +106,7 @@ Advanced:
 | `YARG_MIN_PLAYS` | Guitar plays a profile needs for `YARG_PROFILE = "all"` to report it (default 20) |
 | `YARG_KEEP` | YARG backups kept in `snapshots/` (default 5, `None` or `0` keeps every one) |
 | `RB3_VARIANT` | The reference table subset to use: `"rb3dx"` (default) or `"vanilla"` |
+| `FRETWORK_SHEETS` | Optional: fretwork analyze spreadsheet(s) added to the library |
 | `WORKING_LEVEL` | The level the report covers: `"auto"` (the level with the most new or improved results lately) or `"easy"`, `"medium"`, `"hard"`, `"expert"` |
 | `DETAIL_LEVELS` | Which levels get a Detail tab: `"auto"` (the working level and the next one up), a level, or a list of levels |
 
