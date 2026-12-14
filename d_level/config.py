@@ -14,7 +14,6 @@ Where every pipeline file lives:
     working/                       rebuilt when needed / used in production of reports
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
-        flags.csv         WORKING  duplicate charts, charts with no notes, copies with different scoring settings
         state.json        WORKING  library status hashed/counts, and the table's version - check for rebuild
     reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx, rb3_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
@@ -27,6 +26,7 @@ import dataclasses
 import importlib.util
 import pathlib
 import sys
+import traceback
 import warnings
 
 from d_level import PROJECT_DIR
@@ -110,6 +110,9 @@ class Settings:
     FRETWORK_SHEETS: object = None          # None, or a fretwork analyze spreadsheet / list of them (full paths)
 
 
+# the fix for a Windows path in plain quotes
+RAW_PATH_HINT = "put r in front of its quotes, r\"C:\\...\" (or use forward slashes, \"C:/...\")"
+
 # the settings that hold paths:
 PATH_SETTINGS = ("CH_PORTABLE_PATH", "YARG_DATA_PATH", "RB3_SAVE_PATH", "RB3_SONG_PATHS", "FRETWORK_SHEETS")
 _CONTROL = {"\n": "\\n", "\t": "\\t", "\r": "\\r", "\a": "\\a", "\b": "\\b", "\f": "\\f", "\v": "\\v",
@@ -119,13 +122,11 @@ _CONTROL = {"\n": "\\n", "\t": "\\t", "\r": "\\r", "\a": "\\a", "\b": "\\b", "\f
 # a path setting whose text holds a control character
 def _mangled_path(settings):
     for name in PATH_SETTINGS:
-        value = getattr(settings, name)
-        for text in ([value] if isinstance(value, str) else value if isinstance(value, (list, tuple)) else []):
-            if isinstance(text, str):
-                found = next((shown for ch, shown in _CONTROL.items() if ch in text), None)
-                if found:
-                    return (f"settings.py: {name} has a backslash Python reads as a special character ({found}): "
-                            f"put r in front of its quotes, r\"C:\\...\" (or use forward slashes, \"C:/...\")")
+        for text in _path_list(getattr(settings, name)) or ():
+            found = next((shown for ch, shown in _CONTROL.items() if ch in text), None)
+            if found:
+                return (f"settings.py: {name} has a backslash Python reads as a special character ({found}): "
+                        f"{RAW_PATH_HINT}")
     return None
 
 
@@ -178,26 +179,21 @@ def _check(settings):
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
 
 
-# RB3_SONG_PATHS as a list of folders ([] when unset), or None when it isn't a folder or list of folders
-def rb3_song_paths(settings):
-    value = settings.RB3_SONG_PATHS
-    if value is None:
-        return []
-    folders = [value] if isinstance(value, str) else value
-    if not isinstance(folders, (list, tuple)) or not all(isinstance(f, str) and f.strip() for f in folders):
-        return None
-    return [f.strip() for f in folders]
-
-
-# FRETWORK_SHEETS as a list of paths ([] when unset)
-def fretwork_sheets(settings):
-    value = settings.FRETWORK_SHEETS
+def _path_list(value):
     if value is None:
         return []
     items = [value] if isinstance(value, str) else value
     if not isinstance(items, (list, tuple)) or not all(isinstance(p, str) and p.strip() for p in items):
         return None
     return [p.strip() for p in items]
+
+
+def rb3_song_paths(settings):
+    return _path_list(settings.RB3_SONG_PATHS)
+
+
+def fretwork_sheets(settings):
+    return _path_list(settings.FRETWORK_SHEETS)
 
 
 def _module(path):
@@ -212,7 +208,6 @@ def _module(path):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
-            spec.loader.exec_module(module)
     except SyntaxError as exc:
         raise SetupError(_syntax_message(exc)) from None
     except Exception as exc:
@@ -227,19 +222,16 @@ def _syntax_message(exc):
     line = (exc.text or "").strip()
     shown = f"\n    {line}" if line else ""
     if "unicodeescape" in str(exc.msg):
-        return (f"{where}: a Windows path needs r in front of its quotes, r\"C:\\...\" "
-                f"(or use forward slashes, \"C:/...\"){shown}")
-    if "unterminated string" in str(exc.msg) or "EOL while scanning" in str(exc.msg):
+        return f"{where}: a Windows path needs {RAW_PATH_HINT.removeprefix('put ')}{shown}"
+    if "unterminated string" in str(exc.msg):
         return f"{where}: a value in quotes is missing its closing quote{shown}"
     return f"{where}: {exc.msg}{shown}"
 
 
 # settings.py ran into an error
 def _run_message(exc):
-    tb = exc.__traceback__
-    while tb is not None and tb.tb_next is not None:
-        tb = tb.tb_next
-    where = f"settings.py line {tb.tb_lineno}" if tb is not None else "settings.py"
+    frames = traceback.extract_tb(exc.__traceback__)
+    where = f"settings.py line {frames[-1].lineno}" if frames else "settings.py"
     if isinstance(exc, NameError):
         name = getattr(exc, "name", None) or ""
         if name.lower() in ("true", "false", "none"):
