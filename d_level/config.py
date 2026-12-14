@@ -208,6 +208,7 @@ def _module(path):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
+            spec.loader.exec_module(module)
     except SyntaxError as exc:
         raise SetupError(_syntax_message(exc)) from None
     except Exception as exc:

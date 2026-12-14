@@ -73,8 +73,7 @@ class ReportSummary:
     warning: str
     pp: 'pp.PPReport' = None        # None when dd is off
     rating: str = "both"            # RATING: "both", "d_level" or "dd"
-    sheet_lines: tuple = ()         # -v: one line per fretwork sheet (FRETWORK_SHEETS)
-    name_match_lines: tuple = ()    # -v: one line per score joined by name (sheet runs)
+    notes: tuple = ()
 
 
 @dataclasses.dataclass

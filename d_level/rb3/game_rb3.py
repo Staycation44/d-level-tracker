@@ -128,8 +128,8 @@ def caption(info, level):
     by_level = info.get("songs_by_level")
     if by_level is not None:
         own, ref, sheet = by_level.get(level, (0, 0, 0))
-        parts.append(f"{ref:,} from reference, {sheet:,} from sheet, {own:,} from cache"
-                     if info.get("fretwork_sheets") else f"{ref:,} from reference, {own:,} from cache")
+        from_sheet = f"{sheet:,} from sheet, " if sheet else ""
+        parts.append(f"{ref:,} from reference, {from_sheet}{own:,} from cache")
     return "   |   ".join(parts)
 
 
