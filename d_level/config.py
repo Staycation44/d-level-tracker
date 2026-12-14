@@ -14,7 +14,6 @@ Where every pipeline file lives:
     working/                       rebuilt when needed / used in production of reports
         library.csv       WORKING  complete library with MD5/SHA and scoring info per game, key input for reports
         unanalyzed.csv    WORKING  songs/charts missing EMHX levels/guitar part
-        flags.csv         WORKING  duplicate charts, charts with no notes, copies with different scoring settings
         state.json        WORKING  library status hashed/counts, and the table's version - check for rebuild
     reports/              OUTPUT   ch_report.xlsx, yarg_<profile>_report.xlsx, rb3_report.xlsx
     caches/               WORKING  the song cache and its parse report: main.pkl, main_errors.csv, rebuilds as needed
@@ -27,6 +26,8 @@ import dataclasses
 import importlib.util
 import pathlib
 import sys
+import traceback
+import warnings
 
 from d_level import PROJECT_DIR
 from d_level.errors import SetupError
@@ -106,9 +107,33 @@ class Settings:
     RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
     RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache
     RB3_CACHE_LOCK: bool = False            # True: reuse the RB3 song cache without checking RB3_SONG_PATHS
+    FRETWORK_SHEETS: object = None          # None, or a fretwork analyze spreadsheet / list of them (full paths)
+
+
+# the fix for a Windows path in plain quotes
+RAW_PATH_HINT = "put r in front of its quotes, r\"C:\\...\" (or use forward slashes, \"C:/...\")"
+
+# the settings that hold paths:
+PATH_SETTINGS = ("CH_PORTABLE_PATH", "YARG_DATA_PATH", "RB3_SAVE_PATH", "RB3_SONG_PATHS", "FRETWORK_SHEETS")
+_CONTROL = {"\n": "\\n", "\t": "\\t", "\r": "\\r", "\a": "\\a", "\b": "\\b", "\f": "\\f", "\v": "\\v",
+            "\0": "\\0"}
+
+
+# a path setting whose text holds a control character
+def _mangled_path(settings):
+    for name in PATH_SETTINGS:
+        for text in _path_list(getattr(settings, name)) or ():
+            found = next((shown for ch, shown in _CONTROL.items() if ch in text), None)
+            if found:
+                return (f"settings.py: {name} has a backslash Python reads as a special character ({found}): "
+                        f"{RAW_PATH_HINT}")
+    return None
 
 
 def _check(settings):
+    mangled = _mangled_path(settings)
+    if mangled:
+        raise SetupError(mangled)
     if settings.LIBRARY_GAMES not in LIBRARY_GAMES:
         raise SetupError(f"settings.py: LIBRARY_GAMES must be \"both\", \"ch\" or \"yarg\", not {settings.LIBRARY_GAMES!r}")
     problem = song_folders.check_location_settings("settings.py", settings.CH_PORTABLE_PATH, settings.YARG_DATA_PATH)
@@ -147,19 +172,28 @@ def _check(settings):
     if rb3_song_paths(settings) is None:
         raise SetupError("settings.py: RB3_SONG_PATHS must be None, a folder in quotes, or a list of folders, "
                          f"not {settings.RB3_SONG_PATHS!r}")
+    if fretwork_sheets(settings) is None:
+        raise SetupError("settings.py: FRETWORK_SHEETS must be None, a spreadsheet's full path in quotes, or a list of "
+                         f"them, not {settings.FRETWORK_SHEETS!r}")
     if settings.YARG_BUILD not in ("auto",) + BUILDS:
         raise SetupError(f"settings.py: YARG_BUILD must be 'auto', 'nightly' or 'release', not {settings.YARG_BUILD!r}")
 
 
-# RB3_SONG_PATHS as a list of folders ([] when unset), or None when it isn't a folder or list of folders
-def rb3_song_paths(settings):
-    value = settings.RB3_SONG_PATHS
+def _path_list(value):
     if value is None:
         return []
-    folders = [value] if isinstance(value, str) else value
-    if not isinstance(folders, (list, tuple)) or not all(isinstance(f, str) and f.strip() for f in folders):
+    items = [value] if isinstance(value, str) else value
+    if not isinstance(items, (list, tuple)) or not all(isinstance(p, str) and p.strip() for p in items):
         return None
-    return [f.strip() for f in folders]
+    return [p.strip() for p in items]
+
+
+def rb3_song_paths(settings):
+    return _path_list(settings.RB3_SONG_PATHS)
+
+
+def fretwork_sheets(settings):
+    return _path_list(settings.FRETWORK_SHEETS)
 
 
 def _module(path):
@@ -171,9 +205,40 @@ def _module(path):
         raise SetupError(f"settings.py not found at {path}")
     spec = importlib.util.spec_from_file_location(SETTINGS_MODULE, path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            spec.loader.exec_module(module)
+    except SyntaxError as exc:
+        raise SetupError(_syntax_message(exc)) from None
+    except Exception as exc:
+        raise SetupError(_run_message(exc)) from None
     sys.modules[SETTINGS_MODULE] = module
     return module
+
+
+# a settings.py that isn't valid Python
+def _syntax_message(exc):
+    where = f"settings.py line {exc.lineno}" if exc.lineno else "settings.py"
+    line = (exc.text or "").strip()
+    shown = f"\n    {line}" if line else ""
+    if "unicodeescape" in str(exc.msg):
+        return f"{where}: a Windows path needs {RAW_PATH_HINT.removeprefix('put ')}{shown}"
+    if "unterminated string" in str(exc.msg):
+        return f"{where}: a value in quotes is missing its closing quote{shown}"
+    return f"{where}: {exc.msg}{shown}"
+
+
+# settings.py ran into an error
+def _run_message(exc):
+    frames = traceback.extract_tb(exc.__traceback__)
+    where = f"settings.py line {frames[-1].lineno}" if frames else "settings.py"
+    if isinstance(exc, NameError):
+        name = getattr(exc, "name", None) or ""
+        if name.lower() in ("true", "false", "none"):
+            return f"{where}: {name} needs a capital letter: {name.capitalize()}"
+        return f"{where}: {name or 'a value'} isn't a setting value - put text values in quotes (\"{name}\")"
+    return f"{where}: {type(exc).__name__}: {exc}"
 
 
 # settings, read in any capitalization

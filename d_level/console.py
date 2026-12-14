@@ -8,6 +8,8 @@ import math
 
 from d_level.columns import D_LEVEL
 from d_level.config import rb3_song_paths
+from d_level.levels import LEVELS
+from d_level.library import sheets
 from d_level.progress import official, pp
 
 READY_AT = official.READY_AT
@@ -89,18 +91,41 @@ def result_lines(result, game, settings):
     return lines
 
 
-# -v: the report's counts and each target's progress
+# -v: the report's library counts, then the fretwork sheet notes
 def detail_lines(result, game):
     missing = "played charts with no rating" if game.cli == "rb3" else "scores for songs no longer in the library"
-    lines = [f"  {result.analyzed:,} analyzed, {result.unanalyzable:,} couldn't be parsed, "
-             f"{result.not_in_library:,} {missing}"]
-    for r in result.progress.results:
-        if not r.in_summary:
-            continue
-        if r.unit == D_LEVEL:
-            fmt, signed = (lambda v: "-" if v is None else f"{v:.3f}"), "+.3f"
-        else:
-            fmt, signed = (lambda v: "-" if v is None else f"{v:,}"), "+d"
-        since = f"  ({r.since_last:{signed}} this session)" if r.since_last else ""
-        lines.append(f"  target  {r.name[:30]:<30} {fmt(r.met):>5} / {fmt(r.total):<5}{since}".rstrip())
+    return [f"  {result.analyzed:,} analyzed, {result.unanalyzable:,} couldn't be parsed, "
+            f"{result.not_in_library:,} {missing}", *result.notes]
+
+
+# -------------------------------------
+# FRETWORK_SHEETS & YARG name matching
+# -------------------------------------
+
+# sheets skipped then the songs sheets added
+def sheet_lines(merged, skipped):
+    lines = [f"Sheet {why}, skipped: {path}" for why, path in skipped]
+    lines.append(f"  {merged.added:,} songs from fretwork sheets ({merged.dropped:,} already in the song cache)")
     return lines
+
+
+# -v: one line per sheet
+def sheet_detail_lines(merged):
+    lines = []
+    for s in merged.sheets:
+        dropped = [f"{n:,} {why}" for n, why in ((s.no_keys, "with no hash"), (s.no_games, "no game loads")) if n]
+        extra = f", dropped {' and '.join(dropped)}" if dropped else ""
+        levels = [lvl for lvl in LEVELS if lvl in set(s.rows["level"])]
+        lines.append(f"  sheet {s.name}: {s.rows['song_path'].nunique():,} songs, {len(s.rows):,} charts "
+                     f"({', '.join(levels) or 'no levels'}){extra}")
+    return lines
+
+
+def name_match_line(matches):
+    return f"  {len(matches):,} scores matched by title/artist/charter"
+
+
+# -v: one line per score joined by name
+def name_match_detail_lines(matches):
+    return [f"  name match  {title} - {artist} ({charter or 'no charter'}): score {sha1[:8]} -> "
+            f"{sheets.display_path(path)}" for sha1, (title, artist, charter), path in matches]

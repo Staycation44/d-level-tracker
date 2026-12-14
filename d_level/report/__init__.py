@@ -71,8 +71,9 @@ class ReportSummary:
     progress: Progress
     your_d: level_fit.DLevel
     warning: str
-    pp: 'pp.PPReport' = None    # None when dd is off
-    rating: str = "both"        # RATING: "both", "d_level" or "dd"
+    pp: 'pp.PPReport' = None        # None when dd is off
+    rating: str = "both"            # RATING: "both", "d_level" or "dd"
+    notes: tuple = ()
 
 
 @dataclasses.dataclass

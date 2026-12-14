@@ -41,6 +41,7 @@ HOOKS = (
 OPTIONAL_HOOKS = (
     "title_tag",                # (info, level) -> (text, color) after each tab's title: YARG's engine preset
     "with_rb3_songs",           # (library, unanalyzed, rb3 library, rb3 unanalyzed): RB3's own song cache first
+    "match_by_name",            # (library view, unanalyzed view, info): sheet runs: YARG scores joined by name
 )
 
 # Game.scoring (scoring_ch / scoring_yarg / scoring_rb3): the scoring rules the report reads

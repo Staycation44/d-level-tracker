@@ -4,7 +4,6 @@ TABLE: fretwork ANALYZE modified to build the library csv from the cache
 One row per song per level for lead guitar (Easy to Expert), written to working/library.csv
 
 other outputs:
-    flags.csv                 duplicate charts, charts with no notes, copies with different scoring settings
     unanalyzed.csv            every song with no row at a level, with its checksums + why
 
 Columns
@@ -82,7 +81,6 @@ SHARED_COLS = [
     "found_at", "copy_keys",
 ]
 
-FLAG_COLUMNS = ["flag", "song_path", "level", "md5", "detail"]
 UNANAL_COLS = ["song_path", "level", "md5", "md5_alt", "sha1", "sha1_alt",
                "title", "artist", "charter", "rb_song_id", "reason", "error", "message", "games", "found_at",
                "copy_keys"]
@@ -93,6 +91,9 @@ CONTAINER_GAMES = {"rb3con": "yarg", "rbdta": "yarg"}
 
 # found_at holds several paths: '|' can't be in a Windows path
 PATH_SEP = "|"
+
+# song_path of a fretwork sheet's chart
+SHEET_PREFIX = "sheet:"
 
 
 def games_for(song):
@@ -141,7 +142,14 @@ def rows_for_game(df, game, game_roots=None):
         df = df[df["games"].fillna(ALL_GAMES).astype(str).str.split().map(lambda names: game in names).astype(bool)]
     if game_roots is None:
         return df
-    return df[_under(df, game_roots)]
+    return df[_under(df, game_roots) | is_sheet_row(df)]
+
+
+# a boolean per row
+def is_sheet_row(df):
+    if "song_path" not in df or df.empty:
+        return pd.Series(False, index=df.index, dtype=bool)
+    return df["song_path"].fillna("").astype(str).str.startswith(SHEET_PREFIX).astype(bool)
 
 # why a song has no row
 NO_PART, UNREADABLE, PARSE_FAILED = "No part", "Unreadable file", "Parse failed"
@@ -201,21 +209,6 @@ def score_columns(entry, song):
     if song.get("rb3"):
         facts.update(scoring_rb3.chart_score(entry, song["timing"]))
     return {c: facts.get(c) for c in SCORE_COLS}
-
-
-# copies whose song.ini scoring settings differ from the kept song's -> flag rows (scored with the kept song's)
-def copy_settings_flags(song_path, song, md5):
-    mine = song.get("settings") or {}
-    flags = []
-    for copy in song.get("copies") or ():
-        theirs = copy.get("settings") or {}
-        differ = sorted(k for k in set(mine) | set(theirs) if (mine.get(k) or None) != (theirs.get(k) or None))
-        if differ:
-            detail = ", ".join(f"{k} {theirs.get(k) or '-'} (kept: {mine.get(k) or '-'})" for k in differ)
-            flags.append(("CopySettings", song_path, "", md5,
-                          f"copy {copy.get('path')} has different song.ini scoring settings: {detail} - "
-                          f"scored with the kept copy's"))
-    return flags
 
 
 # -------------------
@@ -303,14 +296,12 @@ def unanalyzed(built, analyzed_paths):
 
 def analyze(built, cache_entry, n_workers=1):
     parts = chart_parts(built["songs"], n_workers)
-    rows, flags = [], []
-    seen_md5 = {}
+    rows = []
 
     songs = sorted(built["songs"].items())
     for song_path, song in _progress(songs, len(songs), "Chart difficulty"):
         md5, md5_alt = md5_pair(song)
         sha1, sha1_alt = sha1_pair(song)
-        flags.extend(copy_settings_flags(song_path, song, md5))
         meta = song["meta"]
         charted = song["instruments"].get(CACHE_PART, {})
         if not charted:
@@ -326,12 +317,8 @@ def analyze(built, cache_entry, n_workers=1):
                 continue
             calc = expert_calc if level == "expert" else chart_metrics(entry)
             if calc is None:
-                flags.append(("NoNotes", song_path, level, md5, "chart has no notes"))
                 continue
             metrics, nvcov = calc
-            duplicate_of = seen_md5.setdefault((md5, level), song_path) if md5 else song_path
-            if duplicate_of != song_path:
-                flags.append(("DuplicateChart", song_path, level, md5, f"same notes file as {duplicate_of}; counted once"))
             rows.append({
                 "song_path": song_path,
                 "md5": md5, "md5_alt": md5_alt, "sha1": sha1, "sha1_alt": sha1_alt,
@@ -354,14 +341,7 @@ def analyze(built, cache_entry, n_workers=1):
     missing = unanalyzed(built, analyzed_paths)
 
     rows.sort(key=lambda r: (LEVELS.index(r["level"]), -r["D"], r["song_path"]))
-    summary = {
-        "songs": len(built["songs"]),
-        "rows": len(rows),
-        "flags": {kind: sum(f[0] == kind for f in flags) for kind in sorted({f[0] for f in flags})},
-        "unanalyzed": {reason: sum(m["reason"] == reason for m in missing) for reason in (NO_PART, UNREADABLE, PARSE_FAILED)},
-        "_unanalyzed": missing,
-    }
-    return rows, flags, summary
+    return rows, missing
 
 
 def _write(path, columns, rows):
@@ -418,24 +398,14 @@ def table_stale(library="main", paths=PATHS):
         return "the library table doesn't cover every level yet"
     return ""
 
-# the library table from the song cache -> its summary (rows, flags, unanalyzed counts)
-def run(library="main", paths=PATHS, quiet=False):
+# the library and unanalyzed tables from the song caches
+def run(library="main", paths=PATHS):
     loaded = cache.load(library, paths)
     if loaded is None:
         raise MissingInputError("No song cache yet - run the update")
     songs, entry = loaded
-    library_path = paths.table("library", library)
-    flags_path = paths.table("flags", library)
-    unanalyzed_path = paths.table("unanalyzed", library)
-    rows, flags, summary = analyze(songs, entry, n_workers=workers())
-    _write(library_path, SHARED_COLS, rows)
-    _write(flags_path, FLAG_COLUMNS, flags)
-    _write(unanalyzed_path, UNANAL_COLS, summary.pop("_unanalyzed"))
+    rows, missing = analyze(songs, entry, n_workers=workers())
+    _write(paths.table("library", library), SHARED_COLS, rows)
+    _write(paths.table("unanalyzed", library), UNANAL_COLS, missing)
     cache.record_table(library, entry.get("sha256"), TABLE_VERSION, paths)
-    if not quiet:
-        print(f"{summary['rows']:,} charts from {summary['songs']:,} songs -> {library_path}")
-        for kind, n in summary["flags"].items():
-            print(f"    {kind}: {n}")
-        print("    without a row: " + ", ".join(f"{n} {reason.lower()}" for reason, n in summary["unanalyzed"].items()))
-        print(f"    flags: {flags_path}")
-    return summary
+    return len(rows)

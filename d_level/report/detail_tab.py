@@ -13,6 +13,7 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
+from d_level.library import sheets
 from d_level.progress import d_model, official
 from d_level.report.theme import COUNT, D_FORMAT, MUTED, paint_canvas, paint_range, style_header_cell
 from d_level.values import is_missing
@@ -136,6 +137,7 @@ def frame_for(frame, game, extra=(), drop=()):
     out = frame.sort_values(['D', 'Title'], ascending=[False, True])[[c.name for c in columns]]
     out = out.set_axis([c.header for c in columns], axis=1)
     out['FC'] = out['FC'].map(fc_text)
+    out['SongPath'] = out['SongPath'].map(sheets.display_path)
     return out
 
 # detail styling
