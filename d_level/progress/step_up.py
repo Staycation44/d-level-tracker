@@ -28,7 +28,7 @@ def _ready_line(level):
 
 
 # Step up messaging
-def _step_up_lines(up, yd, nxt, level, show_d=True, here=""):
+def _step_up_lines(up, yd, nxt, level, show_d=True):
     if up is not None and up.ready and up.all_fc:
         return [f"Try {nxt}: every play is a full combo!"]
     if math.isnan(level):
@@ -40,7 +40,7 @@ def _step_up_lines(up, yd, nxt, level, show_d=True, here=""):
         return [ready + ("!" if up is not None and up.ready else "")]
     basis = up.basis if up is not None else float("nan")
     measured = level if math.isnan(basis) else basis
-    bar = f"the typical official {here} chart" if here else "the step up line"
+    bar = f"the easiest 10% of official {nxt} charts"
     if up.ready:
         head = f"Ready for {nxt}!"
     else:
@@ -74,7 +74,7 @@ def step_up_target(score_file, main, joins, yd, game, show_d=True):
     here_d, next_d, result = f"{working.title()} D", f"{nxt.title()} D", f"{working.title()} result"
     columns = ["Title", "Artist", "Charter", TIER, here_d, next_d, "Expected", result]
     title = f"Step up to {nxt.title()}"
-    lines = _step_up_lines(up, yd, nxt.title(), level, show_d, working.title())
+    lines = _step_up_lines(up, yd, nxt.title(), level, show_d)
     progress = _step_up_progress(up)
     if not show_d:
         progress = {**progress, "in_summary": False}

@@ -145,7 +145,7 @@ def history(scores):
     info = scores.info
     if not _has_db(info):
         return score_model.History()
-    db, player = info['db'], info.get('player')
+    db, player = info['db'] if scores.speed_ups else info['db'].without_speed_ups(), info.get('player')
     snaps = score_model.list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
     cuts = scores_yarg.files_until(db, [_cut(snap) for snap in snaps], player)
     days = scores_yarg.play_days(db, player)
@@ -210,7 +210,9 @@ def profiles(settings, score_path, paths):
 # yarg scores with fallbacks (score_path when no snapshot, else scores.db, else the newest snapshot)
 def read_scores(score_path, settings, paths, profile=None):
     score_file, note, warning, info = read_current(score_path, settings, paths.snapshots, profile)
-    return score_model.Scores(score_file, note, warning, info["snapshot_dir"], info)
+    if not settings.SPEEDUPS:
+        score_file = scores_yarg.score_file(info["db"].without_speed_ups(), info["player"])
+    return score_model.Scores(score_file, note, warning, info["snapshot_dir"], info, settings.SPEEDUPS)
 
 
 # ----------

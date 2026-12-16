@@ -6,7 +6,7 @@ displays in the report as NAME, the code calls it pp
 PER PLAY
 The D model run in reverse for one play gives its performance D, the D level that would expect exactly that result:
 
-    perf D  = D x exp((ANCHOR - y) / SLOPE)          
+    perf D  = D x exp((ANCHOR - y) / SLOPE)
     y       = log2(miss %) the play is read as
     dd      = K x D ** P x (perf D / D) ** Q
 
@@ -29,7 +29,7 @@ TOTAL
 
 The top ~40 plays make up 90% of the total, the 100th counts ~0.6%
 
-No bonus for the number of charts played - osu! counts maps from one shared ranked pool, 
+No bonus for the number of charts played - osu! counts maps from one shared ranked pool,
 while in 5-fret almost every library is different, so a count would mostly reward a big library
 """
 
@@ -124,7 +124,7 @@ def _results(table):
                 table.get('speed', [None] * len(table)))]
 
 
-PLAY_COLUMNS = ['Rank', 'Title', 'Artist', 'Charter', 'CalcTier', 'D', 'Result', 'pp', 'Weighted pp']
+PLAY_COLUMNS = ['Rank', 'Title', 'Artist', 'Charter', 'Level', 'D', 'CalcTier', 'Result', 'pp', 'Weighted pp']
 
 
 # every counted play, best first, with its weighted pp
@@ -132,8 +132,8 @@ def ranked(table, pp, tiers=None):
     if not len(table):
         return pd.DataFrame(columns=PLAY_COLUMNS)
     df = pd.DataFrame({'Title': table['title'], 'Artist': table['artist'],
-                       'Charter': table['charter'], 'CalcTier': [(tiers or {}).get(i) for i in table.index],
-                       'D': table['chart_D'], 'Result': _results(table), 'pp': pp}, index=table.index)
+                       'Charter': table['charter'], 'Level': table['level'].str.title(), 'D': table['chart_D'],
+                       'CalcTier': [(tiers or {}).get(i) for i in table.index], 'Result': _results(table), 'pp': pp}, index=table.index)
     df = df.sort_values('pp', ascending=False, kind='stable')
     df.insert(0, 'Rank', np.arange(1, len(df) + 1))
     df['Weighted pp'] = df['pp'] * weights(len(df))

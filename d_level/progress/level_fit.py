@@ -19,7 +19,7 @@ Set by the hardest FC D score (d_model.fit), or the last D level the fit placed 
 BELOW EXPERT
 Step up (pre-Expert): the next EMHX level is signaled once D Level minus margin of error clears official.STEP_UP
 
-Threshold: the median D of the current level's official charts (98%)
+Threshold: D Level covers the easiest 10% of the next level's official charts (98%)
 """
 
 import dataclasses
@@ -246,12 +246,9 @@ def step_up(working, fitted, charts, previous=None):
     covers = _covers(charts.get(nxt), fitted['value'])
     return StepUp(nxt, threshold, basis, not math.isnan(basis) and basis >= threshold, covers, since=since)
 
-# define working level
-def point_levels(files, working):
-    levels = session.history(files, list(LEVELS)) if files else []
-    if levels and levels[-1] != working:
-        levels = [working] * len(levels)
-    return levels
+
+def point_levels(files):
+    return session.history(files, list(LEVELS))
 
 
 TREND_COLUMNS = ['Snapshot', 'Level', D_LEVEL, 'Change', 'Plays counted']
@@ -297,14 +294,14 @@ def report_parts(joins, score_file, working, history, each=None):
                 continue
         points.append((when, sf, kind))
         tables.append(t)
-    levels = point_levels([p[1] for p in points], working)
-    fits = walk(tables, levels or [working] * len(tables), each)
+    levels = point_levels([p[1] for p in points])
+    fits = walk(tables, levels[:-1] + [working], each)
     table, now = tables[-1], fits[-1]
     level_now = now['value']
     rows, last = [], None
-    for (taken, _sf, _k), t, f, lvl in zip(points, tables, fits, levels or [None] * len(points)):
+    for (taken, _sf, _k), t, f, lvl in zip(points, tables, fits, levels):
         v = f['value']
-        rows.append({'Snapshot': taken, 'Level': lvl.title() if lvl and len(t) else None, D_LEVEL: v,
+        rows.append({'Snapshot': taken, 'Level': lvl.title() if len(t) else None, D_LEVEL: v,
                      'Change': (v - last) if last is not None and not math.isnan(last) else None,
                      'Plays counted': len(t),
                      'Bound': '≥' if at_least(f) and not math.isnan(v) else None})

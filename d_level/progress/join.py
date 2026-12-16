@@ -46,6 +46,13 @@ def keyed(table, key, alt, as_str=True):
     df["copy_keys"] = [_split_keys(v) for v in df["copy_keys"]] if "copy_keys" in df else [[] for _ in range(len(df))]
     return df
 
+# CHART_DISPLAY: source or charter
+def with_credit(library, display="charter"):
+    charter, release = (library[c].fillna("").astype(str) if c in library else pd.Series("", index=library.index)
+                        for c in ("charter", "release"))
+    return library.assign(credit=release if display == "source" else charter.where(charter != "", release))
+
+
 # unanalyzed.csv reasons for a song the library has but couldn't read (table.py writes them)
 UNANALYZABLE = (UNREADABLE, PARSE_FAILED)
 
@@ -66,7 +73,7 @@ class Joined:
         return [chart_record(row) for row in self.live[used].to_dict("records")]
 
 # the live columns a chart record reads
-CHART_COLUMNS = ("song_path", "key", "key_alt", "copy_keys", "title", "artist", "charter", "D", "note_count",
+CHART_COLUMNS = ("song_path", "key", "key_alt", "copy_keys", "title", "artist", "charter", "credit", "D", "note_count",
                  "song_tier", "base_score", "score_3", "score_4", "score_5", "score_6", "score_7", "fc_no_sp",
                  "sp_phrases", "solo_bonus_max")
 
@@ -75,7 +82,7 @@ def chart_record(row):
     return {
         "song_path": row["song_path"], "key": row["key"], "key_alt": row["key_alt"],
         "copy_keys": row.get("copy_keys") or (), "title": row.get("title", ""), "artist": row.get("artist", ""),
-        "charter": row.get("charter", ""), "D": row.get("D"), "notes": row.get("note_count"),
+        "charter": row.get("credit", row.get("charter", "")), "D": row.get("D"), "notes": row.get("note_count"),
         "group": official.song_or_chart_tier(row.get("song_tier"), row.get("D")),
         "base": as_int(row.get("base_score")),
         "thresholds": {k: as_int(row.get(f"score_{k}")) for k in (3, 4, 5, 6, 7) if as_int(row.get(f"score_{k}"))},

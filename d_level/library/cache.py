@@ -46,9 +46,10 @@ from d_level.library.fretwork.parsers import rb3con_parser
 #   6  song.ini sustain_cutoff_threshold fix
 #   7  Rock Band song formats, note times stored as float32 (cache size reduction)
 #   8  autodetection update
-#   9  other parts' Star Power (other_sp) for YARG's SP-presence star cutoffs
+#   9  other parts' Star Power (other_sp) for YARG'sstar cutoffs update
 #  10  Rock Band: songs_updates / songs_upgrades MIDIs laid over the songs
-CACHE_VERSION = 10
+#  11  source updates from fretwork
+CACHE_VERSION = 11
 
 # the files the build reads, for fingerprint (update / upgrade MIDIs are .mid)
 NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta", "songs_updates.dta", "upgrades.dta"}

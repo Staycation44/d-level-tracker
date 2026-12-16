@@ -28,6 +28,7 @@ import pathlib
 import pandas as pd
 
 from d_level import bars, games, score_model
+from d_level.columns import CHARTER
 from d_level.errors import LevelError
 from d_level.levels import LEVELS
 from d_level.progress import join, level_fit, playlists, pp, session, targets
@@ -93,6 +94,7 @@ class ReportData:
     pp: 'pp.PPReport' = None        # performance points, None when dd is off
     rating: str = "both"            # RATING: "both", "d_level" or "dd"
     title_tag: tuple = None         # YARG's engine preset text, color
+    credit: str = CHARTER
 
     @property
     def show_d(self):
@@ -118,7 +120,7 @@ STEPS = ("joining scores", "D Level history", "targets and session", "detail tab
 
 # the whole shebang (all the data)
 def compute_report(library, unanalyzed, score_file, level, caption="", warning="", history=None, game=games.CH,
-                   info=None, detail_levels=None, steps=bars.SILENT, rating="both"):
+                   info=None, detail_levels=None, steps=bars.SILENT, rating="both", credit=CHARTER):
     history = history or score_model.History()
     joins = {lvl: join.join_scope(library, unanalyzed, score_file, lvl) for lvl in LEVELS}
     j = joins[level]
@@ -149,7 +151,7 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
                       passed=count_passed(j.completed),
                       progress=progress, details=frames,
                       playtime=playtime(library, score_file, game, info), pp=points, rating=rating,
-                      title_tag=_title_tag(game, info, level))
+                      title_tag=_title_tag(game, info, level), credit=credit)
 
 # tag for YARG engine preset
 def _title_tag(game, info, level):
@@ -207,14 +209,14 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
         target_sheets = []
         for r in progress.results:
             name = target_tabs.sheet_name(r.name, spreadsheet.sheetnames)
-            target_tabs.write_target_tab(spreadsheet.create_sheet(name), r, suffix, tag)
+            target_tabs.write_target_tab(spreadsheet.create_sheet(name), r, suffix, tag, data.credit)
             target_sheets.append(name)
         with_pp, show_d = data.pp is not None, data.show_d
         session_tab.write_session(spreadsheet.create_sheet('Session'), progress.session,
                                   data.your_d if show_d else None, progress.results, progress.goal_moves, suffix,
                                   sections=[pp_tab.session_section(data.pp)] if with_pp else (), title_tag=tag)
         if with_pp:
-            pp_tab.write_pp(spreadsheet.create_sheet(pp_tab.SHEET), data.pp, suffix, tag)
+            pp_tab.write_pp(spreadsheet.create_sheet(pp_tab.SHEET), data.pp, suffix, tag, data.credit)
         kpis = (summary_tab.headline(data.joined.completed, data.joined.counts, data.passed)
                 + summary_tab.playtime_headline(data.playtime)
                 + (summary_tab.your_d_headline(data.your_d) if show_d else [])
@@ -245,11 +247,11 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
 
 # write the spreadsheet for the working level
 def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", history=None,
-                 game=games.CH, info=None, detail_levels=None, quiet=False, rating="both"):
+                 game=games.CH, info=None, detail_levels=None, quiet=False, rating="both", credit=CHARTER):
     steps = bars.Steps(STEPS, quiet)
     try:
         data = compute_report(library, unanalyzed, score_file, level, caption, warning, history, game, info,
-                              detail_levels, steps, rating)
+                              detail_levels, steps, rating, credit)
         write_spreadsheet(data, out_path)
         steps.next()
     finally:

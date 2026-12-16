@@ -56,6 +56,8 @@ def library_view(library, unanalyzed, game_roots=None, _info=None):
 def history(scores):
     snaps = score_model.list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
     kept, files, skipped = score_model.load_readable(snaps, parse)
+    if not scores.speed_ups:
+        files = [score_model.without_speed_ups(sf) for sf in files]
     return score_model.history([(snap.taken, sf) for snap, sf in zip(kept, files)], skipped=skipped)
 
 # no build/profile/engine preset for the report's caption, yarg uses this
@@ -84,7 +86,9 @@ def profiles(_settings, _score_path, _paths):
 def read_scores(score_path, settings, paths, _profile=None):
     folder = paths.snapshots_ch
     score_file, note, warning = read_current(score_path, settings.CH_PORTABLE_PATH, folder)
-    return score_model.Scores(score_file, note, warning, folder)
+    if not settings.SPEEDUPS:
+        score_file = score_model.without_speed_ups(score_file)
+    return score_model.Scores(score_file, note, warning, None if score_path else folder, speed_ups=settings.SPEEDUPS)
 
 
 # ----------

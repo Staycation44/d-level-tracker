@@ -22,7 +22,7 @@ Read from YARG's source (YARG.Core and the game's Scores folder), checked agains
 Rules:
     - one profile per report, a snapshot taken before that profile existed reads as no scores
     - a profile is its player Id(s), not its name:
-        PlayerScores.PlayerId is the profile's Id, which YARG creates once and keeps through a rename 
+        PlayerScores.PlayerId is the profile's Id, which YARG creates once and keeps through a rename
         (the Players row's Name is overwritten at the next score saved)
         The name in settings.py is looked up in the current database
     - replays and plays with bots are left out, engine presets stored to identify main used
@@ -270,6 +270,10 @@ class Database:
             return None
         named = (self.players.get(pid) or "").strip()
         return frozenset(self._named(named)) | {pid} if named else frozenset({pid})
+
+    # SPEEDUPS = False: >100% speed plays excluded
+    def without_speed_ups(self):
+        return dataclasses.replace(self, plays=tuple(p for p in self.plays if p.speed <= 100))
 
     def digest(self):
         h = hashlib.sha256()

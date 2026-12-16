@@ -53,8 +53,8 @@ def report_frames(j, game, yd):
     detail['Accuracy'] = [accuracy_bucket(p, fc) if played else None
                           for p, fc, played in zip(detail['Pct'], detail['FC'], detail['Played'])]
     detail = detail.rename(columns={
-        'title': 'Title', 'artist': 'Artist', 'charter': 'Charter', 'release': 
-        'Release', 'song_tier': 'CalcTier', 'key': 'Key', 'song_path': 'SongPath',
+        'title': 'Title', 'artist': 'Artist', 'charter': 'Charter', 'release': 'Release',
+        'song_tier': 'CalcTier', 'key': 'Key', 'song_path': 'SongPath',
     })
     detail['Notes'] = detail.get('note_count')
     detail['CalcTier'] = [official.song_or_chart_tier(t, d) for t, d in zip(detail['CalcTier'], detail['D'])]

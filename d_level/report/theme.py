@@ -10,7 +10,7 @@ from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from d_level.columns import D_LEVEL, MOVED_D_LEVEL
+from d_level.columns import CHARTER, D_LEVEL, MOVED_D_LEVEL
 from d_level.values import is_missing
 
 CALCTIER = 'CalcTier'
@@ -179,13 +179,18 @@ def fit_width(texts, bounds):
 
 
 # titled / banded table + alignment
-def write_table(worksheet, df, row, col, title, note=None, formats=None, align=None, default_align=None, font=None):
+def credit_width(header):
+    return 18 if header == CHARTER else 30
+
+
+def write_table(worksheet, df, row, col, title, note=None, formats=None, align=None, default_align=None, font=None,
+                headers=None):
     formats = formats or {}
     if title is not None:
         put_label(worksheet, row, col, title, TITLE_FONT)
     header_row = row + 1 if title is not None else row
     for offset, name in enumerate(df.columns):
-        style_header_cell(worksheet.cell(row=header_row, column=col + offset, value=str(name)))
+        style_header_cell(worksheet.cell(row=header_row, column=col + offset, value=str((headers or {}).get(name, name))))
 
     first_row = header_row + 1
     last_row = header_row + len(df)

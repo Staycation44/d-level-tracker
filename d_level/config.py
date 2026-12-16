@@ -41,6 +41,9 @@ LIBRARY_GAMES = ("both", "ch", "yarg")
 # what the report rates you by: D level and dd, D level only, or dd only (dd: progress/pp.py)
 RATINGS = ("both", "d_level", "dd")
 
+# what the lists show beside each chart
+CHART_DISPLAYS = ("charter", "source")
+
 # settings.py is loaded under this module name
 SETTINGS_MODULE = "d_level_user_settings"
 
@@ -107,6 +110,8 @@ class Settings:
     RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
     RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache
     RB3_CACHE_LOCK: bool = False            # True: reuse the RB3 song cache without checking RB3_SONG_PATHS
+    CHART_DISPLAY: str = "charter"          # "charter" or "source": what the lists show beside each chart
+    SPEEDUPS: bool = True                   # False: results above 100% speed are left out (CH / YARG)
     FRETWORK_SHEETS: object = None          # None, or a fretwork analyze spreadsheet / list of them (full paths)
 
 
@@ -130,7 +135,14 @@ def _mangled_path(settings):
     return None
 
 
+TEXT_SETTINGS = ("CH_PORTABLE_PATH", "YARG_DATA_PATH")
+
+
 def _check(settings):
+    for name in TEXT_SETTINGS:
+        value = getattr(settings, name)
+        if value is not None and not isinstance(value, str):
+            raise SetupError(f"settings.py: {name} must be a folder in quotes, or None, not {value!r}")
     mangled = _mangled_path(settings)
     if mangled:
         raise SetupError(mangled)
@@ -144,8 +156,8 @@ def _check(settings):
                          f"not {settings.WORKING_LEVEL!r}")
     detail = settings.DETAIL_LEVELS
     if detail is not None and detail != "auto":
-        bad = [lvl for lvl in ([detail] if isinstance(detail, str) else detail) if lvl not in LEVELS]
-        if bad:
+        chosen = detail if isinstance(detail, (list, tuple)) else [detail]
+        if any(lvl not in LEVELS for lvl in chosen):
             raise SetupError(f"settings.py: DETAIL_LEVELS must be \"auto\", a level or a list of levels "
                              f"({', '.join(LEVELS)}), not {detail!r}")
     profile = settings.YARG_PROFILE
@@ -163,6 +175,10 @@ def _check(settings):
         raise SetupError(f"settings.py: CACHE_LOCK must be True or False, not {settings.CACHE_LOCK!r}")
     if settings.RATING not in RATINGS:
         raise SetupError(f"settings.py: RATING must be \"both\", \"d_level\" or \"dd\", not {settings.RATING!r}")
+    if settings.CHART_DISPLAY not in CHART_DISPLAYS:
+        raise SetupError(f"settings.py: CHART_DISPLAY must be \"charter\" or \"source\", not {settings.CHART_DISPLAY!r}")
+    if not isinstance(settings.SPEEDUPS, bool):
+        raise SetupError(f"settings.py: SPEEDUPS must be True or False, not {settings.SPEEDUPS!r}")
     if settings.RB3_VARIANT not in RB3_VARIANTS:
         raise SetupError(f"settings.py: RB3_VARIANT must be 'rb3dx' or 'vanilla', not {settings.RB3_VARIANT!r}")
     if settings.RB3_SAVE_PATH is not None and not isinstance(settings.RB3_SAVE_PATH, str):
@@ -242,7 +258,8 @@ def _run_message(exc):
 
 
 # settings, read in any capitalization
-CHOICES = ("LIBRARY_GAMES", "YARG_BUILD", "WORKING_LEVEL", "DETAIL_LEVELS", "RATING", "RB3_VARIANT")
+CHOICES = ("LIBRARY_GAMES", "YARG_BUILD", "WORKING_LEVEL", "DETAIL_LEVELS", "RATING", "RB3_VARIANT",
+           "CHART_DISPLAY")
 
 
 def _lower(value):

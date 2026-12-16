@@ -10,16 +10,17 @@ songs.dta holds one top-level entry per song:
 song_pairs() gives the same ini-style {key: value} pairs song.ini does, so ini_parser builds the metadata row:
     name / artist / charter   (name ...) / (artist ...) / (author ...)  - YARG reads author as the charter
     diff_guitar               the (rank (guitar N)) value on the 0-6 song.ini scale (RANK_DIFF_MAPS)
-    icon                      game_origin mapped to an rb.txt key, so Release names the official game
+    icon                      game_origin as an id in the source lists (library/sources.py), so Release names the game
                               Rock Band Network songs (ugc / ugc_plus origin, or (ugc 1), with a UGC_ song id) -> rbn
-                              the same flags without a UGC_ id, and #ifdef origins, are customs (YARG's rule) -> Custom
+                              the same flags without a UGC_ id are customs -> Custom
 
-DIFFICULTY references: 
+DIFFICULTY references:
 onyx (github.com/mtolly/onyx)
 RB3 Difficulty Slider (github.com/StackOverflow0x/RB3-Difficulty-Slider)
 DTA field reference: rock-band-customs.gitlab.io/authoring-dtas.html
 """
 
+from d_level.library import sources
 from d_level.library.fretwork.functions import instruments
 
 OPENERS = '({['
@@ -153,8 +154,8 @@ RANK_DIFF_MAPS = {'guitar': [139, 176, 221, 267, 333, 409]}
 # dta rank key -> instrument key (lead guitar only)
 RANK_KEY_TO_INSTRUMENT = {'guitar': 'guitar'}
 
-# game_origin -> rb.txt key, where the two spellings differ (otherwise underscores are dropped: rb3_dlc -> rb3dlc)
-ORIGIN_ALIASES = {'lego': 'lrb', 'greenday': 'gdrb', 'beatles': 'tbrb', 'acdc': 'rbacdc'}
+# game_origin -> source id
+ORIGIN_ALIASES = {'acdc': 'rbacdc'}
 UGC_ORIGINS = {'ugc', 'ugc_plus'}
 RBN_ICON = 'rbn'
 RBN_ID_PREFIX = 'UGC_'
@@ -185,19 +186,23 @@ def difficulties_from_rank(song_entry):
     return diffs
 
 
-# game_origin -> an rb.txt icon key, or None (Custom)
-# per YARG.Core (RBCONEntry): a ugc origin or (ugc 1) is Rock Band Network when the song id starts UGC_, else a custom
+# game_origin -> a source id, or None (Custom)
 def origin_icon(song_entry):
     values = find(song_entry, 'game_origin') or []
     words = [v for v in values if isinstance(v, str)]
-    if not words or any(w.startswith('#') for w in words):      # #ifdef CUSTOMSOURCE ... - a custom
+    if not words:
         return None
+    if any(w.startswith('#') for w in words):
+        named = len(words) >= 3 and words[0].lower() == '#ifdef' and words[1].upper() == 'CUSTOMSOURCE'
+        return words[2].lower() if named else None
     origin = words[0].strip().lower()
     ugc_flag = str(find_value(song_entry, 'ugc', '')).strip().lower() in ('1', 'true')
     if origin == 'customs':
         return None
     if origin in UGC_ORIGINS or (origin == 'rb2' and ugc_flag):
         return RBN_ICON if str(song_entry[0]).upper().startswith(RBN_ID_PREFIX) else None
+    if sources.is_known(origin):
+        return origin
     return ORIGIN_ALIASES.get(origin, origin.replace('_', ''))
 
 # (song_id N) -> N, RB3 score key
@@ -209,7 +214,7 @@ def song_id(song_entry):
     return int(value) if value.isdigit() else None
 
 
-# the key for save's scores: the numeric (song_id N), 
+# the key for save's scores: the numeric (song_id N),
 # for a custom with a text song_id uses RB3Enhanced's number
 def song_key(song_entry):
     number = song_id(song_entry)
@@ -219,7 +224,7 @@ def song_key(song_entry):
     return rb3e_song_id(str(text).strip()) if text is not None and str(text).strip() else None
 
 
-# RB3Enhanced's id for a song_id that isn't a number 
+# RB3Enhanced's id for a song_id that isn't a number
 # (SongHooks.c CorrectSongID: non-standard CRC-32, mod 9999999, + 2130000000)
 def _rb3e_crc_table():
     out = []

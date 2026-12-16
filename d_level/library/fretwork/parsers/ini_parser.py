@@ -11,43 +11,8 @@ import tqdm
 from d_level.library.fretwork.functions import instruments
 from d_level.library.fretwork.parsers import pool, text_decode
 
-BASE_DIR = pathlib.Path(__file__).resolve().parent.parent
-SOURCES_DIR = BASE_DIR / "sources"
-
-SOURCE_FILES = [
-    "gh.txt",          # Guitar Hero officials
-    "rb.txt",          # Rock Band officials
-    "sources.txt",     # Clone Hero community icons list
-]
-
 # song.ini settings that change a chart's score, as written in song.ini (None when absent)
 SCORE_SETTING_KEYS = ("sustain_cutoff_threshold", "multiplier_note", "hopo_frequency")
-
-_RELEASE_SOURCES = None
-
-def load_sources(path):
-    table = {}
-    with open(path, encoding='utf-8', errors='replace') as data:
-        for line in data:
-            line = line.strip()
-            if ' = ' in line:
-                key, value = line.split(' = ', 1)
-                table[key] = value
-    return table
-
-
-def release_sources():
-    global _RELEASE_SOURCES
-    if _RELEASE_SOURCES is None:
-        _RELEASE_SOURCES = []
-        for filename in SOURCE_FILES:
-            path = SOURCES_DIR / filename
-            if path.exists():
-                _RELEASE_SOURCES.append(load_sources(path))
-            else:
-                print(f"  [warn] source table missing, Release will be incomplete: {path}")
-    return _RELEASE_SOURCES
-
 
 DETAG = re.compile(r"<.*?>")
 
@@ -72,14 +37,11 @@ def ini_metadata_from_pairs(ini, song_path):
     name = DETAG.sub("", ini.get('name', 'unk'))
     artist = DETAG.sub("", ini.get('artist', 'unk'))
     charter = DETAG.sub("", ini.get('charter', 'unk'))
-    icon = ini.get('icon', '')
 
     difficulties = {
         instrument_key: ini.get(diff_tag)
         for instrument_key, diff_tag in instruments.DIFF_TAGS.items()
     }
-
-    release = next((source[icon] for source in release_sources() if icon in source), "Custom")
 
     return {
         'SongPath': song_path,
@@ -87,7 +49,7 @@ def ini_metadata_from_pairs(ini, song_path):
         'Artist': artist,
         'Charter': charter,
         'Difficulty': difficulties,
-        'Release': release,
+        'Icon': ini.get('icon', ''),
         'ScoreSettings': {key: ini.get(key) for key in SCORE_SETTING_KEYS},
     }
 

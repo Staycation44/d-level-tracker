@@ -5,10 +5,10 @@ CalcTier is fretwork's tier of a D, about one tier per 20% more D
 
 Step up tab
 A player is told they are ready for the next level when D level hits the assigned threshold
-The threshold is set at the median D of the current level's official lead guitar charts:
-    Easy to Medium      3.43 D
-    Medium to Hard      5.43 D
-    Hard to Expert      8.16 D
+The threshold is the D of the easiest 10% of the next level's official lead guitar charts:
+    Easy to Medium      3.92 D
+    Medium to Hard      6.01 D
+    Hard to Expert      8.17 D
 """
 
 import math
@@ -19,11 +19,10 @@ from d_level.progress import d_model
 # Step up's list targets, and counts, next-level charts whose Expected % is 95+
 READY_AT = 95
 
-# the median D of each level's official lead guitar charts
-STEP_UP = {"easy": 3.43, "medium": 5.43, "hard": 8.16}
+STEP_UP = {"easy": 3.92, "medium": 6.01, "hard": 8.17}
 
 
-# D level / chart D ratio where Expected is ready_at% (Step up's list is built around this line)
+# D level / chart D ratio where Expected is ready_at%
 def ready_ratio(ready_at):
     return math.exp((math.log2(100 - ready_at) - d_model.ANCHOR) / d_model.SLOPE)
 

@@ -43,7 +43,7 @@ from d_level.clonehero import scoring_ch
 from d_level.config import PATHS
 from d_level.errors import MissingInputError
 from d_level.levels import LEVELS
-from d_level.library import cache
+from d_level.library import cache, sources
 from d_level.library.fretwork.formulas import fret_density, fret_formula
 from d_level.library.fretwork.parsers import pool
 from d_level.rb3 import scoring_rb3
@@ -54,7 +54,8 @@ from d_level.yarg import scoring_yarg
 # 2     YARG: float32 cutoffs, yarg_solo_bonus_max + yarg_sp_presence for SP-scaled cutoffs (knew it was coming)
 # 3     rb_song_id (library and unanalyzed)
 # 4     RB3 scoring: rb3_base_score, rb3_fc_no_sp, rb3_bonus_max for Rock Band songs
-TABLE_VERSION = 4
+# 5     Source update (fretwork)
+TABLE_VERSION = 5
 
 PARALLEL_MIN = 40
 
@@ -324,7 +325,7 @@ def analyze(built, cache_entry, n_workers=1):
                 "md5": md5, "md5_alt": md5_alt, "sha1": sha1, "sha1_alt": sha1_alt,
                 "level": level,
                 "title": meta.get("Name"), "artist": meta.get("Artist"), "charter": meta.get("Charter"),
-                "release": meta.get("Release"), "rb_song_id": meta.get("SongId"),
+                "release": sources.release_name(meta.get("Icon")), "rb_song_id": meta.get("SongId"),
                 "note_count": metrics["NoteCount"],
                 "duration_s": metrics["DurationS"],
                 "D": nvcov["D"], "song_tier": tier,

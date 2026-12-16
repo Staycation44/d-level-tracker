@@ -425,5 +425,5 @@ def rb3con_unparsed(path):
     except OSError:
         return None, {}
     meta_row = {'SongPath': str(path.resolve()), 'Name': path.name, 'Artist': 'unk', 'Charter': 'unk',
-                'Release': 'Custom', 'Difficulty': {}}
+                'Icon': '', 'Difficulty': {}}
     return meta_row, {CONTAINER: md5, f'sha1:{CONTAINER}': sha1}

@@ -30,13 +30,14 @@ import sys
 import time
 
 from d_level import __version__, console, games, report
+from d_level.columns import credit_header
 from d_level.config import PATHS, fretwork_sheets, load_settings, rb3_song_paths
 from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.levels import LEVELS
 from d_level.library import cache, folders, sheets, table
 from d_level.library.fretwork.functions import song_folders
 from d_level.library.fretwork.parsers import pool
-from d_level.progress import session
+from d_level.progress import join, level_fit, session
 from d_level.score_model import us_stamp
 
 # the one library both games share or RB3_SONG_PATHS RB3 cache when set
@@ -207,8 +208,10 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     if library.empty:
         raise MissingInputError(f"No {game.name} charts in the song library yet (add songs to your song folders, "
                                 f"then run {game.command} again)")
+    library = join.with_credit(library, settings.CHART_DISPLAY)
     history = game.hooks.history(scores)
-    level, detail_levels = session.report_levels(settings, history.files(scores.score_file), level)
+    files = [point[1] for point in level_fit.history_points(history, scores.score_file)]
+    level, detail_levels = session.report_levels(settings, files, level)
     locks = ["Song cache locked (--rebuild to add new songs)" if settings.CACHE_LOCK else None,
              "RB3 song cache locked (--rebuild to add new songs)"
              if game.cli == "rb3" and settings.RB3_CACHE_LOCK and rb3_song_paths(settings) else None]
@@ -218,20 +221,21 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     caption = caption_for(game, scores, level, lock_note=lock_note, sheet_counts=sheet_counts)
     result = report.build_report(library, unanalyzed, scores.score_file, level, report_path, caption,
                                  warning=scores.warning, history=history, game=game, info=scores.info,
-                                 detail_levels=detail_levels, quiet=quiet, rating=settings.RATING)
+                                 detail_levels=detail_levels, quiet=quiet, rating=settings.RATING,
+                                 credit=credit_header(settings.CHART_DISPLAY, game.cli))
     if merged is not None:
         notes = console.sheet_detail_lines(merged) + console.name_match_detail_lines(name_matches)
         result = dataclasses.replace(result, notes=tuple(notes))
     return result
 
-# the RB3 cache's library and unanalyzed tables, or None before its first build
+# the RB3 cache's library and unanalyzed tables
 def _rb3_tables(paths):
     path = paths.table("library", RB3_LIBRARY)
     if not path.exists():
         return None
     return table.read_library(path), table.read_unanalyzed(paths.table("unanalyzed", RB3_LIBRARY))
 
-# the library table, or an empty one before the first song cache
+# the library table
 def _read_library(path):
     if path.exists():
         return table.read_library(path)

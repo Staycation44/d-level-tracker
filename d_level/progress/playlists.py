@@ -4,7 +4,7 @@ PLAYLISTS: the chart lists built around D level and dd
     pre-Expert   Step up, Below expected, dd gains
     Expert       Next up, Below expected, dd gains   (after 5★ / 6★ / 7★ / FC)
 
-    RATING (settings.py) picks: 
+    RATING (settings.py) picks:
         "both" all of them
         "d_level" no dd gains
         "dd" no Below expected, 'Step up' and 'Next up' without D level numbers
@@ -105,7 +105,7 @@ def below_expected(charts, main, yd, game):
     for c, weight in played:
         rec = c["current"]
         play_d = _play_d(c)
-        gap =misses_vs_expected(play_d, c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
+        gap = misses_vs_expected(play_d, c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
                                  rec.get("pct_exact"))
         if gap is not None and gap > 0:
             e = d_model.expected(play_d, level, c.get("notes"))

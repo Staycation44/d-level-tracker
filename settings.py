@@ -25,15 +25,6 @@ The files are rated against the CH/YARG library & a reference library
 
 if you play mostly official/RB3DX songs, the reference library included will allow rating without con parsing required
 customs will be skipped unless they are also in your main cache
-
-
-================
-REPORT OPTIONS
-================
-There are 3 options for the report (set using RATING below):
-    D Level only:  Report shows your D Level and CalcTier
-    dd only:       Report shows a version of osu's pp but based on fretwork's D and some of the D Level model assumptions
-    Both:          Report shows both D Level & dd ratings and tabs)
 """
 
 # ---------
@@ -70,10 +61,6 @@ CH_PORTABLE_PATH = None
 YARG_PROFILE = None
 
 # Which YARG build's scores to report - "auto" (build with recent plays), "nightly", or "release"
-# Standard locations:
-#   Windows  %USERPROFILE%\AppData\LocalLow\YARC\YARG\<build>\scores\scores.db
-#   macOS    ~/Library/Application Support/YARC/YARG/<build>/scores/scores.db
-#   Linux    ~/.config/unity3d/YARC/YARG/<build>/scores/scores.db
 YARG_BUILD = "auto"
 
 # YARG's data folder, if YARG keeps it somewhere non-standard
@@ -103,12 +90,20 @@ RB3_CACHE_LOCK = False
 # -------
 # REPORT
 # -------
-
 # What the report rates you by (see D_LEVEL.md):
 #   "both"     D Level and dd (similar to osu's pp)
 #   "d_level"  D Level only
 #   "dd"       dd only
 RATING = "both"
+
+# What the songs list to differentiate between versions of charts:
+# "charter" OR "source"
+CHART_DISPLAY = "charter"
+
+# True  = results above 100% speed count as a harder chart (scaled D)
+# False = results above 100% speed are excluded (may exclude some songs from CH entirely)
+# RB3 saves don't include speed, so this settings does nothing for those reports
+SPEEDUPS = True
 
 
 # ========================================================================

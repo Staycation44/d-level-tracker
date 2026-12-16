@@ -78,6 +78,13 @@ class ScoreFile:
     def scopes(self):
         return {}
 
+# SPEEDUPS = False / exclude >100% speed plays
+def without_speed_ups(score_file):
+    if score_file is None:
+        return None
+    return dataclasses.replace(score_file, songs=tuple(
+        dataclasses.replace(s, entries=tuple(e for e in s.entries if e.speed <= 100)) for s in score_file.songs))
+
 # CH & YARG use a similar setup
 def game_data_folder(company, product, mac_name):
     system = platform.system()
@@ -96,6 +103,7 @@ class Scores:
     warning: str
     snapshot_dir: object        # snapshot folder
     info: dict = None           # YARG Specifics / CH None
+    speed_ups: bool = True      # SPEEDUPS
 
 
 # -----------

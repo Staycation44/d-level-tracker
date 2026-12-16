@@ -12,16 +12,16 @@ Each song in the library that changed gets one row:
 
 WORKING LEVEL: the EMHX level you've been playing, which the report follows
 
-    qualifying chart    one whose full-speed result is new or improved since the snapshot before
-    working level       after each snapshot, the level with the most qualifying charts in that session, as long as
-                        it has at least MIN_ACTIVE (a tie goes to the higher level)
-    a quiet session     no level reaches MIN_ACTIVE: the previous snapshot's working level stands
-    no history yet      fewer than 2 snapshots (and the history's first point): the highest level with any full-speed
-                        result, else Expert
+    qualifying chart    one whose full-speed result is new or improved since the history point before
+    working level       after each point (a snapshot, or a day played in YARG), the level with the most qualifying charts in that session,
+                        as long as it has at least MIN_ACTIVE (a tie goes to the higher level)
+    a quiet session     no level reaches MIN_ACTIVE: the previous point's working level stands
+    no history yet      fewer than 2 points (and the history's first point): 
+                        the highest level with any full-speed  result, else Expert
 
-calculated from the snapshots every run, so no state is saved and dropping down a level adjusts automatically
+calculated from the history every run, so no state is saved and dropping down a level adjusts automatically
 
-settings.WORKING_LEVEL overrides
+settings.WORKING_LEVEL / --level override the level the report covers, D Level history keeps the levels played
 """
 
 import dataclasses
