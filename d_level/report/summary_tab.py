@@ -79,20 +79,8 @@ def your_d_headline(yd):
 # Tables
 # -------
 def star_table(completed, songs, game):
-    rows = []
-    for value in game.star_values:
-        subset = completed[completed['Stars'] == value]
-        rows.append({
-            'Stars': game.star_label(value),
-            'Songs': len(subset),
-            '% completed': share(len(subset), len(completed)),
-            '% of songs': share(len(subset), songs),
-            'FCs': int(subset['FC'].sum()),
-        })
-    unplayed = songs - len(completed)
-    rows.append({'Stars': 'Unplayed', 'Songs': unplayed, '% completed': None,
-                 '% of songs': share(unplayed, songs), 'FCs': None})
-    return pd.DataFrame(rows)
+    rows = [(game.star_label(value), int((completed['Stars'] == value).sum())) for value in game.star_values]
+    return pd.DataFrame(rows + [('Unplayed', songs - len(completed))], columns=['Stars', 'Songs'])
 
 
 def _by_tier(live):

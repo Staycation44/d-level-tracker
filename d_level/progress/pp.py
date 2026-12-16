@@ -39,7 +39,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from d_level.progress import d_model, level_fit
+from d_level.progress import d_model, plays
 
 NAME = "dd"             # the unit's name in the report
 P = 3.0                 # difficulty exponent (3 from osu's math)
@@ -83,7 +83,7 @@ def worth(d, r):
     return K * np.asarray(d, dtype=float) ** P * np.asarray(r, dtype=float) ** Q
 
 
-# each play's pp, for a plays table (level_fit.plays_all)
+# each play's pp, for a plays table
 def play_pp(table):
     if table is None or not len(table):
         return pd.Series(dtype=float)
@@ -128,12 +128,12 @@ PLAY_COLUMNS = ['Rank', 'Title', 'Artist', 'Charter', 'Level', 'D', 'CalcTier', 
 
 
 # every counted play, best first, with its weighted pp
-def ranked(table, pp, tiers=None):
+def ranked(table, pp):
     if not len(table):
         return pd.DataFrame(columns=PLAY_COLUMNS)
     df = pd.DataFrame({'Title': table['title'], 'Artist': table['artist'],
                        'Charter': table['charter'], 'Level': table['level'].str.title(), 'D': table['chart_D'],
-                       'CalcTier': [(tiers or {}).get(i) for i in table.index], 'Result': _results(table), 'pp': pp}, index=table.index)
+                       'CalcTier': table['tier'], 'Result': _results(table), 'pp': pp}, index=table.index)
     df = df.sort_values('pp', ascending=False, kind='stable')
     df.insert(0, 'Rank', np.arange(1, len(df) + 1))
     df['Weighted pp'] = df['pp'] * weights(len(df))
@@ -243,59 +243,20 @@ def _by_level(table, pp):
     return out
 
 
-def _same_plays(a, b):
-    if len(a) != len(b) or set(a.index) != set(b.index):
-        return False
-    cols = ['pct', 'fc', 'exact', 'speed']
-    return a[cols].sort_index().fillna(-1).equals(b[cols].sort_index().fillna(-1))
-
-
-# every history point's plays table: [(taken, kind, plays table)], oldest first
-# the same points as D level's history (level_fit.report_parts), built from level_fit's public pieces
-def history_tables(joins, score_file, history):
-    charts = level_fit.charts_with_d(joins)
-    points = []
-    for when, sf, kind in level_fit.history_points(history, score_file):
-        t = level_fit.plays_all(charts, sf)
-        if kind == level_fit.DAY and not points and not len(t):
-            continue
-        if points and _same_plays(t, points[-1][2]):
-            if points[-1][1] == level_fit.DAY:
-                points.pop()
-            elif kind == level_fit.DAY:
-                continue
-        points.append((when, kind, t))
-    return points
-
-
-# each chart's CalcTier by play index
-def _tiers(joins):
-    return {f"{lvl}|{c['song_path']}": c.get("group") for lvl, j in joins.items() for c in j.charts}
-
-
-# pp for the report: the score file, its history and the joined levels (report.compute_report)
-def report(joins, score_file, history):
-    left_out = {}
-    if len(history.sessions) >= 2:
-        level_fit.plays_all(level_fit.charts_with_d(joins), history.sessions[-2][1], left_out)
-    return from_history(history_tables(joins, score_file, history), left_out, _tiers(joins))
-
-
-# pp from history points [(taken, kind, plays table)], oldest first
-def from_history(points, left_out=None, tiers=None):
-    totals = [total(play_pp(t)) for _when, _kind, t in points]
-    trend = pd.DataFrame({'Snapshot': [w for w, _k, _t in points], 'pp': totals,
-                          'Plays counted': [len(t) for _w, _k, t in points]})
-    now = totals[-1] if totals else 0.0
-    earlier = [v for (_w, kind, _t), v in zip(points[:-1], totals[:-1]) if kind != level_fit.DAY]
+# dd for the report
+def report(points, left_out):
+    totals = [total(play_pp(p[3])) for p in points]
+    trend = pd.DataFrame({'Snapshot': [p[0] for p in points], 'pp': totals,
+                          'Plays counted': [len(p[3]) for p in points]})
+    now = totals[-1]
+    earlier = [v for p, v in zip(points[:-1], totals) if p[2] != plays.DAY]
     change = now - earlier[-1] if earlier else None
 
-    table = points[-1][2] if points else pd.DataFrame(columns=level_fit.PLAY_COLUMNS)
+    table = points[-1][3]
     pp = play_pp(table)
     session = None
-    snaps = [t for _w, kind, t in points if kind == level_fit.SESSION]
-    if len(snaps) >= 2:
-        before, after = snaps[-2:]
+    if pair := plays.last_sessions(points):
+        before, after = (points[i][3] for i in pair)
         session = PPSession(total(play_pp(before)), total(play_pp(after)), moved(before, after, left_out))
-    return PPReport(value=now, change=change, plays=ranked(table, pp, tiers), trend=trend,
+    return PPReport(value=now, change=change, plays=ranked(table, pp), trend=trend,
                     by_level=_by_level(table, pp) if len(table) else {}, session=session)

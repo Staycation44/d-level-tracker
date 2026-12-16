@@ -17,7 +17,7 @@ from d_level.columns import CHARTER
 from d_level.progress import pp
 from d_level.progress.pp import NAME
 from d_level.report.detail_tab import Column
-from d_level.report.session_tab import chart_name
+from d_level.report.session_tab import CHART_WIDTH, with_chart
 from d_level.report.theme import (
     D_FORMAT,
     KPI_FONT,
@@ -63,9 +63,6 @@ def headline(r):
 
 SESSION_FORMATS = {'D': D_FORMAT, SHOWN['pp']: PP_FORMAT, SHOWN['Moved pp']: CHANGE_FORMAT}
 
-# the Session tab's Chart column width range
-CHART_COLUMN = (30, 90)
-
 
 # pp before -> after and the plays that moved it
 def session_section(r):
@@ -78,12 +75,9 @@ def session_section(r):
         if ps.rows.empty:
             put_label(worksheet, row + 1, 1, 'No counted results changed this session', NOTE_FONT)
             return row + 4
-        moved = ps.rows.copy()
-        moved.insert(0, 'Chart', [chart_name(t, a, c) for t, a, c in
-                                  zip(moved['Title'], moved['Artist'], moved['Charter'])])
-        moved = moved[['Chart', 'Level', 'D', 'Before', 'After', 'pp', 'Moved pp']].rename(columns=SHOWN)
+        moved = with_chart(ps.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'pp', 'Moved pp']].rename(columns=SHOWN)
         column_a = worksheet.column_dimensions['A']
-        column_a.width = max(column_a.width or 0, fit_width(moved['Chart'], CHART_COLUMN))
+        column_a.width = max(column_a.width or 0, fit_width(moved['Chart'], CHART_WIDTH))
         g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {NAME}', formats=SESSION_FORMATS,
                         align={'Chart': 'left'}, default_align='center')
         return g['bottom'] + 3

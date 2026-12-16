@@ -96,7 +96,7 @@ Nothing is required on standard CH/YARG installs, just run the updates. If you w
 | `RB3_SONG_PATHS` | Optional: Rock Band 3 library file path(s) outside your Clone Hero / YARG folders, with their own song cache |
 | `RATING` | What the report rates you by: `"both"` (default), `"d_level"`, or `"dd"` |
 | `CHART_DISPLAY` | What songs display in the lists: `"charter"` (default) or `"source"` (game/community release) |
-| `SPEEDUPS` | `True` (default) counts results above 100% speed, `False` excludes plays over 100% speed (CH can't differentiate so will exclude them even if these are your best plays) |
+| `SPEEDUPS` | `True` (default) counts results above 100% speed, `False` excludes plays over 100% speed (CH save data only keeps one score, so will exclude them even if these are your best plays) |
 
 Advanced:
 
@@ -105,8 +105,6 @@ Advanced:
 | `CACHE_LOCK` | `True` reuses the song cache without checking the song folders (for folders that aren't always connected) |
 | `RB3_CACHE_LOCK` | `True` reuses the RB3 song cache without checking `RB3_SONG_PATHS` |
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
-| `YARG_MIN_PLAYS` | Guitar plays a profile needs for `YARG_PROFILE = "all"` to report it (default 20) |
-| `YARG_KEEP` | YARG backups kept in `snapshots/` (default 5, `None` or `0` keeps every one) |
 | `RB3_VARIANT` | The reference table subset to use: `"rb3dx"` (default) or `"vanilla"` |
 | `FRETWORK_SHEETS` | Optional: fretwork analyze spreadsheet(s) added to the library |
 | `WORKING_LEVEL` | The level the report covers: `"auto"` (the level with the most new or improved results lately) or `"easy"`, `"medium"`, `"hard"`, `"expert"` |

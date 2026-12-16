@@ -86,7 +86,7 @@ def chart_name(title, artist, charter):
     return f"{name} [{charter}]" if isinstance(charter, str) and charter else name
 
 # title/artist/charter column drop
-def _with_chart(df):
+def with_chart(df):
     out = df.copy()
     out.insert(0, 'Chart', [chart_name(t, a, c) for t, a, c in zip(out['Title'], out['Artist'], out['Charter'])])
     return out.drop(columns=['Title', 'Artist', 'Charter'])
@@ -131,7 +131,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
         goals = goals or {}
         rows['Targets met'] = [goals.get((path, level), '') for path, level in zip(rows['SongPath'], rows['Level'])]
         rows = rows.assign(_goal=rows['Targets met'].eq('')).sort_values('_goal', kind='stable').drop(columns='_goal')
-        rows = _with_chart(rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Changes', CALCTIER, 'Targets met']]
+        rows = with_chart(rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Changes', CALCTIER, 'Targets met']]
         g = write_table(worksheet, rows, row, 1, 'Charts played', formats={'D': D_FORMAT},
                         align={'Chart': 'left'}, default_align='center', font=_session_font)
         row = g['bottom'] + 3
@@ -150,7 +150,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
             put_label(worksheet, row + 1, 1, 'No results changed this session', NOTE_FONT)
             row += 4
         else:
-            moved = _with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', MOVED_D_LEVEL]]
+            moved = with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', MOVED_D_LEVEL]]
             g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {D_LEVEL}', formats=YOUR_D_FORMATS,
                             align={'Chart': 'left'}, default_align='center')
             row = g['bottom'] + 3

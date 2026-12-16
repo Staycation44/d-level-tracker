@@ -14,7 +14,7 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from d_level.library import sheets
-from d_level.progress import d_model, official
+from d_level.progress import d_model, official, targets
 from d_level.report.theme import COUNT, D_FORMAT, MUTED, paint_canvas, paint_range, style_header_cell
 from d_level.values import is_missing
 from d_level.yarg import scores_yarg
@@ -61,7 +61,7 @@ def report_frames(j, game, yd):
     records = detail.to_dict('records')
     top = game.star_values[0]
     detail['To next ★'] = ['max' if not is_missing(row.get('Stars')) and int(row['Stars']) >= top
-                           else game.scoring.next_star_gap(row) for row in records]
+                           else targets.next_star_gap(row) for row in records]
     detail['Preset'] = detail['Preset'].map(lambda v: scores_yarg.preset_name(v) if isinstance(v, str) and v else None)
     path, key = detail['SongPath'], detail['Key']
     parts = yd.by_level[j.level]

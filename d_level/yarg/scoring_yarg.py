@@ -25,8 +25,6 @@ import math
 import numpy as np
 
 from d_level.library.phrases import inside_spans, lane_lengths
-from d_level.yarg.scores_yarg import GOLD
-from d_level.values import is_missing
 
 NOTE_PTS = 50
 SUS_PTS_BEAT = 25
@@ -96,16 +94,6 @@ def sp_presence(ticks, star_power, resolution, other_sp=None):
     return "unison" if has_unison(star_power, other_sp, int(resolution) // 4 - 1) else "sp"
 
 
-def stars_for(score, limits):
-    earned = 0
-    for k, key in enumerate(STAR_KEYS, start=1):
-        if score > limits[key]:
-            earned = k
-        else:
-            break
-    return earned
-
-
 def chart_score(entry, timing, source_format, chart_settings=None, other_sp=None):
     lanes = entry["notes"]["lanes"]
     n = len(lanes)
@@ -150,42 +138,8 @@ def chart_score(entry, timing, source_format, chart_settings=None, other_sp=None
     return out
 
 
-def thresholds_from_row(row):
-    out = {}
-    for key in STAR_KEYS:
-        value = row.get(f"yarg_score_{key}")
-        if value is None or (isinstance(value, float) and math.isnan(value)):
-            return None
-        out[key] = int(value)
-    return out
-
-
-def gap(stars, score, limits):
-    if stars is None or score is None or limits is None or stars >= GOLD:
-        return None
-    key = STAR_KEYS[int(stars)]
-    return max(limits[key] + 1 - int(score), 0)
-
-
-def stars_against(score, limits):
-    if limits is None or score is None or (isinstance(score, float) and math.isnan(score)):
-        return None
-    return stars_for(int(score), limits)
-
-
 def report_star_scores(yarg_scores):
     out = {k: yarg_scores[k] + 1 for k in (1, 2, 3, 4, 5)}
     out[6] = yarg_scores["gold"] + 1
     return out
 
-
-def next_star_gap(row):
-    stars, score = row.get("Stars"), row.get("Score")
-    if is_missing(stars) or is_missing(score):
-        return None
-    return gap(int(stars), int(score), thresholds_from_row(row))
-
-
-# nothing to take off a score before comparing it with the star thresholds
-def solo_bonus_estimate(_solo_max, _pct, _fc):
-    return 0

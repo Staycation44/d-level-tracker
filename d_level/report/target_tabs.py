@@ -8,6 +8,7 @@ from openpyxl.utils import get_column_letter
 
 from d_level.columns import CHARTER, LEVEL_AT
 from d_level.progress.playlists import LIST_FORMATS, PP_GAIN
+from d_level.progress.targets import SCOPE
 from d_level.report.charts_tab import place_chart, tier_bar
 from d_level.report.summary_tab import floor_share
 from d_level.report.theme import (
@@ -101,22 +102,22 @@ def write_target_tab(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
 
     put_title(worksheet, f"{r.name}{suffix}", title_tag)
     since = f"   |   {r.since_last:+d} this session" if r.since_last else ""
-    put_label(worksheet, 2, 1, f"{r.scope[:1].upper()}{r.scope[1:]}: {r.met:,} of {r.total:,} complete "
+    put_label(worksheet, 2, 1, f"{SCOPE.capitalize()}: {r.met:,} of {r.total:,} complete "
                                f"({floor_share(r.met, r.total):.1%}){since}", LINE_FONT)
     if not r.total or r.by_group is None or r.by_group.empty:
-        put_label(worksheet, 5, 1, f'No {r.scope} yet', NOTE_FONT)
+        put_label(worksheet, 5, 1, f'No {SCOPE} yet', NOTE_FONT)
         return
     by_group = r.by_group.iloc[::-1].reset_index(drop=True).rename(columns=GROUP_NAMES)   # highest first
-    g = write_table(worksheet, by_group, 5, 1, f"By {r.axis}", default_align='center')
+    g = write_table(worksheet, by_group, 5, 1, f"By {CALCTIER}", default_align='center')
     colors = [GROUP_COLORS[col] for col in by_group.columns[1:]]
-    chart = tier_bar(worksheet, g, 1, len(by_group.columns) - 1, 'stacked', colors, f"{r.name} by {r.axis}",
+    chart = tier_bar(worksheet, g, 1, len(by_group.columns) - 1, 'stacked', colors, f"{r.name} by {CALCTIER}",
                      'Charts')
     table_cm = sum(worksheet.column_dimensions[get_column_letter(c)].width for c in range(1, g['last_col'] + 1)) * 0.2
     place_chart(worksheet, chart, table_cm + 1.0, 1.6, 17.0, 9.0)
 
     start = max(g['bottom'] + 3, 24)
     if remaining.empty:
-        put_label(worksheet, start, 1, f'Nothing left: every one of your {r.scope} meets it', LINE_FONT)
+        put_label(worksheet, start, 1, f'Nothing left: every one of your {SCOPE} meets it', LINE_FONT)
         return
     title = (f"Remaining: {TARGET_ROWS} closest of {len(remaining):,}" if len(remaining) > TARGET_ROWS
              else f"Remaining: {len(remaining):,} charts, closest first")

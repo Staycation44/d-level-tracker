@@ -10,7 +10,9 @@ import dataclasses
 
 import pandas as pd
 
+from d_level.clonehero.scoring_ch import solo_bonus_estimate
 from d_level.progress import join
+from d_level.values import is_missing
 from d_level.yarg.scores_yarg import GOLD
 
 # in Needs: the target needs Star Power the chart doesn't have
@@ -47,16 +49,25 @@ def gap(target, chart, game):
     return total, "; ".join(needs)
 
 
-# the score the star thresholds compare with
-def star_score(chart, rec, game):
-    return rec["score"] - game.scoring.solo_bonus_estimate(chart.get("solo_bonus_max"), rec["pct"], rec["fc"])
+# star threshold compares
+def star_score(chart, rec):
+    return rec["score"] - solo_bonus_estimate(chart.get("solo_bonus_max"), rec["pct"], rec["fc"])
+
+
+# points to the next star for detail tab
+def next_star_gap(row):
+    if is_missing(row.get("Stars")) or is_missing(row.get("Score")):
+        return None
+    nxt = next((v for k in range(int(row["Stars"]) + 1, 8) if not is_missing(v := row.get(f"score_{k}"))), None)
+    rec = {"score": int(row["Score"]), "pct": row.get("Pct"), "fc": row.get("FC")}
+    return None if nxt is None else max(int(nxt) - star_score(row, rec), 0)
 
 # score gap for stars
 def star_gap(chart, rec, stars, game):
     base, target = chart.get("base"), (chart.get("thresholds") or {}).get(stars)
     if not base or not target or rec["score"] is None:
         return (stars - rec["stars"]) / 7, f"{game.star_label(stars)} (now {game.star_label(rec['stars'])})"
-    need = target - star_score(chart, rec, game)
+    need = target - star_score(chart, rec)
     if need <= 0:
         # set pre v1.1, ch score already over threshold
         return 0.0, f"already earns {game.star_label(stars)}"
@@ -85,23 +96,23 @@ def charts_for(joined, score_file):
 # evaluation
 # -----------
 
+SCOPE = "completed charts"
+
 # what a TargetResult is
-STAR = "star"               # a star target: progress by CalcTier and the charts still short
-STEP_UP = "step_up"         # Step up (below Expert): progress toward the next level's threshold, and a playlist
-PLAYLIST = "playlist"       # a playlist only (Next up, Below expected)
+STAR = "star"               # a star target
+STEP_UP = "step_up"         # target below Expert
+PLAYLIST = "playlist"       # Next up, Below expected
 
 
 @dataclasses.dataclass
 class TargetResult:
     name: str
-    scope: str
-    total: int
-    met: int
-    remaining: pd.DataFrame
+    total: int = None
+    met: int = None
+    remaining: pd.DataFrame = None
     since_last: int = None          # change in met since previous snap
     by_group: pd.DataFrame = None   # per calctier, every chart at the level: Met, Short (played), Unplayed
-    axis: str = TIER
-    left: int = None                # how many charts the list holds
+    left: int = None                # Step up: what's left to the threshold
     sections: list = None
     lines: list = None
     in_summary: bool = True
@@ -158,8 +169,8 @@ def evaluate(target, charts, game, before=None):
                              sorted(tally.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))])
     if not by_group.empty:
         by_group = by_group[[TIER, "Met", "Short", "Unplayed"]]
-    return TargetResult(name=target.name, scope=SCOPE,
-                        total=len(scoped), met=met, remaining=remaining[REMAINING_COLUMNS], by_group=by_group,
+    return TargetResult(name=target.name, total=len(scoped), met=met, remaining=remaining[REMAINING_COLUMNS],
+                        by_group=by_group,
                         since_last=None if before is None else met - met_before,
                         newly=None if before is None else newly)
 
@@ -173,9 +184,6 @@ class Target:
     name: str
     stars: int = None
     fc: bool = False
-
-# what every target counts
-SCOPE = "completed charts"
 
 TARGETS_CH = [Target("5★", stars=5), Target("6★", stars=6), Target("7★", stars=7), Target("FC", fc=True)]
 TARGETS_YARG = [Target("5★", stars=5), Target("Gold", stars=GOLD), Target("FC", fc=True)]

@@ -38,16 +38,8 @@ class Library:
 _MEMO = {}
 
 
-def _key(settings):
-    return settings.LIBRARY_GAMES, settings.CH_PORTABLE_PATH, settings.YARG_DATA_PATH, _locked(settings)
-
-
-def _locked(settings):
-    return settings.CACHE_LOCK
-
-
 def library_folders(settings):
-    key = _key(settings)
+    key = settings.LIBRARY_GAMES, settings.CH_PORTABLE_PATH, settings.YARG_DATA_PATH, settings.CACHE_LOCK
     if key not in _MEMO:
         _MEMO[key] = _read(settings)
     return _MEMO[key]
@@ -75,7 +67,7 @@ def _read(settings):
             present.append(root)
         else:
             notes.append(f"Song folder not found, skipped: {root}")
-    if not present and not _locked(settings):
+    if not present and not settings.CACHE_LOCK:
         raise SetupError("No song folders found\n" + "\n".join(f"  {n}" for n in notes if "not found" in n)
                          + "\nAdd song folders in Clone Hero or YARG - installed somewhere else: set CH_PORTABLE_PATH "
                            "or YARG_DATA_PATH in settings.py")

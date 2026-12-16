@@ -143,63 +143,36 @@ def _scores(ln_d, low, high, x):
     return (SLOPE / SCALE) * np.where(point, 1 - 2 * fa, ranged)
 
 
-# NaN when nothing counts, or when the level lies outside the search range
-def _bisect(ln_d, low, high, w, lo_x=_LO, hi_x=_HI):
-    if not (w > 0).any() or (w * _scores(ln_d, low, high, hi_x)).sum() > 0 \
-            or (w * _scores(ln_d, low, high, lo_x)).sum() < 0:
-        return float('nan')
-    lo, hi = lo_x, hi_x
+# bisect for where up(x) turns False
+def _search(up, lo=_LO, hi=_HI):
     while hi - lo > _TOL:
         mid = (lo + hi) / 2
-        if (w * _scores(ln_d, low, high, mid)).sum() > 0:
-            lo = mid
-        else:
-            hi = mid
-    return (lo + hi) / 2
+        lo, hi = (mid, hi) if up(mid) else (lo, mid)
+    return lo, hi
 
 # the highest ln(D level) at which MIN_COUNTED weighted plays
 def _cap(ln_d):
     need = min(MIN_COUNTED, 0.5 * len(ln_d))
-    lo, hi = _LO, _HI
-    while hi - lo > _TOL:
-        mid = (lo + hi) / 2
-        if weights(ln_d, mid).sum() >= need:
-            lo = mid
-        else:
-            hi = mid
-    return lo
-
-
-def _bisect_capped(ln_d, low, high, w, cap):
-    if not (w > 0).any():
-        return float('nan')
-    if (w * _scores(ln_d, low, high, cap)).sum() > 0:
-        return cap
-    return _bisect(ln_d, low, high, w, _LO, cap)
+    return _search(lambda x: weights(ln_d, x).sum() >= need)[0]
 
 # the level the plays give when faded around x
 def _refit(ln_d, low, high, x, cap):
-    t = _bisect_capped(ln_d, low, high, weights(ln_d, x), cap)
-    return _LO if math.isnan(t) else t
+    w = weights(ln_d, x)
+    pull = lambda at: (w * _scores(ln_d, low, high, at)).sum()
+    if not (w > 0).any():
+        return _LO
+    if pull(cap) > 0:
+        return cap
+    return sum(_search(lambda at: pull(at) > 0, hi=cap)) / 2
 
 # log scale D level fit + weights used -> (x, weights, pinned)
 # x is where the fit faded around x gives back x, bisected between _LO and the MIN_COUNTED cap
 # pinned: the plays still push the level up at the cap, so x is a lower bound
 def _solve_checked(ln_d, low, high):
-    if not len(ln_d):
-        return float('nan'), np.zeros(0), False
     cap = _cap(ln_d)
-    if _refit(ln_d, low, high, cap, cap) >= cap - 1e-12:
-        return cap, weights(ln_d, cap), True
-    lo, hi = _LO, cap
-    while hi - lo > _TOL:
-        mid = (lo + hi) / 2
-        if _refit(ln_d, low, high, mid, cap) > mid:
-            lo = mid
-        else:
-            hi = mid
-    x = (lo + hi) / 2
-    return x, weights(ln_d, x), False
+    pinned = _refit(ln_d, low, high, cap, cap) >= cap - 1e-12
+    x = cap if pinned else sum(_search(lambda at: _refit(ln_d, low, high, at, cap) > at, hi=cap)) / 2
+    return x, weights(ln_d, x), pinned
 
 # the tail's target (ln D): the hardest play at TAIL_MIN_PCT% or better, at most TAIL_MAX x the cap
 def _tail_top(ln_d, high, cap):
@@ -227,14 +200,11 @@ def _tail(table, ln_d, low, high, cap):
 
 # an all-FC record's bounds for these plays
 def _fc_bounds(table):
-    notes = table['notes'] if 'notes' in table else pd.Series(np.nan, index=table.index)
-    return bounds(np.full(len(table), 100), np.ones(len(table), dtype=bool), notes)
+    return bounds(np.full(len(table), 100), np.ones(len(table), dtype=bool), table['notes'])
 
 
 def _arrays(table):
-    notes = table['notes'] if 'notes' in table else pd.Series(np.nan, index=table.index)
-    exact = table.get('exact')
-    low, high = bounds(table['pct'], table['fc'], notes, exact)
+    low, high = bounds(table['pct'], table['fc'], table['notes'], table['exact'])
     return np.log(table['D'].to_numpy(dtype=float)), low, high
 
 # the fit's curvature at x (1 / se^2)
@@ -257,11 +227,10 @@ def fit(table):
         out.update(value=float(math.exp(ln_d[perfect].max())), floor=True)
         return out
     x, w, out['bound'] = _solve_checked(ln_d, low, high)
-    if not math.isnan(x):
-        info = _curvature(ln_d, low, high, x, w)
-        if out['bound']:
-            x = _tail(table, ln_d, low, high, x)
-        out.update(value=math.exp(x), se=1 / math.sqrt(info) if info > 0 else float('nan'))
+    info = _curvature(ln_d, low, high, x, w)
+    if out['bound']:
+        x = _tail(table, ln_d, low, high, x)
+    out.update(value=math.exp(x), se=1 / math.sqrt(info) if info > 0 else float('nan'))
     return out
 
 def value(table):
@@ -272,11 +241,11 @@ def value(table):
 @dataclasses.dataclass(frozen=True)
 class Expected:
     pct: int
-    fc: bool = False
-    low: int = None
-    high: int = None
-    low_fc: bool = False
-    high_fc: bool = False
+    fc: bool
+    low: int
+    high: int
+    low_fc: bool
+    high_fc: bool
 
 # log2(miss %) on a chart -> (% hit, FC)
 def _result_at(y, one):
@@ -315,8 +284,6 @@ def _end_text(pct, fc, floor):
 def expected_text(e, floor=None):
     if e is None:
         return None
-    if e.low is None or e.high is None:                 # no range worked out: the middle alone
-        return _end_text(e.pct, e.fc, floor)
     low, high = _end_text(e.low, e.low_fc, floor), _end_text(e.high, e.high_fc, floor)
     if low == high:
         return low
@@ -330,8 +297,6 @@ def _gains(table, better, better_fc, valid):
     if np.isneginf(low).all():
         return pd.Series(np.nan, index=table.index)
     x, w, pinned = _solve_checked(ln_d, low, high)
-    if math.isnan(x):
-        return pd.Series(np.nan, index=table.index)
     if pinned:      # a bound D level
         low2, high2 = bounds(better, better_fc, table['notes'])
         mine, full, span = _tail_parts(table, ln_d, low, high, x, w)
@@ -388,8 +353,6 @@ def contributions(table):
         out[top] = math.exp(ln_d[top]) - (math.exp(rest.max()) if len(rest) else 0.0)
         return pd.Series(out, index=table.index)
     x, w, pinned = _solve_checked(ln_d, low, high)
-    if math.isnan(x):
-        return pd.Series(np.nan, index=table.index)
     mine = w * _scores(ln_d, low, high, x)
     if pinned:      # a bound D level only
         return pd.Series(_bound_contributions(table, ln_d, low, high, x, w, mine), index=table.index)
@@ -403,8 +366,7 @@ def gains_to_expected(table):
     if table.empty:
         return pd.Series(dtype=float)
     level = value(table)
-    notes = table['notes'] if 'notes' in table else pd.Series(np.nan, index=table.index)
-    exp = [expected(d, level, None if pd.isna(n) else n) for d, n in zip(table['D'], notes)]
+    exp = [expected(d, level, None if pd.isna(n) else n) for d, n in zip(table['D'], table['notes'])]
     target = np.array([np.nan if e is None else e.pct for e in exp], dtype=float)
     target_fc = np.array([e is not None and e.fc for e in exp])
     pct, fc = table['pct'].to_numpy(dtype=float), table['fc'].to_numpy(dtype=bool)

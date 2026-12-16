@@ -102,23 +102,21 @@ def _star_cutoffs(df):
     limits = [scoring_rb3.thresholds(int(b), int(s), expert=lvl == "expert")
               if not (pd.isna(b) or pd.isna(s)) else None
               for b, s, lvl in zip(base, bonus, df["level"])]
-    for key in scoring_rb3.STAR_KEYS:
-        df[f"rb3_score_{key}"] = [np.nan if lim is None or lim[key] is None else lim[key] for lim in limits]
-    for k, key in zip((1, 2, 3, 4, 5, 6), scoring_rb3.STAR_KEYS):
-        df[f"score_{k}"] = df[f"rb3_score_{key}"]
+    for k, key in enumerate(scoring_rb3.STAR_KEYS, start=1):
+        df[f"score_{k}"] = [np.nan if lim is None or lim[key] is None else lim[key] for lim in limits]
     df["score_7"] = np.nan
     df["base_score"] = _num(df, "rb3_base_score")
     df["fc_no_sp"] = base
-    df["fc_no_sp_stars"] = [np.nan if lim is None else scoring_rb3.stars_for(int(b), lim)
-                            for b, lim in zip(base, limits)]
     df["solo_bonus_max"] = 0
 
 
 # the score history: one session per snapshot
 def history(scores):
-    snaps = score_model.list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
-    kept, files, skipped = score_model.load_readable(snaps, parse)
-    return score_model.history([(snap.taken, sf) for snap, sf in zip(kept, files)], skipped=skipped)
+    return score_model.snapshot_history(scores, taken, parse)
+
+
+# the save keeps one play count per song
+plays_and_seconds, play_scopes = score_model.plays_and_seconds, score_model.play_scopes
 
 
 # where the ratings came from
@@ -131,20 +129,6 @@ def caption(info, level):
         from_sheet = f"{sheet:,} from sheet, " if sheet else ""
         parts.append(f"{ref:,} from reference, {from_sheet}{own:,} from cache")
     return "   |   ".join(parts)
-
-
-# play time
-def plays_and_seconds(score_file, _info, length):
-    if score_file is None:
-        return 0, 0.0
-    return (sum(s.plays for s in score_file.songs),
-            sum(s.plays * length.get(s.key, 0.0) for s in score_file.songs))
-
-
-def play_scopes(score_file):
-    if score_file is None:
-        return {}
-    return {s.key: {(e.code, e.difficulty) for e in s.entries} for s in score_file.songs}
 
 
 # a save holds one player's results
@@ -228,12 +212,7 @@ def save(data, mtime, folder, source):
     if last is not None and modified <= last.taken:
         modified = last.taken + datetime.timedelta(minutes=1)
     folder.mkdir(parents=True, exist_ok=True)
-    for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
-        path = folder / f"{PREFIX}{modified.strftime(fmt)}{SUFFIX}"
-        if not path.exists():
-            break
-    else:
-        raise FileExistsError(f"two different RB3 saves with the same modified time {modified:%Y-%m-%d %H:%M:%S}")
+    path = score_model.new_path(folder, PREFIX, modified, SUFFIX)
     body = json.dumps(to_json(results, digest, pathlib.Path(source).name), separators=(",", ":")).encode("utf-8")
     score_model.write_gz(path, body, "rb3_results.json", mtime)
     return Snapshot(path, taken(path.name)), True

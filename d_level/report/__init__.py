@@ -31,7 +31,7 @@ from d_level import bars, games, score_model
 from d_level.columns import CHARTER
 from d_level.errors import LevelError
 from d_level.levels import LEVELS
-from d_level.progress import join, level_fit, playlists, pp, session, targets
+from d_level.progress import join, level_fit, playlists, plays, pp, session, targets
 from d_level.report import charts_tab, detail_tab, pp_tab, session_tab, summary_tab, target_tabs
 from d_level.report.detail_tab import report_frames
 from d_level.report.summary_tab import count_passed, fc_count, summary_tables
@@ -94,7 +94,7 @@ class ReportData:
     pp: 'pp.PPReport' = None        # performance points, None when dd is off
     rating: str = "both"            # RATING: "both", "d_level" or "dd"
     title_tag: tuple = None         # YARG's engine preset text, color
-    credit: str = CHARTER
+    credit: str = CHARTER           # the lists' charter column header (columns.credit_header)
 
     @property
     def show_d(self):
@@ -127,8 +127,9 @@ def compute_report(library, unanalyzed, score_file, level, caption="", warning="
     steps.next()
 
     warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(history.skipped)) if w)
-    yd = level_fit.report_parts(joins, score_file, level, history, steps.each)
-    points = pp.report(joins, score_file, history) if rating != "d_level" else None
+    tables, left_out = plays.history_tables(joins, score_file, history), plays.left_out(joins, history)
+    yd = level_fit.report_parts(joins, level, tables, left_out, steps.each)
+    points = pp.report(tables, left_out) if rating != "d_level" else None
     steps.next()
 
     found = playlists.all_targets(score_file, j, history, game, joins, yd, rating, points)

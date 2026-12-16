@@ -27,7 +27,6 @@ scoresext.bin was explored, but only contains additions to v1.1 (PFC indicator a
 
 import pathlib
 import struct
-import sys
 import time
 
 from d_level import score_model
@@ -52,7 +51,7 @@ def _entry(raw, where):
     if stars > 7:
         raise ScoreFormatError(f"{where}: stars {stars} outside 0-7")
     return score_model.ScoreEntry(code=code, difficulty=difficulty, percent=100 if fc else pct, fc=fc,
-                      percent_raw=pct, speed=speed, stars=stars, score=score)
+                                  speed=speed, stars=stars, score=score)
 
 
 def parse_bytes(data):
@@ -82,11 +81,7 @@ def parse_bytes(data):
 
     if pos != len(data):
         raise ScoreFormatError(f"{len(data) - pos} bytes left over after {count} songs")
-    return score_model.ScoreFile(songs=tuple(songs), source=sys.modules[__name__])
-
-def lookup_entry(song, e):
-    return {"score": e.score, "stars": e.stars, "pct": e.percent, "fc": e.fc, "plays": song.plays, "speed": e.speed,
-            "pct_exact": None, "preset": None}
+    return score_model.ScoreFile(songs=tuple(songs))
 
 # read stable scoredata.bin (wait for Clone Hero to finish writing)
 def read_stable(path, attempts=5, pause=0.2):
