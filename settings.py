@@ -1,9 +1,9 @@
 """
 SETTINGS:
 
-==========
+==================
 Clone Hero & YARG
-==========
+==================
 CH or YARG report
     update_ch.bat     OR   python -m d_level ch       =>    reports/ch_report.xlsx
     update_yarg.bat   OR   python -m d_level yarg     =>    reports/yarg_<profile>_report.xlsx

@@ -6,7 +6,7 @@ STEP UP: the pre-Expert playlist - charts at the next level you're expected to h
     list        the next level's charts nearest the 95% line, only songs charted at your current level
 
 Disappears at Expert, where Next up takes its place (playlists.py)
-An all-FC record (no D Level shown) is read from its floor, the hardest FC's D
+An all-FC record (no D Level shown) is read from its floor
 """
 
 import math

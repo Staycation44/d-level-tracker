@@ -51,8 +51,9 @@ FCs:            an FC / 100% can't suggest a D level above FC_MAX_RATIO x the ch
 MIN_COUNTED:    the fit never rises past the level at which MIN_COUNTED weighted plays,
                 if the plays still push upward, the value is a lower bound (≥ D level)
 
-TAIL:           a bound D level moves from that cap toward the all-FC floor (the hardest song's D),
-                so FCing the last charts raises it smoothly and finishing the library lands on the bounded floor
+TAIL:           a bound D level moves from the cap toward the hardest song's D (smooth increase on last FCs)
+
+ALL FCs:        all FCs uses similar cap logic so FCing the last chart doesn't drop level
 
 GAME DIFFERENCES
 Clone Hero keeps only whole percents (rounded down), so each result is read as a range based on NoteCount
@@ -213,9 +214,14 @@ def _curvature(ln_d, low, high, x, w):
     return ((w * _scores(ln_d, low, high, x - h)).sum()
             - (w * _scores(ln_d, low, high, x + h)).sum()) / (2 * h)
 
+# an all-FC record's D level: 
+#   the cap, or the hardest FC's D if higher
+def _all_fc(ln_d):
+    return math.exp(max(ln_d.max(), _cap(ln_d)))
+
 # D level from a plays table
-# floor: an all-FC record, its D level is the hardest FC's D
-# bound: D level is a lower bound
+#   floor: an all-FC record (_all_fc)
+#   bound: D level is a lower bound
 def fit(table):
     out = {'value': float('nan'), 'floor': False, 'bound': False, 'se': float('nan'),
            'n': 0 if table is None else len(table)}
@@ -223,8 +229,8 @@ def fit(table):
         return out
     ln_d, low, high = _arrays(table)
     perfect = np.isneginf(low)
-    if perfect.all():   # all-FC: the hardest FC's D
-        out.update(value=float(math.exp(ln_d[perfect].max())), floor=True)
+    if perfect.all():
+        out.update(value=_all_fc(ln_d), floor=True)
         return out
     x, w, out['bound'] = _solve_checked(ln_d, low, high)
     info = _curvature(ln_d, low, high, x, w)
@@ -350,7 +356,7 @@ def contributions(table):
         out = np.zeros(len(table))
         top = int(ln_d.argmax())
         rest = np.delete(ln_d, top)
-        out[top] = math.exp(ln_d[top]) - (math.exp(rest.max()) if len(rest) else 0.0)
+        out[top] = _all_fc(ln_d) - (_all_fc(rest) if len(rest) else 0.0)
         return pd.Series(out, index=table.index)
     x, w, pinned = _solve_checked(ln_d, low, high)
     mine = w * _scores(ln_d, low, high, x)

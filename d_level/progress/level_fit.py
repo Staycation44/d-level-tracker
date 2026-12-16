@@ -14,7 +14,7 @@ YARG: every chart's best play counts regardless of engine preset
 
 ALL FCs
 An all-FC record (every counted result 100%/FC) has no ceiling, its D level is a floor:
-Set by the hardest FC D score (d_model.fit), or the last D level the fit placed if that's higher, so a completely FCed library can't drop d-level
+Set by MIN_COUNTED cap or the hardest FC's D, or the last D level if that's higher, so FCs can't drop d-level
 
 BELOW EXPERT
 Step up (pre-Expert): the next EMHX level is signaled once D Level minus margin of error clears official.STEP_UP
@@ -48,8 +48,10 @@ def walk(tables, levels=None, each=None):
                 f = {**f, 'value': last_placed}
             if f['n'] < FLOOR_MIN_PLAYS:
                 f = {**f, 'value': float('nan')}
-            elif lvl != LEVELS[-1]:
-                f = {**f, 'floor_value': f['value'], 'value': float('nan'), 'step': True}
+            else:
+                last_placed = f['value']
+                if lvl != LEVELS[-1]:
+                    f = {**f, 'floor_value': f['value'], 'value': float('nan'), 'step': True}
         elif not math.isnan(f['value']):
             last_placed = f['value']
         out.append(f)
@@ -62,15 +64,15 @@ def at_least(f):
 # pre-expert data
 @dataclasses.dataclass(frozen=True)
 class StepUp:
-    level: str                  # the next level
-    threshold: float            # The D level that signals step to next level
-    basis: float                # D level minus MARGIN std errors
+    level: str                      # the next EMHX level
+    threshold: float                # The D Level that signals step up
+    basis: float                    # D Level minus MARGIN std errors
     ready: bool
-    covers: int = None          # next-level charts whose Expected is READY_AT%+ (a lower bound when all_fc)
-    all_fc: bool = False        # an all-FC record: fired by FLOOR_MIN_PLAYS FCs, not by the threshold
-    floor: float = float('nan') # all_fc: the floor D level (hardest FC D) covers and the playlist are read from
-    fcs: int = None             # all_fc: the FCs counted (FLOOR_MIN_PLAYS needed)
-    since: float = None         # change since the previous snapshot: basis, or fcs when all_fc (None: nothing to compare)
+    covers: int = None              # next-level charts whose Expected is READY_AT%+
+    all_fc: bool = False            # an all-FC record: fired by FLOOR_MIN_PLAYS FCs
+    floor: float = float('nan')     # all_fc: the floor D Level covers and the playlists use
+    fcs: int = None                 # all_fc: the FCs counted (FLOOR_MIN_PLAYS needed)
+    since: float = None             # change since the previous snapshot
 
 # D level for session tab
 @dataclasses.dataclass(frozen=True)
@@ -168,7 +170,7 @@ def step_up(working, fitted, charts, previous=None):
     covers = _covers(charts.get(nxt), fitted['value'])
     return StepUp(nxt, threshold, basis, not math.isnan(basis) and basis >= threshold, covers, since=since)
 
-# history point EMHX
+# the EMHX level played at each history point
 def point_levels(files):
     return session.history(files, list(LEVELS))
 
