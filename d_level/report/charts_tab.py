@@ -269,24 +269,32 @@ def _pp_by_point(pp_trend):
     return {(None if w is None or pd.isna(w) else w): float(v) for w, v in zip(pp_trend['Snapshot'], pp_trend['pp'])}
 
 
-# the dd line: secondary axis beside D level, or as the chart's only line (when RATING = "dd")
-def _pp_series(chart, data, col, n, last, position='t'):
+# History Lines
+def _add_line(chart, data, col, n, color, size=6, line=True):
     chart.add_data(Reference(data, min_col=col, min_row=1, max_row=n + 1), titles_from_data=True)
     series = chart.series[-1]
     series.smooth = False
-    series.graphicalProperties.line.solidFill = PINK
-    series.graphicalProperties.line.width = 28575
-    series.marker.symbol = 'circle'
-    series.marker.size = 6
-    series.marker.graphicalProperties = GraphicalProperties(solidFill=PINK)
-    series.marker.graphicalProperties.line.solidFill = PINK
-    if last is not None:
-        label = DataLabel(idx=last, showVal=True, showSerName=False, showCatName=False, showLegendKey=False,
-                          showPercent=False, dLblPos=position)
-        label.txPr = rich_text(PINK, 1000, bold=True)
-        series.dLbls = DataLabelList(dLbl=[label], showVal=False, showSerName=False, showCatName=False,
-                                     showLegendKey=False, showPercent=False)
+    if line:
+        series.graphicalProperties.line.solidFill = color
+        series.graphicalProperties.line.width = 28575
+    else:
+        series.graphicalProperties.line.noFill = True
+    series.marker.symbol = 'circle' if size else 'none'
+    if size:
+        series.marker.size = size
+        series.marker.graphicalProperties = GraphicalProperties(solidFill=color)
+        series.marker.graphicalProperties.line.solidFill = color
     return series
+
+
+# the newest value
+def _label_last(series, last, color, position='t'):
+    if last is None:
+        return
+    hidden = dict(showSerName=False, showCatName=False, showLegendKey=False, showPercent=False)
+    label = DataLabel(idx=last, showVal=True, dLblPos=position, **hidden)
+    label.txPr = rich_text(color, 1000, bold=True)
+    series.dLbls = DataLabelList(dLbl=[label], showVal=False, **hidden)
 
 
 # history axis range
@@ -322,7 +330,7 @@ def _label_positions(values, last, bounds, pp_values, pp_last, pp_bounds):
     return ('t', 'b') if d_on_top else ('b', 't')
 
 
-# dd alone over its history
+# dd history alone
 def pp_history_chart(data, pp_trend):
     n = len(pp_trend)
     data.cell(row=1, column=1, value='Scores at')
@@ -331,7 +339,7 @@ def pp_history_chart(data, pp_trend):
         data.cell(row=i, column=1, value=tick_label(taken))
         data.cell(row=i, column=2, value=float(v)).number_format = PP_FORMAT
     line = LineChart()
-    _pp_series(line, data, 2, n, n - 1 if n else None)
+    _label_last(_add_line(line, data, 2, n, PINK), n - 1, PINK)
     line.set_categories(Reference(data, min_col=1, min_row=2, max_row=n + 1))
     line.legend = None
     style_axis(line.x_axis)
@@ -367,43 +375,21 @@ def history_chart(data, trend, pp_trend=None):
             data.cell(row=i, column=pp_col, value=pp_values[-1]).number_format = PP_FORMAT
 
     line = LineChart()
-    line.add_data(Reference(data, min_col=2, min_row=1, max_row=n + 1), titles_from_data=True)
-    line.set_categories(Reference(data, min_col=1, min_row=2, max_row=n + 1))
-    series = line.series[0]
     line_color = LEVEL_COLORS[working] if working else YOUR_D_COLOR
-    series.graphicalProperties.line.solidFill = line_color
-    series.graphicalProperties.line.width = 28575
-    series.smooth = False
+    series = _add_line(line, data, 2, n, line_color, size=0 if shown else 6)
+    line.set_categories(Reference(data, min_col=1, min_row=2, max_row=n + 1))
     if shown:
-        series.marker.symbol = 'none'
         for col, lvl in enumerate(shown, start=3):
-            line.add_data(Reference(data, min_col=col, min_row=1, max_row=n + 1), titles_from_data=True)
-            s_lvl = line.series[-1]
-            s_lvl.smooth = False
-            s_lvl.graphicalProperties.line.noFill = True
-            s_lvl.marker.symbol = 'circle'
-            s_lvl.marker.size = 8
-            s_lvl.marker.graphicalProperties = GraphicalProperties(solidFill=LEVEL_COLORS[lvl])
-            s_lvl.marker.graphicalProperties.line.solidFill = LEVEL_COLORS[lvl]
+            _add_line(line, data, col, n, LEVEL_COLORS[lvl], size=8, line=False)
         line.display_blanks = 'gap'
         line.legend.legendEntry = [LegendEntry(idx=0, delete=True)]
-    else:
-        series.marker.symbol = 'circle'
-        series.marker.size = 6
-        series.marker.graphicalProperties = GraphicalProperties(solidFill=line_color)
-        series.marker.graphicalProperties.line.solidFill = line_color
-        if pp_at is None:
-            line.legend = None
+    elif pp_at is None:
+        line.legend = None
     last = max((i for i, v in enumerate(values) if v is not None), default=None)
     pp_last = max((i for i, v in enumerate(pp_values) if v is not None), default=None)
     bounds, pp_bounds = axis_bounds(values), axis_bounds(pp_values)
     d_position, pp_position = _label_positions(values, last, bounds, pp_values, pp_last, pp_bounds)
-    if last is not None:
-        label = DataLabel(idx=last, showVal=True, showSerName=False, showCatName=False, showLegendKey=False,
-                          showPercent=False, dLblPos=d_position)
-        label.txPr = rich_text(TEXT, 1000, bold=True)
-        series.dLbls = DataLabelList(dLbl=[label], showVal=False, showSerName=False, showCatName=False,
-                                     showLegendKey=False, showPercent=False)
+    _label_last(series, last, TEXT, d_position)
     style_axis(line.x_axis)
     style_axis(line.y_axis, D_LEVEL, gridlines=True, number_format='0.00')
     _set_bounds(line.y_axis, bounds)
@@ -413,7 +399,7 @@ def history_chart(data, trend, pp_trend=None):
         title += f' (D {values[last]:.3f}, {CALCTIER} {tier:.2f})'
     if pp_at is not None:
         pp_line = LineChart()
-        _pp_series(pp_line, data, pp_col, n, pp_last, pp_position)
+        _label_last(_add_line(pp_line, data, pp_col, n, PINK), pp_last, PINK, pp_position)
         pp_line.y_axis.axId = 200
         pp_line.y_axis.crosses = 'max'
         style_axis(pp_line.y_axis, PP_NAME, number_format=PP_FORMAT)

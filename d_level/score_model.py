@@ -48,10 +48,12 @@ class ScoreEntry:
     difficulty: int         # the level's index: 0 Easy to 3 Expert
     percent: int            # notes-hit %, 0-100 (FC sentinel converted and split below)
     fc: bool
-    percent_raw: int        # % field as stored (356 for an FC)
     speed: int              # song speed for the score in % (100 = normal)
     stars: int              # raw 0-7
     score: int
+    plays: int = None       # plays of this chart/song (depending on game)
+    exact: float = None     # exact notes-hit %, YARG only
+    preset: str = None      # engine preset, YARG only
 
 
 @dataclasses.dataclass(frozen=True)
@@ -64,19 +66,27 @@ class SongScores:
 @dataclasses.dataclass(frozen=True)
 class ScoreFile:
     songs: tuple
-    # the game's scores module (scores_ch, scores_yarg, or scores_rb3)
-    source: object = dataclasses.field(default=None, compare=False, repr=False)
 
     # {(key, code, difficulty): {score fields + plays}}, worked out once per ScoreFile for the report's many readers
     @functools.cached_property
     def lookup(self):
-        lookup_entry = self.source.lookup_entry
-        return {(song.key, e.code, e.difficulty): lookup_entry(song, e) for song in self.songs for e in song.entries}
+        return {(song.key, e.code, e.difficulty): {
+            "score": e.score, "stars": e.stars, "pct": e.percent, "fc": e.fc, "speed": e.speed, "pct_exact": e.exact,
+            "preset": e.preset, "plays": song.plays if e.plays is None else e.plays}
+            for song in self.songs for e in song.entries}
 
     # {(code, difficulty): {key: score entry}}, filled as each scope is first asked for (progress/join.scope_scores)
     @functools.cached_property
     def scopes(self):
         return {}
+
+# SPEEDUPS = False / exclude >100% speed plays
+def without_speed_ups(score_file):
+    if score_file is None:
+        return None
+    return dataclasses.replace(score_file, songs=tuple(
+        dataclasses.replace(s, entries=tuple(e for e in s.entries if e.speed <= 100)) for s in score_file.songs))
+
 
 # CH & YARG use a similar setup
 def game_data_folder(company, product, mac_name):
@@ -96,6 +106,7 @@ class Scores:
     warning: str
     snapshot_dir: object        # snapshot folder
     info: dict = None           # YARG Specifics / CH None
+    speed_ups: bool = True      # SPEEDUPS
 
 
 # -----------
@@ -209,6 +220,34 @@ def load_readable(snaps, parse):
         kept.append(snap)
         files.append(sf)
     return kept, files, skipped
+
+
+# Clone Hero and RB3: one session per snapshot
+def snapshot_history(scores, taken, parse):
+    snaps = list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
+    kept, files, skipped = load_readable(snaps, parse)
+    if not scores.speed_ups:
+        files = [without_speed_ups(sf) for sf in files]
+    return history([(snap.taken, sf) for snap, sf in zip(kept, files)], skipped=skipped)
+
+
+# Clone Hero and RB3: lifetime plays and playtime, plays are counted per song
+def plays_and_seconds(score_file, _info, length):
+    return (sum(s.plays for s in score_file.songs), sum(s.plays * length.get(s.key, 0.0) for s in score_file.songs))
+
+
+# the parts with a score per song, so Session can tell when a play count rises for another part
+def play_scopes(score_file):
+    return {s.key: {(e.code, e.difficulty) for e in s.entries} for s in score_file.songs}
+
+
+# a new snapshot's path, with seconds when the minute is taken
+def new_path(folder, prefix, when, suffix):
+    for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
+        path = folder / f"{prefix}{when.strftime(fmt)}{suffix}"
+        if not path.exists():
+            return path
+    raise FileExistsError(f"two different snapshots for {when:%Y-%m-%d %H:%M:%S} in {folder}")
 
 
 # the warning line for snapshots load_readable left out ("" for none)

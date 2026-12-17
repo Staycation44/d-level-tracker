@@ -13,10 +13,11 @@ pp gains (progress/playlists.py) is a playlist tab, written by target_tabs like 
 
 from openpyxl.utils import get_column_letter
 
+from d_level.columns import CHARTER
 from d_level.progress import pp
 from d_level.progress.pp import NAME
 from d_level.report.detail_tab import Column
-from d_level.report.session_tab import chart_name
+from d_level.report.session_tab import CHART_WIDTH, with_chart
 from d_level.report.theme import (
     D_FORMAT,
     KPI_FONT,
@@ -24,6 +25,7 @@ from d_level.report.theme import (
     NOTE_FONT,
     PINK,
     PINK_TINT,
+    credit_width,
     fit_width,
     paint_canvas,
     put_label,
@@ -41,8 +43,8 @@ SHEET = 'Top plays'
 
 # the data's dd columns -> their names in the report
 SHOWN = {'pp': NAME, 'Weighted pp': f'Weighted {NAME}', 'Moved pp': f'Moved {NAME}'}
-WIDTHS = {'Rank': 7, 'Title': 40, 'Artist': 24, 'Charter': 18, 'CalcTier': 10,
-           'D': 8, 'Result': 14, 'pp': 10, 'Weighted pp': 12}
+WIDTHS = {'Rank': 7, 'Title': 40, 'Artist': 24, 'Charter': 18, 'Level': 10,
+          'D': 8, 'CalcTier': 10, 'Result': 14, 'pp': 10, 'Weighted pp': 12}
 TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
 FORMATS = {'D': '0.00', SHOWN['pp']: PP_FORMAT, SHOWN['Weighted pp']: PP_FORMAT}
 
@@ -61,9 +63,6 @@ def headline(r):
 
 SESSION_FORMATS = {'D': D_FORMAT, SHOWN['pp']: PP_FORMAT, SHOWN['Moved pp']: CHANGE_FORMAT}
 
-# the Session tab's Chart column width range
-CHART_COLUMN = (30, 90)
-
 
 # pp before -> after and the plays that moved it
 def session_section(r):
@@ -76,12 +75,9 @@ def session_section(r):
         if ps.rows.empty:
             put_label(worksheet, row + 1, 1, 'No counted results changed this session', NOTE_FONT)
             return row + 4
-        moved = ps.rows.copy()
-        moved.insert(0, 'Chart', [chart_name(t, a, c) for t, a, c in
-                                  zip(moved['Title'], moved['Artist'], moved['Charter'])])
-        moved = moved[['Chart', 'Level', 'D', 'Before', 'After', 'pp', 'Moved pp']].rename(columns=SHOWN)
+        moved = with_chart(ps.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'pp', 'Moved pp']].rename(columns=SHOWN)
         column_a = worksheet.column_dimensions['A']
-        column_a.width = max(column_a.width or 0, fit_width(moved['Chart'], CHART_COLUMN))
+        column_a.width = max(column_a.width or 0, fit_width(moved['Chart'], CHART_WIDTH))
         g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {NAME}', formats=SESSION_FORMATS,
                         align={'Chart': 'left'}, default_align='center')
         return g['bottom'] + 3
@@ -114,8 +110,9 @@ def summary_line(r):
     return f"{r.value:,.0f} {NAME} from {r.counted:,} counted plays{since}"
 
 
-def write_pp(worksheet, r, suffix='', title_tag=None):
-    paint_canvas(worksheet, {get_column_letter(i): w for i, w in enumerate(WIDTHS.values(), start=1)}, 11)
+def write_pp(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
+    widths = {**WIDTHS, CHARTER: credit_width(credit)}
+    paint_canvas(worksheet, {get_column_letter(i): w for i, w in enumerate(widths.values(), start=1)}, 11)
     put_title(worksheet, f"Top plays{suffix}", title_tag)
     put_label(worksheet, 2, 1, summary_line(r), LINE_FONT)
     worksheet.row_dimensions[1].height = 22
@@ -127,5 +124,6 @@ def write_pp(worksheet, r, suffix='', title_tag=None):
     rest = r.plays.iloc[pp.TOP_ROWS:]
     note = (f"{len(rest):,} more plays add {rest['Weighted pp'].sum():,.1f} {NAME}" if len(rest) else None)
     title = (f"Top {pp.TOP_ROWS} of {r.counted:,} plays" if len(rest) else f"All {r.counted:,} plays")
-    g = write_table(worksheet, top, 4, 1, title, note, formats=FORMATS, align=TEXT_COLUMNS, default_align='center')
+    g = write_table(worksheet, top, 4, 1, title, note, formats=FORMATS, align=TEXT_COLUMNS, default_align='center',
+                    headers={CHARTER: credit})
     worksheet.auto_filter.ref = f"A{g['header_row']}:{get_column_letter(g['last_col'])}{g['last_row']}"

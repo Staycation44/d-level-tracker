@@ -10,18 +10,18 @@ a Rock Band 3 update (python -m d_level rb3)
 Each game's scores are matched on that game's keys (CH and YARG checksums, RB3 song ids) and scored by its scoring
 rules through its view of the library: clonehero/game_ch.py, yarg/game_yarg.py and rb3/game_rb3.py define these
 
-What a game has to provide is written down below (HOOKS, SCORING) and checked when this module is imported
+What a game has to provide is written down below (HOOKS) and checked when this module is imported
 a game module missing a piece fails at start-up, by name, rather than part-way through a report
 """
 
 import dataclasses
 import re
 
-from d_level.clonehero import game_ch, scoring_ch
+from d_level.clonehero import game_ch
 from d_level.errors import SetupError
 from d_level.progress import targets
-from d_level.rb3 import game_rb3, scoring_rb3
-from d_level.yarg import game_yarg, scoring_yarg
+from d_level.rb3 import game_rb3
+from d_level.yarg import game_yarg
 from d_level.yarg.scores_yarg import GOLD
 
 UNSET = object()                # for_settings: no profile given, so read the one settings.py names
@@ -44,12 +44,6 @@ OPTIONAL_HOOKS = (
     "match_by_name",            # (library view, unanalyzed view, info): sheet runs: YARG scores joined by name
 )
 
-# Game.scoring (scoring_ch / scoring_yarg / scoring_rb3): the scoring rules the report reads
-SCORING = (
-    "next_star_gap",            # (detail row) -> points to the next star, or None
-    "solo_bonus_estimate",      # (solo bonus max, %, fc) -> points to take off a score before comparing with stars
-)
-
 
 @dataclasses.dataclass(frozen=True)
 class Game:
@@ -58,7 +52,6 @@ class Game:
     star_values: tuple              # every star rating, top first (the rows of the star tables)
     star_names: dict                # ratings shown by name rather than "n★": YARG's 6 is Gold
 
-    scoring: object                 # this game's scoring rules: scoring_ch, scoring_yarg or scoring_rb3 (SCORING)
     hooks: object                   # what's particular to this game's report: game_ch, game_yarg or game_rb3 (HOOKS)
     targets: list                   # the star targets at Expert (targets.py)
     cli: str = None                 # 'ch', 'yarg', or 'rb3': the update's command, report file and library_folders game
@@ -100,21 +93,17 @@ class Game:
 
 
 CH = Game(key="clonehero", name="Clone Hero", star_values=(7, 6, 5, 4, 3, 2, 1, 0), star_names={},
-          scoring=scoring_ch, hooks=game_ch,
-          targets=targets.TARGETS_CH, cli="ch")
+          hooks=game_ch, targets=targets.TARGETS_CH, cli="ch")
 YARG = Game(key="yarg", name="YARG", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold"},
-            scoring=scoring_yarg, hooks=game_yarg,
-            targets=targets.TARGETS_YARG, cli="yarg", profile_setting="YARG_PROFILE")
+            hooks=game_yarg, targets=targets.TARGETS_YARG, cli="yarg", profile_setting="YARG_PROFILE")
 RB3 = Game(key="rb3", name="Rock Band 3", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold"},
-           scoring=scoring_rb3, hooks=game_rb3,
-           targets=targets.TARGETS_YARG, cli="rb3")
+           hooks=game_rb3, targets=targets.TARGETS_YARG, cli="rb3")
 GAMES = {g.cli: g for g in (CH, YARG, RB3)}
 
 for _game in GAMES.values():
-    for _part, _needed in (("hooks", HOOKS), ("scoring", SCORING)):
-        _missing = [name for name in _needed if not callable(getattr(getattr(_game, _part), name, None))]
-        if _missing:
-            raise SetupError(f"{_game.name}: {_part} has no {', '.join(_missing)}")
+    _missing = [name for name in HOOKS if not callable(getattr(_game.hooks, name, None))]
+    if _missing:
+        raise SetupError(f"{_game.name}: hooks has no {', '.join(_missing)}")
     _broken = [name for name in OPTIONAL_HOOKS
                if hasattr(_game.hooks, name) and not callable(getattr(_game.hooks, name))]
     if _broken:

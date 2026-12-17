@@ -6,8 +6,9 @@ progress by CalcTier as a chart and table, then every chart still short of it (n
 
 from openpyxl.utils import get_column_letter
 
-from d_level.columns import LEVEL_AT
+from d_level.columns import CHARTER, LEVEL_AT
 from d_level.progress.playlists import LIST_FORMATS, PP_GAIN
+from d_level.progress.targets import SCOPE
 from d_level.report.charts_tab import place_chart, tier_bar
 from d_level.report.summary_tab import floor_share
 from d_level.report.theme import (
@@ -16,6 +17,7 @@ from d_level.report.theme import (
     GROUP_COLORS,
     LINE_FONT,
     NOTE_FONT,
+    credit_width,
     fit_width,
     paint_canvas,
     put_label,
@@ -58,10 +60,10 @@ def _is_d(name):
     return name == 'D' or name.endswith(' D')
 
 
-def write_list_tab(worksheet, r, suffix='', title_tag=None):
+def write_list_tab(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
     first = next((df for _t, df, _n in r.sections if len(df.columns)), None)
     columns = list(first.columns) if first is not None else ['Title']
-    widths = {**LIST_WIDTHS, 'Now': now_width(*(df for _t, df, _n in r.sections))}
+    widths = {**LIST_WIDTHS, CHARTER: credit_width(credit), 'Now': now_width(*(df for _t, df, _n in r.sections))}
     paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 9 if _is_d(name) else 11)
                              for i, name in enumerate(columns, start=1)}, 11)
     put_title(worksheet, f"{r.name}{suffix}", title_tag)
@@ -80,7 +82,7 @@ def write_list_tab(worksheet, r, suffix='', title_tag=None):
         g = write_table(worksheet, df, row, 1, title, note,
                         formats={**{k: '0.00' for k in df if _is_d(k)},
                                  **{k: v for k, v in LIST_FORMATS.items() if k in df}},
-                        align=TEXT_COLUMNS, default_align='center')
+                        align=TEXT_COLUMNS, default_align='center', headers={CHARTER: credit})
         last = g
         row = g['bottom'] + 3
     if last is not None and len(r.sections) == 1:
@@ -89,38 +91,39 @@ def write_list_tab(worksheet, r, suffix='', title_tag=None):
     worksheet.freeze_panes = 'A2'
 
 # chart and table by tier at the top, the charts still short of the target underneath
-def write_target_tab(worksheet, r, suffix='', title_tag=None):
+def write_target_tab(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
     if r.sections is not None:
-        return write_list_tab(worksheet, r, suffix, title_tag)
+        return write_list_tab(worksheet, r, suffix, title_tag, credit)
     cols = [c for c in TARGET_LIST_COLUMNS if c in r.remaining]
     remaining = r.remaining[cols]
-    widths = {**TARGET_WIDTHS, 'Now': now_width(remaining.head(TARGET_ROWS))}
+    widths = {**TARGET_WIDTHS, CHARTER: credit_width(credit), 'Now': now_width(remaining.head(TARGET_ROWS))}
     paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 11)
                              for i, name in enumerate(remaining.columns, start=1)}, 11)
 
     put_title(worksheet, f"{r.name}{suffix}", title_tag)
     since = f"   |   {r.since_last:+d} this session" if r.since_last else ""
-    put_label(worksheet, 2, 1, f"{r.scope[:1].upper()}{r.scope[1:]}: {r.met:,} of {r.total:,} complete "
+    put_label(worksheet, 2, 1, f"{SCOPE.capitalize()}: {r.met:,} of {r.total:,} complete "
                                f"({floor_share(r.met, r.total):.1%}){since}", LINE_FONT)
     if not r.total or r.by_group is None or r.by_group.empty:
-        put_label(worksheet, 5, 1, f'No {r.scope} yet', NOTE_FONT)
+        put_label(worksheet, 5, 1, f'No {SCOPE} yet', NOTE_FONT)
         return
     by_group = r.by_group.iloc[::-1].reset_index(drop=True).rename(columns=GROUP_NAMES)   # highest first
-    g = write_table(worksheet, by_group, 5, 1, f"By {r.axis}", default_align='center')
+    g = write_table(worksheet, by_group, 5, 1, f"By {CALCTIER}", default_align='center')
     colors = [GROUP_COLORS[col] for col in by_group.columns[1:]]
-    chart = tier_bar(worksheet, g, 1, len(by_group.columns) - 1, 'stacked', colors, f"{r.name} by {r.axis}",
+    chart = tier_bar(worksheet, g, 1, len(by_group.columns) - 1, 'stacked', colors, f"{r.name} by {CALCTIER}",
                      'Charts')
     table_cm = sum(worksheet.column_dimensions[get_column_letter(c)].width for c in range(1, g['last_col'] + 1)) * 0.2
     place_chart(worksheet, chart, table_cm + 1.0, 1.6, 17.0, 9.0)
 
     start = max(g['bottom'] + 3, 24)
     if remaining.empty:
-        put_label(worksheet, start, 1, f'Nothing left: every one of your {r.scope} meets it', LINE_FONT)
+        put_label(worksheet, start, 1, f'Nothing left: every one of your {SCOPE} meets it', LINE_FONT)
         return
     title = (f"Remaining: {TARGET_ROWS} closest of {len(remaining):,}" if len(remaining) > TARGET_ROWS
              else f"Remaining: {len(remaining):,} charts, closest first")
     remaining = remaining.head(TARGET_ROWS)
     g = write_table(worksheet, remaining, start, 1, title,
-                    formats={'D': D_FORMAT}, align={**TEXT_COLUMNS, 'Needs': ('left', 1)}, default_align='center')
+                    formats={'D': D_FORMAT}, align={**TEXT_COLUMNS, 'Needs': ('left', 1)}, default_align='center',
+                    headers={CHARTER: credit})
     worksheet.auto_filter.ref = f"A{g['header_row']}:{get_column_letter(g['last_col'])}{g['last_row']}"
     worksheet.freeze_panes = 'A3'

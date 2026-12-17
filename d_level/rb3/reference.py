@@ -8,6 +8,8 @@ import pathlib
 
 import pandas as pd
 
+from d_level.library import sources
+
 REFERENCE = pathlib.Path(__file__).with_name("reference.csv.gz")
 
 RB3DX, VANILLA = "rb3dx", "vanilla"
@@ -19,21 +21,6 @@ COLUMNS = ["song_id", "title", "artist", "origin", "variant", "instrument", "lev
 # the table's columns -> the library table's
 LIBRARY_NAMES = {"song_id": "rb_song_id", "calc_tier": "song_tier"}
 SOURCE = "reference"
-RB_SOURCES = pathlib.Path(__file__).resolve().parent.parent / "library" / "fretwork" / "sources" / "rb.txt"
-
-# official origins the source list doesn't name
-EXTRA_RELEASES = {"fnfestival": "Fortnite Festival"}
-
-
-# an origin -> the library's Release
-def release_names(path=RB_SOURCES):
-    names = dict(EXTRA_RELEASES)
-    if pathlib.Path(path).exists():
-        for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
-            key, sep, name = line.partition("=")
-            if sep and key.strip():
-                names[key.strip().lower()] = name.strip()
-    return names
 
 # instrument rows
 def library_rows(variant=RB3DX, instrument=GUITAR, path=REFERENCE):
@@ -49,8 +36,7 @@ def library_rows(variant=RB3DX, instrument=GUITAR, path=REFERENCE):
         df = df[(df["variant"] == RB3DX) | ~df["song_id"].isin(dx_ids)]
     else:
         df = df[df["variant"] == VANILLA]
-    names = release_names()
-    df["release"] = df["origin"].map(lambda o: names.get(str(o).lower(), "Custom"))
+    df["release"] = df["origin"].map(sources.release_name)
     df = df.rename(columns=LIBRARY_NAMES).reset_index(drop=True)
     df.insert(0, "song_path", SOURCE + ":" + df["rb_song_id"].astype(str))
     return df

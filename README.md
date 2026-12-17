@@ -77,7 +77,7 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 | Charts | Summary header, with a graph describing D Level and dd over time, plus some library performance/completion graphs |
 | Session | What changed in the most recent snapshot and plays that moved D Level and dd, if below Expert will also let you know when you're ready to move up a level |
 | Targets (Expert) | **CH: 5★, 6★, 7★, FC or YARG / RB3: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
-| Target (below Expert) | **Step up to [next level]:** 25 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level reaches the typical (median) official chart at your current level |
+| Target (below Expert) | **Step up to [next level]:** 25 next-level charts near a 95% Expected result, from songs you already play. Says you’re ready once your D Level covers the lower 10% of official charts at the next level |
 | Playlists |  **Next up:** 50 unplayed charts around your D Level, **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd gains:** Played charts where a good run (the top of your Expected range) would add to your dd |
 | Top plays | Your top 100 plays and what each adds to your dd |
 | EMHX Detail | One tab per active level containing the complete library, song rows sorted by D, with each play's current **D impact** and **dd** |
@@ -95,6 +95,8 @@ Nothing is required on standard CH/YARG installs, just run the updates. If you w
 | `RB3_SAVE_PATH` | Your Rock Band 3 save (required for the RB3 report) |
 | `RB3_SONG_PATHS` | Optional: Rock Band 3 library file path(s) outside your Clone Hero / YARG folders, with their own song cache |
 | `RATING` | What the report rates you by: `"both"` (default), `"d_level"`, or `"dd"` |
+| `CHART_DISPLAY` | What songs display in the lists: `"charter"` (default) or `"source"` (game/community release) |
+| `SPEEDUPS` | `True` (default) counts results above 100% speed, `False` excludes plays over 100% speed (CH save data only keeps one score, so will exclude them even if these are your best plays) |
 
 Advanced:
 
@@ -103,8 +105,6 @@ Advanced:
 | `CACHE_LOCK` | `True` reuses the song cache without checking the song folders (for folders that aren't always connected) |
 | `RB3_CACHE_LOCK` | `True` reuses the RB3 song cache without checking `RB3_SONG_PATHS` |
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
-| `YARG_MIN_PLAYS` | Guitar plays a profile needs for `YARG_PROFILE = "all"` to report it (default 20) |
-| `YARG_KEEP` | YARG backups kept in `snapshots/` (default 5, `None` or `0` keeps every one) |
 | `RB3_VARIANT` | The reference table subset to use: `"rb3dx"` (default) or `"vanilla"` |
 | `FRETWORK_SHEETS` | Optional: fretwork analyze spreadsheet(s) added to the library |
 | `WORKING_LEVEL` | The level the report covers: `"auto"` (the level with the most new or improved results lately) or `"easy"`, `"medium"`, `"hard"`, `"expert"` |
@@ -125,7 +125,8 @@ Advanced:
 | [mtolly/onyx](https://github.com/mtolly/onyx) & [StackOverflow0x/RB3-Difficulty-Slider](https://github.com/StackOverflow0x/RB3-Difficulty-Slider) | GPL-3.0 / Unk | Rock Band's difficulty rank-to-tier values in `rb3con_parser.py` |
 | [DarkRTA/rb3](https://github.com/DarkRTA/rb3), the Rock Band 3 decompilation | Unk | The save file structure `scores_rb3.py`, and the scoring and star cutoff rules behind `scoring_rb3.py`. No code from it is included: adapted from reading the source |
 | [RBEnhanced/RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) | GPL-2.0+ | The song id info for customs with a text song id used. Adapted from reading the source |
-| [Rock Band 3 Deluxe](https://github.com/hmxmilohax/rock-band-3-deluxe) by MiloHax | Unk | RB3DX's song updates give the reference table's `rb3dx` ratings and some songs' missing ids |
+| [Rock Band 3 Deluxe](https://github.com/hmxmilohax/rock-band-3-deluxe) by MiloHax | Unk | RB3DX's song updates give the reference table's `rb3dx` ratings and some songs' missing ids, plus release titles for `sources/rb3dx.txt` |
+| [YARC-Official/OpenSource](https://github.com/YARC-Official/OpenSource) | Public domain (Unlicense) | Source ids and names for `sources/opensource.txt` |
 | The [osu! wiki](https://osu.ppy.sh/wiki/en/Performance_points) | CC BY-NC 4.0 | The 0.95ⁿ⁻¹ top-play weighting `pp.py` |
 | [ppy/osu](https://github.com/ppy/osu) | MIT | guidance on the rating constants / pp math |
 

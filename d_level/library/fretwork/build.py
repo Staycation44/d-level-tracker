@@ -10,7 +10,7 @@ A folder with both notes.mid and notes.chart uses the midi, with the chart as a 
 Rock Band songs (YARG only, Clone Hero doesn't load them):
 - RB3 CON packages (rb3con_parser): found by STFS magic
 - extracted CONs/PKGs (dta_parser): a songs.dta in a folder named songs, with a folder + .mid/mid.edat per song
-- update / upgrade midis (rb_mods): songs_updates and songs_upgrades folders anywhere in the song folders, 
+- update / upgrade midis (rb_mods): songs_updates and songs_upgrades folders anywhere in the song folders,
   and songs_upgrades inside CONs, laid over the songs they name before they're read
 
 Additions to each cached song:
@@ -46,7 +46,7 @@ from d_level.library.fretwork.parsers import (
 )
 
 # The song.ini fields kept in the cache, aside from the lead guitar Difficulty
-META_KEYS = ('Name', 'Artist', 'Charter', 'Release')
+META_KEYS = ('Name', 'Artist', 'Charter', 'Icon')
 
 # names matched case-insensitively on every platform
 _INI_NAME = "song.ini"
@@ -436,7 +436,7 @@ def _build_cache(roots, errors_path=None):
             continue
         if meta_row is None:
             meta_row = {'Name': pathlib.Path(sng_file).stem, 'Artist': 'unk', 'Charter': 'unk',
-                        'Release': 'Custom', 'Difficulty': {}}
+                        'Icon': '', 'Difficulty': {}}
         unparsed[song_path] = {
             'song_path': song_path,
             'meta': _meta(meta_row),
@@ -462,7 +462,7 @@ def _build_cache(roots, errors_path=None):
     for package in dta_bad:
         unparsed[package] = {'song_path': package,
                              'meta': {'Name': str(pathlib.Path(package).parent.parent.name), 'Artist': 'unk',
-                                      'Charter': 'unk', 'Release': 'Custom', 'Difficulty': {}},
+                                      'Charter': 'unk', 'Icon': '', 'Difficulty': {}},
                              'checksums': {}, 'container': dta_parser.CONTAINER,
                              'errors': errors_by_song.get(error_song_key(package), []), 'settings': {}}
 

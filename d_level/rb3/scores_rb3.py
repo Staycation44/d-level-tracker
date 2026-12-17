@@ -38,7 +38,6 @@ The score is kept per part, not per difficulty
 import dataclasses
 import datetime
 import pathlib
-import sys
 import zlib
 
 import numpy as np
@@ -391,12 +390,7 @@ def score_file(records):
             if not res.played:
                 continue
             entries.append(score_model.ScoreEntry(code=score_model.LEAD, difficulty=level, percent=res.accuracy,
-                                                  fc=res.full_combo, percent_raw=res.accuracy, speed=100,
+                                                  fc=res.full_combo, speed=100,
                                                   stars=res.stars, score=r.score(GUITAR, level)))
         songs.append(score_model.SongScores(key=str(r.song_id), plays=r.play_count, entries=tuple(entries)))
-    return score_model.ScoreFile(songs=tuple(songs), source=sys.modules[__name__])
-
-
-def lookup_entry(song, e):
-    return {"score": e.score, "stars": e.stars, "pct": e.percent, "fc": e.fc, "plays": song.plays, "speed": e.speed,
-            "pct_exact": None, "preset": None}
+    return score_model.ScoreFile(songs=tuple(songs))

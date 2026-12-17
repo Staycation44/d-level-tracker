@@ -4,7 +4,7 @@ PLAYLISTS: the chart lists built around D level and dd
     pre-Expert   Step up, Below expected, dd gains
     Expert       Next up, Below expected, dd gains   (after 5★ / 6★ / 7★ / FC)
 
-    RATING (settings.py) picks: 
+    RATING (settings.py) picks:
         "both" all of them
         "d_level" no dd gains
         "dd" no Below expected, 'Step up' and 'Next up' without D level numbers
@@ -61,6 +61,14 @@ def _row(c):
 def _frame(rows, columns):
     return pd.DataFrame(rows, columns=columns)
 
+# a playlist tab
+def _playlist(name, yd, lines=(), section=None, table=None):
+    if table is None:
+        lines = [level_fit.no_level_line(yd)]
+    return targets.TargetResult(name, lines=list(lines), in_summary=False, kind=targets.PLAYLIST,
+                                sections=[] if table is None else [(section, table, None)])
+
+
 # each result at this level below its Expected %
 # + the D level raising it to Expected adds
 def _to_expected(yd, level):
@@ -95,8 +103,7 @@ def below_expected(charts, main, yd, game):
     columns = ["Title", "Artist", "Charter", TIER, "D", "Expected", "Now", LEVEL_AT]
     title = "Below expected"
     if math.isnan(level):
-        return targets.TargetResult(title, "", None, None, pd.DataFrame(), lines=[level_fit.no_level_line(yd)],
-                                    sections=[], left=0, in_summary=False, kind=targets.PLAYLIST)
+        return _playlist(title, yd)
     weighted = [(c, _fade_weight(_play_d(c), level)) for c in charts
                 if c["current"] is not None and c["D"] and join.is_full_speed(c["current"])]
     played = [(c, w) for c, w in weighted if w > 0]
@@ -105,7 +112,7 @@ def below_expected(charts, main, yd, game):
     for c, weight in played:
         rec = c["current"]
         play_d = _play_d(c)
-        gap =misses_vs_expected(play_d, c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
+        gap = misses_vs_expected(play_d, c.get("notes"), rec["pct"], rec["fc"], rec["speed"], level,
                                  rec.get("pct_exact"))
         if gap is not None and gap > 0:
             e = d_model.expected(play_d, level, c.get("notes"))
@@ -115,11 +122,8 @@ def below_expected(charts, main, yd, game):
                          "_rank": gap * weight})
     rows.sort(key=lambda r: -r["_rank"])
     table = _frame(rows[:TOP], columns)
-    return targets.TargetResult(
-        title, f"played charts above {d_model.FADE[0]}x {D_LEVEL}", len(played), len(played) - len(rows),
-        pd.DataFrame(), left=len(rows), in_summary=False, kind=targets.PLAYLIST,
-        lines=[f"{len(rows):,} of {len(played):,} results near your level are below Expected"],
-        sections=[(f"{len(table)} played charts below your Expected %", table, None)])
+    return _playlist(title, yd, [f"{len(rows):,} of {len(played):,} results near your level are below Expected"],
+                     f"{len(table)} played charts below your Expected %", table)
 
 
 # ---------
@@ -132,8 +136,7 @@ def next_up(charts, yd, game, show_d=True):
     columns = ["Title", "Artist", "Charter", TIER, "D", "Expected"]
     title = "Next up"
     if math.isnan(level):
-        return targets.TargetResult(title, "", None, None, pd.DataFrame(), sections=[], left=0,
-                                    lines=[level_fit.no_level_line(yd)], in_summary=False, kind=targets.PLAYLIST)
+        return _playlist(title, yd)
     unplayed = []
     for c in charts:
         if c["current"] is not None or not c["D"]:
@@ -150,9 +153,7 @@ def next_up(charts, yd, game, show_d=True):
     else:
         lines = [f"Unplayed charts: {len(unplayed):,}, {harder:,} of them harder than your level"]
         section = f"{len(rows)} unplayed charts nearest your level"
-    return targets.TargetResult(title, "unplayed charts", None, None, pd.DataFrame(), left=len(unplayed),
-                                lines=lines, sections=[(section, _frame(rows, columns), None)], in_summary=False,
-                                kind=targets.PLAYLIST)
+    return _playlist(title, yd, lines, section, _frame(rows, columns))
 
 
 # ---------
@@ -161,7 +162,7 @@ def next_up(charts, yd, game, show_d=True):
 
 # max Expected: the top of Expected's range
 def _max_expected(e):
-    return (100, True) if e.high_fc else (e.high if e.high is not None else e.pct, False)
+    return (100, True) if e.high_fc else (e.high, False)
 
 
 # every played chart where max Expected would add at least MIN_PP_GAIN pp, most first
@@ -169,8 +170,7 @@ def pp_gains(charts, main, yd, game, points, gains):
     level = yd.value
     columns = ["Title", "Artist", "Charter", TIER, "D", "Expected", "Now", PP_GAIN]
     if math.isnan(level):
-        return targets.TargetResult(PP_GAINS, "", None, None, pd.DataFrame(), lines=[level_fit.no_level_line(yd)],
-                                    sections=[], left=0, in_summary=False, kind=targets.PLAYLIST)
+        return _playlist(PP_GAINS, yd)
     mine = points.by_level.get(main.level) or {}
     by_path, by_key = mine.get("per_chart", pd.Series(dtype=float)), mine.get("per_key", pd.Series(dtype=float))
     rows = []
@@ -195,12 +195,8 @@ def pp_gains(charts, main, yd, game, points, gains):
                      PP_GAIN: gain})
     rows.sort(key=lambda r: -r[PP_GAIN])
     table = _frame(rows, columns)
-    return targets.TargetResult(
-        PP_GAINS, "played charts", len(rows), None, pd.DataFrame(), left=len(rows), in_summary=False,
-        kind=targets.PLAYLIST,
-        lines=[f"{PP_GAIN}: what the top of the Expected range would add to your {pp.NAME}"],
-        sections=[(f"{len(table):,} played charts that would add {MIN_PP_GAIN:.0f}+ {pp.NAME}, most first", table,
-                   None)])
+    return _playlist(PP_GAINS, yd, [f"{PP_GAIN}: what the top of the Expected range would add to your {pp.NAME}"],
+                     f"{len(table):,} played charts that would add {MIN_PP_GAIN:.0f}+ {pp.NAME}, most first", table)
 
 
 # the playlists in tab order, based on RATING choice

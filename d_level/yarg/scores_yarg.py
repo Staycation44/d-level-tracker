@@ -22,7 +22,7 @@ Read from YARG's source (YARG.Core and the game's Scores folder), checked agains
 Rules:
     - one profile per report, a snapshot taken before that profile existed reads as no scores
     - a profile is its player Id(s), not its name:
-        PlayerScores.PlayerId is the profile's Id, which YARG creates once and keeps through a rename 
+        PlayerScores.PlayerId is the profile's Id, which YARG creates once and keeps through a rename
         (the Players row's Name is overwritten at the next score saved)
         The name in settings.py is looked up in the current database
     - replays and plays with bots are left out, engine presets stored to identify main used
@@ -37,7 +37,6 @@ import datetime
 import hashlib
 import pathlib
 import sqlite3
-import sys
 import uuid
 
 from d_level import levels
@@ -94,12 +93,6 @@ class Play:
     fc: bool
     percent: float                   # 0-100
     speed: int                       # %, rounded
-
-# song's results in the ScoreEntry shape + yarg specifics
-@dataclasses.dataclass(frozen=True)
-class YargEntry(score_model.ScoreEntry):
-    plays: int = 0                   # plays of this song/inst combo
-    preset: str = ""                 # engine preset of the play
 
 
 def ticks_to_datetime(ticks):
@@ -271,6 +264,10 @@ class Database:
         named = (self.players.get(pid) or "").strip()
         return frozenset(self._named(named)) | {pid} if named else frozenset({pid})
 
+    # SPEEDUPS = False: >100% speed plays excluded
+    def without_speed_ups(self):
+        return dataclasses.replace(self, plays=tuple(p for p in self.plays if p.speed <= 100))
+
     def digest(self):
         h = hashlib.sha256()
         for p in self.plays:
@@ -328,12 +325,11 @@ def best_entry(chart_plays):
     by_pct = max(pool, key=lambda p: (p.fc, p.percent, p.score, p.when))
     by_score = max(pool, key=lambda p: (p.score, p.percent, p.when))
     first = chart_plays[0]
-    return YargEntry(
+    return score_model.ScoreEntry(
         code=code_for(first.instrument), difficulty=level_for(first.difficulty),
-        percent=int(by_pct.percent + 1e-9), fc=any(p.fc for p in pool), percent_raw=by_pct.percent,
+        percent=int(by_pct.percent + 1e-9), fc=any(p.fc for p in pool), exact=by_pct.percent,
         speed=by_pct.speed, stars=max(p.stars for p in pool), score=by_score.score,
         plays=len(chart_plays), preset=by_pct.preset)
-
 
 # whose plays: None every player's, one player Id, or a set of Ids
 def _belongs(player):
@@ -349,12 +345,10 @@ def plays_of(plays, player=None):
     mine = _belongs(player)
     return [p for p in plays if mine(p)]
 
-
 # the name a player's scores are shown under (None: unnamed)
 def player_name(db, player):
     ids = [player] if isinstance(player, str) else sorted(player or ())
     return next((db.players[pid] for pid in ids if db.players.get(pid)), None)
-
 
 # one song's plays, by (instrument, difficulty) -> its SongScores
 def _song(sha1, by_scope):
@@ -366,8 +360,7 @@ def _file(plays):
     charts = {}
     for p in plays:
         charts.setdefault(p.sha1, {}).setdefault((p.instrument, p.difficulty), []).append(p)
-    return score_model.ScoreFile(songs=tuple(_song(sha1, by_scope) for sha1, by_scope in charts.items()),
-                                 source=sys.modules[__name__])
+    return score_model.ScoreFile(songs=tuple(_song(sha1, by_scope) for sha1, by_scope in charts.items()))
 
 
 def score_file(db, player=None):
@@ -378,13 +371,12 @@ def files_until(db, ends, player=None):
     plays = plays_of(db.plays, player)
     return [_file([p for p in plays if p.when < end]) for end in ends]
 
-
 # date stamped scores so D level tracks full history
 # One pass over the plays: a day rebuilds only the songs played that day, the rest are carried over
 def play_days(db, player=None):
     plays = plays_of(db.plays, player)
     last_of_day = {}
-    for i, p in enumerate(plays):                      # db.plays is in date order
+    for i, p in enumerate(plays):
         last_of_day[p.when.date()] = i
     ends = set(last_of_day.values())
     charts, songs, touched, at_end = {}, {}, set(), {}
@@ -395,14 +387,8 @@ def play_days(db, player=None):
             for sha1 in touched:
                 songs[sha1] = _song(sha1, charts[sha1])
             touched.clear()
-            at_end[i] = score_model.ScoreFile(songs=tuple(songs[sha1] for sha1 in charts),
-                                              source=sys.modules[__name__])
+            at_end[i] = score_model.ScoreFile(songs=tuple(songs[sha1] for sha1 in charts))
     return [(plays[i].when, at_end[i]) for _day, i in sorted(last_of_day.items())]
-
-
-def lookup_entry(_song, e):
-    return {"score": e.score, "stars": e.stars, "pct": e.percent, "fc": e.fc, "plays": e.plays, "speed": e.speed,
-            "pct_exact": e.percent_raw, "preset": e.preset}
 
 # count plays by preset for profile
 def presets_used(db, player=None, code=None, level=None):

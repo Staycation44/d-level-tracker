@@ -67,11 +67,6 @@ def sustain_points(sustain, resolution, cutoff):
     return points
 
 
-def stars_for(average):
-    earned = [s for s, m in STAR_MULTS.items() if average >= m]
-    return max(earned) if earned else 0
-
-
 def threshold_score(base, stars):
     return math.ceil(STAR_MULTS[stars] * base)
 
@@ -95,7 +90,6 @@ def chart_score(entry, timing, source_format, chart_settings=None):
         "clonehero_base_score": base,
         **{f"clonehero_score_{s}": threshold_score(base, s) for s in STAR_MULTS},
         "clonehero_fc_no_sp": fc_no_sp,
-        "clonehero_fc_no_sp_stars": stars_for(fc_no_sp / base if base else 0.0),
         "clonehero_solo_bonus_max": solo_notes * SOLO_NOTE_PTS,
         "sp_phrases": len(entry.get("star_power", [])),
     }
@@ -111,16 +105,3 @@ def solo_bonus_estimate(solo_max, pct, fc):
     ramp = min(max((float(pct) - SOLO_CURVE_START) / (100 - SOLO_CURVE_START), 0.0), 1.0)
     return int(round(int(solo_max) * ramp * float(pct) / 100))
 
-
-def next_star_gap(row):
-    stars, score = row.get("Stars"), row.get("Score")
-    if is_missing(stars) or is_missing(score):
-        return None
-    nxt = max(int(stars) + 1, 3)
-    if nxt > 7:
-        return None
-    target = row.get(f"score_{nxt}")
-    if is_missing(target):
-        return None
-    solo = solo_bonus_estimate(row.get("solo_bonus_max"), row.get("Pct"), row.get("FC"))
-    return max(int(target) - (int(score) - solo), 0)

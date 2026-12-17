@@ -10,7 +10,6 @@ Clone Hero specifics:
     base_score         clonehero_base_score (1x through every note/sustain)
     score_3-7          clonehero_score_3-7, star levels
     fc_no_sp           clonehero_fc_no_sp
-    fc_no_sp_stars     clonehero_fc_no_sp_stars
     solo_bonus_max     clonehero_solo_bonus_max (subtracted from score before comparing)
 
 The unanalyzed table gets the same MD5 keys
@@ -47,34 +46,20 @@ def library_view(library, unanalyzed, game_roots=None, _info=None):
     df["base_score"] = df.get("clonehero_base_score")
     for k in (3, 4, 5, 6, 7):
         df[f"score_{k}"] = df.get(f"clonehero_score_{k}")
-    for col in ("fc_no_sp", "fc_no_sp_stars", "solo_bonus_max"):
+    for col in ("fc_no_sp", "solo_bonus_max"):
         df[col] = df.get(f"clonehero_{col}")
     return df, join.keyed(unanalyzed, "md5", "md5_alt", as_str=False)
 
 
-# the score history: by snapshot for CH / YARG reads from DB splits on days
+# the score history: by snapshot for CH/RB3, YARG reads from DB splits on days
 def history(scores):
-    snaps = score_model.list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
-    kept, files, skipped = score_model.load_readable(snaps, parse)
-    return score_model.history([(snap.taken, sf) for snap, sf in zip(kept, files)], skipped=skipped)
+    return score_model.snapshot_history(scores, taken, parse)
+
+plays_and_seconds, play_scopes = score_model.plays_and_seconds, score_model.play_scopes
 
 # no build/profile/engine preset for the report's caption, yarg uses this
 def caption(_info, _level):
     return ""
-
-# play time
-def plays_and_seconds(score_file, _info, length):
-    if score_file is None:
-        return 0, 0.0
-    return (sum(s.plays for s in score_file.songs),
-            sum(s.plays * length.get(s.key, 0.0) for s in score_file.songs))
-
-# in CH play count covers every instrument and level
-# defines so Session can tell when a play count rises an OOS inst
-def play_scopes(score_file):
-    if score_file is None:
-        return {}
-    return {s.key: {(e.code, e.difficulty) for e in s.entries} for s in score_file.songs}
 
 # No profiles stored in scoresbin/ext for ch
 def profiles(_settings, _score_path, _paths):
@@ -84,7 +69,9 @@ def profiles(_settings, _score_path, _paths):
 def read_scores(score_path, settings, paths, _profile=None):
     folder = paths.snapshots_ch
     score_file, note, warning = read_current(score_path, settings.CH_PORTABLE_PATH, folder)
-    return score_model.Scores(score_file, note, warning, folder)
+    if not settings.SPEEDUPS:
+        score_file = score_model.without_speed_ups(score_file)
+    return score_model.Scores(score_file, note, warning, None if score_path else folder, speed_ups=settings.SPEEDUPS)
 
 
 # ----------

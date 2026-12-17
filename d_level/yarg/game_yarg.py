@@ -10,7 +10,6 @@ YARG specifics:
     base_score         yarg_base_score (1x), so a score / base is an average multiplier
     score_1-6          yarg_score_1-5 + yarg_score_gold (score_6), scaled by SP presence
     fc_no_sp           yarg_fc_no_sp score (a full combo, no Star Power)
-    fc_no_sp_stars     stars that no sp full combo earns in YARG
     solo_bonus_max     0: YARG's thresholds already include the solo term
 
 The unanalyzed table gets the same key columns
@@ -67,15 +66,12 @@ def library_view(library, unanalyzed, game_roots=None, info=None):
         for key in scoring_yarg.STAR_KEYS:
             df[f"yarg_score_{key}"] = [c[key] if c else old for c, old in zip(cutoffs, _num(df, f"yarg_score_{key}"))]
     df["note_count"] = _num(df, "yarg_note_count").fillna(_num(df, "note_count"))
-    base = _num(df, "yarg_fc_no_sp")
     df["base_score"] = _num(df, "yarg_base_score")
     stored = {k: _num(df, f"yarg_score_{k}") for k in (1, 2, 3, 4, 5, "gold")}
     for k, scores in scoring_yarg.report_star_scores(stored).items():
         df[f"score_{k}"] = scores
     df["score_7"] = np.nan
-    df["fc_no_sp"] = base
-    limits = [scoring_yarg.thresholds_from_row(r) for r in df.to_dict("records")]
-    df["fc_no_sp_stars"] = [scoring_yarg.stars_against(b, lim) for b, lim in zip(base, limits)]
+    df["fc_no_sp"] = _num(df, "yarg_fc_no_sp")
     df["solo_bonus_max"] = 0
     return df, join.keyed(unanalyzed, "sha1", "sha1_alt", as_str=False)
 
@@ -145,7 +141,7 @@ def history(scores):
     info = scores.info
     if not _has_db(info):
         return score_model.History()
-    db, player = info['db'], info.get('player')
+    db, player = info['db'] if scores.speed_ups else info['db'].without_speed_ups(), info.get('player')
     snaps = score_model.list_snapshots(scores.snapshot_dir, taken) if scores.snapshot_dir else []
     cuts = scores_yarg.files_until(db, [_cut(snap) for snap in snaps], player)
     days = scores_yarg.play_days(db, player)
@@ -184,8 +180,11 @@ def plays_and_seconds(score_file, info, length):
 def play_scopes(_score_file):
     return None
 
+MIN_PLAYS = 20
+
+
 # profile picking: the profiles a run reports -> [name], or [None] for the one with the most guitar plays
-# YARG_PROFILE: None (most plays) / a name / a list of names / or "all" (every named profile with YARG_MIN_PLAYS)
+# YARG_PROFILE: None (most plays) / a name / a list of names / or "all" (every named profile with MIN_PLAYS)
 # Each profile gets a separate report when there's more than one
 def profiles(settings, score_path, paths):
     wanted = settings.YARG_PROFILE
@@ -193,10 +192,10 @@ def profiles(settings, score_path, paths):
         return list(dict.fromkeys(str(name) for name in wanted))
     if isinstance(wanted, str) and wanted.strip().lower() == "all":
         db = current_database(score_path, settings, paths.snapshots)
-        names = db.profiles_with_plays(settings.YARG_MIN_PLAYS)
+        names = db.profiles_with_plays(MIN_PLAYS)
         if not names:
-            raise SetupError(f"YARG_PROFILE is \"all\", but no profile has {settings.YARG_MIN_PLAYS} guitar plays yet "
-                             "(YARG_MIN_PLAYS in settings.py)")
+            raise SetupError(f"YARG_PROFILE is \"all\", but no profile has {MIN_PLAYS} guitar plays yet "
+                             "(or name the profiles to report)")
         return names
     if wanted:
         return [wanted]
@@ -210,7 +209,9 @@ def profiles(settings, score_path, paths):
 # yarg scores with fallbacks (score_path when no snapshot, else scores.db, else the newest snapshot)
 def read_scores(score_path, settings, paths, profile=None):
     score_file, note, warning, info = read_current(score_path, settings, paths.snapshots, profile)
-    return score_model.Scores(score_file, note, warning, info["snapshot_dir"], info)
+    if not settings.SPEEDUPS:
+        score_file = scores_yarg.score_file(info["db"].without_speed_ups(), info["player"])
+    return score_model.Scores(score_file, note, warning, info["snapshot_dir"], info, settings.SPEEDUPS)
 
 
 # ----------
@@ -374,12 +375,7 @@ def save_snapshot(path, folder):
     latest = newest(folder)
     if latest is not None and when <= latest.taken:
         when = latest.taken + datetime.timedelta(minutes=1)
-    for fmt in ("%Y-%m-%dT%H%M", "%Y-%m-%dT%H%M%S"):
-        dest = folder / f"{SNAPSHOT_PREFIX}{when.strftime(fmt)}{SUFFIX}"
-        if not dest.exists():
-            break
-    else:
-        raise FileExistsError(f"two different YARG databases with the same newest play {when:%Y-%m-%d %H:%M:%S}")
+    dest = score_model.new_path(folder, SNAPSHOT_PREFIX, when, SUFFIX)
     backup(path, dest)
     seconds = when.timestamp()
     os.utime(dest, (seconds, seconds))
