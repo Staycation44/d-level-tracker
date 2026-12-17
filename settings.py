@@ -9,10 +9,9 @@ CH or YARG report
     update_yarg.bat   OR   python -m d_level yarg     =>    reports/yarg_<profile>_report.xlsx
 
 Nothing is required for CH & YARG (unless you have a portable or non-standard install):
-the library pulls song folders you've added in Clone Hero and YARG read from game settings,
-each game's scores are found where a standard install keeps them
+folders you've added in Clone Hero and YARG will be read from settings and game scores are located using standard paths
 
-Both updates share one song cache - each report covers the songs in that game's song folders
+Both updates share one song cache, but each report covers only songs assigned to the specific game
 
 =======
 RB3DX
@@ -24,7 +23,7 @@ RB3/RB3DX/RB3E save files can be parsed if you transfer them to your PC and set 
 360 band3 con saves (or extracted SAVE.DAT) and RPCS3/decrypted ps3 SAVE.DAT files are supported
 The files are rated against your CH/YARG library & an included reference libray of D scores
 
-if you play mostly official/RB3DX songs, the referenc will allow rating without parsing any cons
+if you play mostly official/RB3DX songs, the reference will allow rating without parsing any cons
 customs will be skipped unless they are also in your main cache (or added via sheets)
 """
 
@@ -68,18 +67,19 @@ YARG_BUILD = "auto"
 
 # YARG's data folder, if YARG keeps it somewhere non-standard
 # YARG's "Open Persistent Data Path" button in settings can help you find it
-# None = the standard places (standard launcher install)
+# None for a standard launcher install
 YARG_DATA_PATH = None
 
 
 # -------------
 # ROCK BAND 3
 # -------------
+
 # Your Rock Band 3 save location (r"..." format):
-# Each run reads the save only when it has changed, and keeps its results in snapshots/rb3/ as your history
 RB3_SAVE_PATH = None
 
-# The chart versions the reference table rates songs by: "rb3dx" (Rock Band 3 Deluxe) or "vanilla" (Rock Band 3 as shipped)
+# The chart versions the reference table rates songs by: 
+#   "rb3dx" (RB3DX updates) or "vanilla" (RB3 release charts)
 RB3_VARIANT = "rb3dx"
 
 # Optional: Rock Band songs kept on your PC outside your Clone Hero / YARG folders
@@ -93,6 +93,7 @@ RB3_CACHE_LOCK = False
 # -------
 # REPORT
 # -------
+
 # What the report rates you by (see D_LEVEL.md):
 #   "both"     D Level and dd (similar to osu's pp)
 #   "d_level"  D Level only
