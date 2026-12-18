@@ -16,8 +16,9 @@ import math
 from d_level.library.fretwork.formulas import fret_formula
 from d_level.progress import d_model
 
-# Step up's list targets, and counts, next-level charts whose Expected % is 95+
-READY_AT = 95
+# Step up's list line, and the next-level charts: Expected 98%+
+READY_AT = d_model.AT
+
 
 STEP_UP = {"easy": 3.92, "medium": 6.01, "hard": 8.17}
 

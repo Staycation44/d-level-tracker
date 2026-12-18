@@ -1,12 +1,12 @@
 """
-STEP UP: the pre-Expert playlist - charts at the next level you're expected to hit ~95%, and how close you are
+STEP UP: the pre-Expert playlist - charts at the next level around your D Level, and how close you are
 
     lines       Ready / Not ready for the next level (how far along, or what covers it in dd mode)
     progress    Step up's row in Session's Target progress: D Level (or FCs, for an all-FC record) against the threshold
-    list        the next level's charts nearest the 95% line, only songs charted at your current level
+    list        the next level's charts nearest your D Level, only songs charted at your current level
 
 Disappears at Expert, where Next up takes its place (playlists.py)
-An all-FC record (no D Level shown) is read from its floor
+An all-FC record (no D Level shown) is read from its floor (d_model.fit)
 """
 
 import math
@@ -22,7 +22,7 @@ LIST_SIZE = 25
 READY_AT = official.READY_AT
 TIER = targets.TIER
 
-# D Level expected threshold
+# D where Expected is READY_AT%
 def _ready_line(level):
     return official.ready_ratio(READY_AT) * level
 
@@ -80,7 +80,7 @@ def step_up_target(score_file, main, joins, yd, game, show_d=True):
                      here_d: mine["D"], next_d: c["D"], "Expected": d_model.expected_text(e),
                      result: targets.now_text(mine["current"], game)})
     line = _ready_line(level)
-    rows = sorted(rows, key=lambda r: abs(math.log(r[next_d] / line)))[:LIST_SIZE]   # nearest the 95% line
+    rows = sorted(rows, key=lambda r: abs(math.log(r[next_d] / line)))[:LIST_SIZE]   # nearest the 98% line
     rows = sorted(rows, key=lambda r: r[next_d])                                     # shown easiest first
     out.sections = [(f"{len(rows)} {nxt.title()} charts to play next", pd.DataFrame(rows, columns=columns), None)]
     return out

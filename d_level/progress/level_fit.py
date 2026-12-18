@@ -32,7 +32,7 @@ from d_level.columns import D_LEVEL, MOVED_D_LEVEL
 from d_level.progress import d_model, official, plays, session
 from d_level.levels import LEVELS, level_above
 
-READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is 95+
+READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is >=READY_AT
 MARGIN = 0.5                                        # std errors taken off D level before it's compared with STEP_UP
 
 FLOOR_MIN_PLAYS = 10                                # an all-FC record shows a D level (Expert) or fires Step Up @ 10 plays
