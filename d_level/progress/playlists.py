@@ -12,7 +12,7 @@ PLAYLISTS: the chart lists built around D level and dd
     D level is still fitted with RATING = "dd" every list's Expected % comes from it
 
 
-    Step up             Charts you are expected to be able to hit ~95%, just around and beyond your level
+    Step up             Next-level charts nearest your D level (Expected ~98%)
     Below expected      Played charts (above 0.5x D level) whose results are furthest below Expected
     Next up             Unplayed charts nearest your D level (Expected ~97-98%), easiest first
     dd gains            Every played chart where reaching max Expected would add 1+ dd, most first
