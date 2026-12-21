@@ -8,12 +8,12 @@ changed and writes the report.xlsx, in two passes:
     write_spreadsheet   writes the report, one module per tab
 
 Tabs in this order:
-    Charts          Summary header, D level & dd over time, coverage, stars, star and accuracy mix     summary_tab.py, charts_tab.py
-    Session         what changed between the two newest snapshots, and what moved D level & pp         session_tab.py
-    Targets         every level: CH: 5★ 6★ 7★ FC  / YARG, RB3: 5★, Gold★, FC                        target_tabs.py
-    Playlists       Climb, Below expected, dd gains (every level)                                      target_tabs.py
-    Top plays       the pp total and the top 100 plays                                                 pp_tab.py
-    EMHX Detail     every chart at that level joined to its score, hardest D first                     detail_tab.py
+    Charts          Summary header, D level & dd over time, coverage, EMHX Completion, star and accuracy mix     summary_tab.py, charts_tab.py
+    Session         what changed between the two newest snapshots, and what moved D level & pp                   session_tab.py
+    Targets         every level: CH: 5★ 6★ 7★ FC  / YARG, RB3: 5★, Gold★, FC                                  target_tabs.py
+    Playlists       Climb, Below expected, dd gains (every level)                                                target_tabs.py
+    Top plays       the pp total and the top 100 plays                                                           pp_tab.py
+    EMHX Detail     every chart at that level joined to its score, hardest D first                               detail_tab.py
 
 RATING (settings.py) decides what the report rates you by:
     "both"      D level and dd side by side, one history chart with two axes
@@ -30,7 +30,7 @@ from d_level import bars, games, score_model
 from d_level.columns import CHARTER
 from d_level.errors import LevelError
 from d_level.levels import LEVELS
-from d_level.progress import join, level_fit, playlists, plays, pp, session, targets
+from d_level.progress import climb, join, level_fit, playlists, plays, pp, session, targets
 from d_level.report import charts_tab, detail_tab, pp_tab, session_tab, summary_tab, target_tabs
 from d_level.report.detail_tab import report_frames
 from d_level.report.summary_tab import count_passed, fc_count, summary_tables
@@ -124,7 +124,6 @@ def compute_report(library, unanalyzed, score_file, level="auto", caption="", wa
     joins = {lvl: join.join_scope(library, unanalyzed, score_file, lvl) for lvl in LEVELS}
     steps.next()
     warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(history.skipped)) if w)
-
     tables, left_out = plays.history_tables(joins, score_file, history), plays.left_out(joins, history)
     files = [p[1] for p in tables]
     counts = session.point_counts(files)
@@ -152,7 +151,8 @@ def compute_report(library, unanalyzed, score_file, level="auto", caption="", wa
         detail = frames[level]
     steps.next()
     return ReportData(game, level, caption, warning, j, detail,
-                      summary_tables(j, live, game), yd,
+                      {**summary_tables(j, live, game), 'completion': climb.level_table(climb.by_song(by_level))},
+                      yd,
                       passed=count_passed(j.completed),
                       progress=progress, details=frames,
                       playtime=playtime(library, score_file, game, info), pp=points, rating=rating,

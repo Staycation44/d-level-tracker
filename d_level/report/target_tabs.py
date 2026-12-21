@@ -2,7 +2,7 @@
 TARGET TABS: one tab per star target and per list
 
     star target     progress by CalcTier as a chart and table, then every song still short of it (nearest first)
-    list            Climb (with EMHX Completion beside it), Below expected, dd gains: lines, then the table
+    list            Climb, Below expected, dd gains: lines, then the table
 """
 
 from openpyxl.utils import get_column_letter
@@ -27,10 +27,8 @@ from d_level.report.theme import (
 )
 
 TARGET_LIST_COLUMNS = ['Title', 'Artist', 'Charter', 'Level', 'D', CALCTIER, 'Now', 'Needs']
-
 TARGET_WIDTHS = {'Title': 40, 'Artist': 24, 'Charter': 18, 'Level': 10,
                  'D': 9, CALCTIER: 12, 'Now': 16, 'Needs': 40}
-
 TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
 
 NOW_WIDTH = (16, 30) # Now column range
@@ -62,34 +60,22 @@ TARGET_ROWS = 50
 def _is_d(name):
     return name == 'D' or name.endswith(' D')
 
-# CLIMB completion table
-ASIDE_WIDTHS = {'Level': 10, 'Songs': 9, 'Completed': 13, 'Completion': 13}
 
-
+# a list tab
 def write_list_tab(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
     tables = [df for _t, df, _n in r.sections if len(df.columns)]
     widest = max(tables, key=lambda df: len(df.columns), default=None)
     columns = list(widest.columns) if widest is not None else ['Title']
     widths = {**LIST_WIDTHS, CHARTER: credit_width(credit), 'Now': now_width(*tables),
               'Best': fit_width([v for df in tables if 'Best' in df for v in df['Best']], BEST_WIDTH)}
-    letters = {get_column_letter(i): widths.get(name, 9 if _is_d(name) else 11)
-               for i, name in enumerate(columns, start=1)}
-    aside_col = len(columns) + 2
-    if r.aside is not None:
-        letters[get_column_letter(aside_col - 1)] = 3
-        letters.update({get_column_letter(aside_col + i): ASIDE_WIDTHS.get(name, 11)
-                        for i, name in enumerate(r.aside[1].columns)})
-    paint_canvas(worksheet, letters, 11)
+    paint_canvas(worksheet, {get_column_letter(i): widths.get(name, 9 if _is_d(name) else 11)
+                             for i, name in enumerate(columns, start=1)}, 11)
     put_title(worksheet, f"{r.name}{suffix}", title_tag)
     row = 2
     for k, line in enumerate(r.lines or []):
         put_label(worksheet, row, 1, line, LINE_FONT if k == 0 else NOTE_FONT)
         row += 1
     row += 1
-    if r.aside is not None:
-        title, df = r.aside
-        write_table(worksheet, df, row, aside_col, title, None,
-                    formats={k: v for k, v in LIST_FORMATS.items() if k in df}, default_align='center')
     last = None
     for title, df, note in r.sections:
         if df.empty:

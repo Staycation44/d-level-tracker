@@ -60,7 +60,7 @@ TEXT_FONT = font(color=TEXT)
 HEADER_FONT = font(color=WHITE, bold=True)
 TITLE_FONT = font(color=ACCENT, bold=True, size=12)
 PAGE_TITLE_FONT = font(color=TEXT, bold=True, size=16)
-NOTE_FONT = font(color=MUTED, italic=True, size=9)
+NOTE_FONT = font(color=TEXT, italic=True, size=9)
 LINE_FONT = NOTE_FONT
 KPI_FONT = font(color=TEXT, bold=True, size=14)
 WARN_FONT = font(color=WARN, bold=True)

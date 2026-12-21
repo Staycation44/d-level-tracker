@@ -2,20 +2,19 @@
 CLIMB: the songs nearest your D Level, each at the level that fits it (its goal), at every level
 
     beaten          a full-speed result of BEATEN% (90%+) or an FC, at that level or higher
+
     goal            the highest level above the song's highest beaten level whose chart D is within LOW-HIGH x D Level
-                    (none: the song isn't listed)
+
     list            the TOP songs whose goal is nearest D Level (|ln(D / D Level)|), shown easiest first
-    fade            past a level's line (official.FADE_LINES) the level keeps its natural share of the list (its share
-                    of the TOP nearest goals before any fade, rounded down) x (1 - ln(D Level / line) / ln(width)),
-                    gone by width x the line; the rest comes from levels that aren't fading
-    fill            fewer than TOP goals in the window (high D Levels): topped up with each song's unbeaten chart
-                    nearest D Level, from levels that aren't fading
+    
+    fade            past a level's line (official.FADE_LINES) the level keeps its natural share of the list 
+                    (its share of the TOP nearest goals before any fade, rounded down) x (1 - ln(D Level / line) / ln(width)),
+    
+    fill            if selected songs is < TOP, fill list with unbeaten charts nearest D Level, from EMHX levels that aren't fading
 
-    EMHX Completion per level: songs and completed (any result), a result at a higher level counting for the levels
-                    below (analyzed songs only), beside the list
+    level table     EMHX Completion on Charts tab, % of charts by level
 
-the columns: Title, Artist, Charter, Level, CalcTier (the song's Expert tier), D, Expected, Best (the result at the
-song's highest level with any result: "Hard 90% 3★", "Expert FC 6★", "Expert 85% 4★ @75%")
+Columns: Title, Artist, Charter, Level, CalcTier (Expert tier), D, Expected, Best
 """
 
 import math
@@ -32,9 +31,7 @@ LOW, HIGH = 0.8, 1.1                    # the goal window, x D Level
 BEATEN = 90                             # a full-speed result of 90%+ (or an FC) beats a chart
 TIER = targets.TIER
 COLUMNS = ["Title", "Artist", "Charter", "Level", TIER, "D", "Expected", "Best"]
-TABLE_TITLE = "EMHX Completion"
 TABLE_COLUMNS = ["Level", "Songs", "Completed", "Completion"]
-SHARES = ("Completion",)
 
 
 # how much of its natural share a level keeps at this D Level (1: not fading)
@@ -50,7 +47,7 @@ def _share(part, whole):
     return math.floor(part * 1000 / whole + 1e-9) / 1000 if whole else 0.0
 
 
-# each song's charts, lowest level first: {song path: [chart, ...]} (charts with a D only)
+# each song's charts, lowest level first
 def by_song(by_level):
     songs = {}
     for lvl in LEVELS:
@@ -141,14 +138,12 @@ def level_table(songs):
     return pd.DataFrame(rows, columns=TABLE_COLUMNS)
 
 
-# the Climb tab: the list, EMHX Completion beside it (no list without a D Level to place it: the line, then the table)
+# the Climb tab
 def climb(by_level, yd, game, show_d=True):
     songs = by_song(by_level)
-    table = level_table(songs)
     d_level = yd.value
     if math.isnan(d_level):
-        return targets.TargetResult(NAME, lines=[level_fit.no_level_line(yd)], kind=targets.PLAYLIST,
-                                    sections=[(TABLE_TITLE, table, None)])
+        return targets.TargetResult(NAME, lines=[level_fit.no_level_line(yd)], kind=targets.PLAYLIST, sections=[])
     window, near = goals(songs, d_level)
     chosen = pick(window, near, d_level)
     rows = []
@@ -158,6 +153,6 @@ def climb(by_level, yd, game, show_d=True):
                      TIER: c["group"], "D": c["D"], "Expected": d_model.expected_text(e) if e is not None else None,
                      "Best": best_text(songs[c["song_path"]], game)})
     near_you = f"your {D_LEVEL}" if show_d else "your level"
-    return targets.TargetResult(NAME, lines=[], kind=targets.PLAYLIST, aside=(TABLE_TITLE, table),
+    return targets.TargetResult(NAME, lines=[], kind=targets.PLAYLIST,
                                 sections=[(f"{len(rows)} songs nearest {near_you}, easiest first",
                                            pd.DataFrame(rows, columns=COLUMNS), None)])

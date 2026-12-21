@@ -34,8 +34,7 @@ PP_GAIN = f"+{pp.NAME}"
 PP_GAINS = f"{pp.NAME} gains"
 MIN_PP_GAIN = 1.0
 
-LIST_FORMATS = {LEVEL_AT: "+0.000;-0.000;0.000", PP_GAIN: "+#,##0.0;-#,##0.0;0.0",
-                **dict.fromkeys(climb.SHARES, "0.0%")}
+LIST_FORMATS = {LEVEL_AT: "+0.000;-0.000;0.000", PP_GAIN: "+#,##0.0;-#,##0.0;0.0"}
 
 # stored result D (scaled for speed)
 def _play_d(c):
@@ -47,8 +46,8 @@ def _fade_weight(play_d, level):
 
 
 def _row(c):
-    return {"Title": c["title"], "Artist": c["artist"], "Charter": c["charter"], 
-            "Level": c["level"].title(), TIER: c["group"], "D": c["D"]}
+    return {"Title": c["title"], "Artist": c["artist"], "Charter": c["charter"],
+             "Level": c["level"].title(), TIER: c["group"], "D": c["D"]}
 
 
 def _frame(rows, columns):

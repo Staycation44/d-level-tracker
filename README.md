@@ -74,7 +74,7 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 
 | Tab | What it shows |
 | --- | --- |
-| Charts | Summary header, with a graph describing D Level and dd over time, plus some library performance/completion graphs |
+| Charts | Summary header, with a graph describing D Level and dd over time, plus library coverage by CalcTier/EMHX |
 | Session | What changed in the most recent snapshot, plays that moved D Level and/or dd, and target progress|
 | Targets | **CH: 5★, 6★, 7★, FC or YARG / RB3: 5★, Gold★, FC**: Progress by CalcTier and the 50 closest songs remaining, using estimated scoring to sort |
 | Climb | The 50 songs nearest your D Level (0.8-1.1x), easiest first, with your best result if you've played it previously. Easy, Medium, and Hard fade out of the list as your D Level increases. |

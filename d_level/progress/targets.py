@@ -147,7 +147,6 @@ class TargetResult:
     since_last: int = None              # songs meeting the target since the previous snapshot
     by_group: pd.DataFrame = None       # per song CalcTier: Met, Short, Unplayed
     sections: list = None
-    aside: tuple = None                 # CLIMB table
     lines: list = None
     kind: str = STAR                    # STAR or PLAYLIST
     newly: list = None                  # charts that newly meet the target
