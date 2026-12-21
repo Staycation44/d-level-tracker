@@ -5,16 +5,15 @@ Reads working/library.csv / unanalyzed.csv and the game's score file, saves a sn
 changed and writes the report.xlsx, in two passes:
 
     compute_report      works out everything the spreadsheet shows (ReportData)
-                        the analysis lives in progress/ and the game definitions, this joins them for one level
     write_spreadsheet   writes the report, one module per tab
 
 Tabs in this order:
-    Charts          Summary header, D level & dd over time, coverage, stars, star and accuracy mix    summary_tab.py, charts_tab.py
-    Session         what changed between the two newest snapshots, and what moved D level & pp        session_tab.py
-    Targets         Expert: CH: 5★ 6★ 7★ FC  / YARG, RB3: 5★, Gold, FC, Step-up (below X)            target_tabs.py
-    Playlists       Next up (X only), Below expected, dd gains                                        target_tabs.py
-    Top plays       the pp total and the top 100 plays                                                pp_tab.py
-    EMHX Detail     every chart at that level joined to its score, hardest D first                    detail_tab.py
+    Charts          Summary header, D level & dd over time, coverage, stars, star and accuracy mix     summary_tab.py, charts_tab.py
+    Session         what changed between the two newest snapshots, and what moved D level & pp         session_tab.py
+    Targets         every level: CH: 5★ 6★ 7★ FC  / YARG, RB3: 5★, Gold★, FC                        target_tabs.py
+    Playlists       Climb, Below expected, dd gains (every level)                                      target_tabs.py
+    Top plays       the pp total and the top 100 plays                                                 pp_tab.py
+    EMHX Detail     every chart at that level joined to its score, hardest D first                     detail_tab.py
 
 RATING (settings.py) decides what the report rates you by:
     "both"      D level and dd side by side, one history chart with two axes
@@ -119,28 +118,33 @@ STEPS = ("joining scores", "D Level history", "targets and session", "detail tab
 
 
 # the whole shebang (all the data)
-def compute_report(library, unanalyzed, score_file, level, caption="", warning="", history=None, game=games.CH,
-                   info=None, detail_levels=None, steps=bars.SILENT, rating="both", credit=CHARTER):
+def compute_report(library, unanalyzed, score_file, level="auto", caption="", warning="", history=None, game=games.CH,
+                   info=None, detail_levels="auto", steps=bars.SILENT, rating="both", credit=CHARTER):
     history = history or score_model.History()
     joins = {lvl: join.join_scope(library, unanalyzed, score_file, lvl) for lvl in LEVELS}
-    j = joins[level]
     steps.next()
-
     warning = "   |   ".join(w for w in (warning, score_model.skipped_warning(history.skipped)) if w)
+
     tables, left_out = plays.history_tables(joins, score_file, history), plays.left_out(joins, history)
-    yd = level_fit.report_parts(joins, level, tables, left_out, steps.each)
+    files = [p[1] for p in tables]
+    counts = session.point_counts(files)
+    level = session.working_level(files, counts, level)
+    detail_levels = session.detail_levels(level, detail_levels)
+    caption = caption(level) if callable(caption) else caption
+    j = joins[level]
+    yd = level_fit.report_parts(tables, session.colors(files, counts), left_out, steps.each)
     points = pp.report(tables, left_out) if rating != "d_level" else None
     steps.next()
 
-    found = playlists.all_targets(score_file, j, history, game, joins, yd, rating, points)
-    progress = Progress(list(found.results),
-                        session.latest([joins[lvl] for lvl in LEVELS], history, game),
-                        {(path, level.title()): ", ".join(names) for path, names in found.newly.items()})
+    by_level = {lvl: targets.charts_for(joins[lvl], score_file) for lvl in LEVELS}
+    pair = history.last_two()
+    results, newly = targets.evaluate_all(game, by_level, pair[0] if pair else None)
+    results += playlists.all_lists(by_level, yd, game, rating, points)
+    progress = Progress(results, session.latest([joins[lvl] for lvl in LEVELS], history, game),
+                        {key: ", ".join(names) for key, names in newly.items()})
     steps.next()
 
-    # session.detail_levels always includes the working level
-    details = {other: report_frames(joins[other], game, yd)
-               for other in sorted(set(detail_levels or [level]) | {level}, key=LEVELS.index)}
+    details = {other: report_frames(joins[other], game, yd) for other in detail_levels}
     detail, live = details[level]
     frames = {lvl: pair[0] for lvl, pair in details.items()}
     if points is not None:
@@ -226,7 +230,7 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
         caption = "   |   ".join(p for p in (summary_tab.library_line(data.joined.counts), data.caption) if p)
         charts_tab.add_charts(spreadsheet, data.your_d.trend if show_d else None, game, data.page_title, data.tables,
                               kpis, caption, data.warning, pp_trend=data.pp.trend if with_pp else None,
-                              title_tag=tag)
+                              title_tag=tag, level=data.level)
 
         for name, (_level, out) in details.items():
             detail_tab.write_detail(writer.sheets[name], game, len(out), extra, drop)
@@ -246,9 +250,9 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
         spreadsheet.active = 0
 
 
-# write the spreadsheet for the working level
+# write the spreadsheet for the working/set level
 def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", history=None,
-                 game=games.CH, info=None, detail_levels=None, quiet=False, rating="both", credit=CHARTER):
+                 game=games.CH, info=None, detail_levels="auto", quiet=False, rating="both", credit=CHARTER):
     steps = bars.Steps(STEPS, quiet)
     try:
         data = compute_report(library, unanalyzed, score_file, level, caption, warning, history, game, info,

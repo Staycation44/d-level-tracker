@@ -6,12 +6,12 @@ d_level/         shared code across games
     yarg/        YARG: score files, snapshots, and scoring rules
     rb3/         RB3: save files, snapshots, scoring rules, and the reference table of D scores by song id
     library/     Song data -> fretwork cache -> Library data csv
-    progress/    the library table + a game's scores -> D Level, dd, targets, playlists, Step up, Session
+    progress/    the library table + a game's scores -> D Level, dd, targets, Climb, playlists, Session
     report/      the spreadsheet builder/formatting, one module per tab
 """
 
 import pathlib
 
-__version__ = "1.0.3"
+__version__ = "1.1"
 
 PROJECT_DIR = pathlib.Path(__file__).resolve().parent.parent

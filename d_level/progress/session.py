@@ -12,14 +12,7 @@ Each song in the library that changed gets one row:
 
 WORKING LEVEL: the EMHX level you've been playing, which the report follows
 
-    qualifying chart    one whose full-speed result is new or improved since the history point before
-    working level       after each point (a snapshot, or a day played in YARG), the level with the most qualifying charts in that session,
-                        as long as it has at least MIN_ACTIVE (a tie goes to the higher level)
-    a quiet session     no level reaches MIN_ACTIVE: the previous point's working level stands
-    no history yet      fewer than 2 points (and the history's first point): 
-                        the highest level with any full-speed  result, else Expert
-
-calculated from the history every run, so no state is saved and dropping down a level adjusts automatically
+calculated from the history every run, no state is saved
 
 settings.WORKING_LEVEL / --level override the level the report covers, D Level history keeps the levels played
 """
@@ -70,7 +63,6 @@ def changes(before, after):
     if not out and after["plays"] > before["plays"]:
         out.append("No new best")
     return sorted(out, key=KINDS.index)
-
 
 # help exclude OOS plays
 def other_parts(scopes, key, level):
@@ -137,8 +129,13 @@ def latest(joins, history, game):
 # working level
 # --------------
 
-# plays a level needs in one session to be marked as active
+# plays a level needs at one point to color it
 MIN_ACTIVE = 3
+
+# the working level: qualifying charts over the last WINDOW non-quiet points
+UP_MIN = 10
+WINDOW = 5
+DOWN_RATIO = 5
 
 
 def improved(before, after):
@@ -159,33 +156,53 @@ def full_speed_completed(score_file, level):
     return sum(join.is_full_speed(e) for e in join.scope_scores(score_file, level).values())
 
 # for fresh starts / limited plays
-def starting_level(score_file, levels):
-    found = [lvl for lvl in levels if full_speed_completed(score_file, lvl)]
-    return max(found or levels, key=LEVELS.index)
+def starting_level(score_file):
+    found = [lvl for lvl in LEVELS if full_speed_completed(score_file, lvl)]
+    return max(found or LEVELS, key=LEVELS.index)
 
-# level with most qualifying charts in one session
-def pick_level(counts, levels):
-    best = max(levels, key=lambda lvl: (counts[lvl], LEVELS.index(lvl)))
+# qualifying charts per level
+def point_counts(files):
+    return [{lvl: active_results(before, after, lvl) for lvl in LEVELS} for before, after in itertools.pairwise(files)]
+
+# level with most qualifying charts
+def pick_level(counts):
+    best = max(LEVELS, key=lambda lvl: (counts[lvl], LEVELS.index(lvl)))
     return best if counts[best] >= MIN_ACTIVE else None
 
-
-def history(files, levels):
+# each point's color (D Level history)
+def colors(files, counts):
     if not files:
         return []
-    out = [starting_level(files[0], levels)]
-    for before, after in itertools.pairwise(files):
-        counts = {lvl: active_results(before, after, lvl) for lvl in levels}
-        out.append(pick_level(counts, levels) or out[-1])
+    out = [starting_level(files[0])]
+    for c in counts:
+        out.append(pick_level(c) or out[-1])
     return out
 
+# one step of the working level
+def _step(level, points):
+    window = points[-WINDOW:]
+    total = {lvl: sum(c[lvl] for c in window) for lvl in LEVELS}
+    here = LEVELS.index(level)
+    up = [lvl for lvl in LEVELS[here + 1:] if total[lvl] >= UP_MIN and total[lvl] >= total[level]]
+    if up:
+        return up[-1]
+    down = [lvl for lvl in LEVELS[:here] if total[lvl] >= UP_MIN and total[lvl] >= DOWN_RATIO * total[level]]
+    return max(down, key=lambda lvl: (total[lvl], LEVELS.index(lvl))) if down else level
 
-def working_level(files, override="auto"):
-    levels = list(LEVELS)
+# the working level after each point's counts
+def ratchet(start, counts):
+    level, points = start, []
+    for c in counts:
+        if any(c.values()):
+            points.append(c)
+            level = _step(level, points)
+    return level
+
+# the level the report covers: the override, else the working level after the last point
+def working_level(files, counts, override="auto"):
     if override and override != "auto":
         return override
-    if len(files) < 2:
-        return starting_level(files[-1], levels)
-    return history(files, levels)[-1]
+    return ratchet(starting_level(files[0]), counts)
 
 # levels that get a detail tab: auto is the working level and the next one up (Expert alone at Expert)
 def detail_levels(working, setting="auto"):
@@ -198,8 +215,3 @@ def detail_levels(working, setting="auto"):
             setting = [setting]
         chosen = set(setting) | {working}
     return [lvl for lvl in LEVELS if lvl in chosen]
-
-
-def report_levels(settings, files, level=None):
-    working = working_level(files, level or settings.WORKING_LEVEL)
-    return working, detail_levels(working, settings.DETAIL_LEVELS)

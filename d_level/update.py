@@ -37,7 +37,7 @@ from d_level.levels import LEVELS
 from d_level.library import cache, folders, sheets, table
 from d_level.library.fretwork.functions import song_folders
 from d_level.library.fretwork.parsers import pool
-from d_level.progress import join, plays, session
+from d_level.progress import join
 from d_level.score_model import us_stamp
 
 # the one library both games share or RB3_SONG_PATHS RB3 cache when set
@@ -213,18 +213,20 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     library = join.with_credit(library, settings.CHART_DISPLAY)
     history = game.hooks.history(scores)
 
-    files = [point[1] for point in plays.history_points(history, scores.score_file)]
-    level, detail_levels = session.report_levels(settings, files, level)
     locks = ["Song cache locked (--rebuild to add new songs)" if settings.CACHE_LOCK else None,
              "RB3 song cache locked (--rebuild to add new songs)"
              if game.cli == "rb3" and settings.RB3_CACHE_LOCK and rb3_song_paths(settings) else None]
     lock_note = "   |   ".join(n for n in locks if n) or None
-    sheet_counts = _sheet_counts(library, level) if merged is not None and game.cli != "rb3" else None
-    sheet_counts = sheet_counts if sheet_counts and sheet_counts[0] else None
-    caption = caption_for(game, scores, level, lock_note=lock_note, sheet_counts=sheet_counts)
-    result = report.build_report(library, unanalyzed, scores.score_file, level, report_path, caption,
-                                 warning=scores.warning, history=history, game=game, info=scores.info,
-                                 detail_levels=detail_levels, quiet=quiet, rating=settings.RATING,
+
+
+    def caption(level):
+        sheet_counts = _sheet_counts(library, level) if merged is not None and game.cli != "rb3" else None
+        sheet_counts = sheet_counts if sheet_counts and sheet_counts[0] else None
+        return caption_for(game, scores, level, lock_note=lock_note, sheet_counts=sheet_counts)
+
+    result = report.build_report(library, unanalyzed, scores.score_file, level or settings.WORKING_LEVEL, report_path,
+                                 caption, warning=scores.warning, history=history, game=game, info=scores.info,
+                                 detail_levels=settings.DETAIL_LEVELS, quiet=quiet, rating=settings.RATING,
                                  credit=credit_header(settings.CHART_DISPLAY, game.cli))
     if merged is not None:
         notes = console.sheet_detail_lines(merged) + console.name_match_detail_lines(name_matches)

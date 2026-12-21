@@ -1,49 +1,41 @@
 """
-PLAYLISTS: the chart lists built around D level and dd
+PLAYLISTS: the list tabs built around D level and dd, after the star targets (targets.py), at every level
 
-    pre-Expert   Step up, Below expected, dd gains
-    Expert       Next up, Below expected, dd gains   (after 5★ / 6★ / 7★ / FC)
+    Climb, Below expected, dd gains
 
     RATING (settings.py) picks:
         "both" all of them
         "d_level" no dd gains
-        "dd" no Below expected, 'Step up' and 'Next up' without D level numbers
+        "dd" no Below expected, Climb without D level numbers
 
     D level is still fitted with RATING = "dd" every list's Expected % comes from it
 
-
-    Step up             Next-level charts nearest your D level (Expected ~98%)
-    Below expected      Played charts (above 0.5x D level) whose results are furthest below Expected
-    Next up             Unplayed charts nearest your D level (Expected ~97-98%), easiest first
-    dd gains            Every played chart where reaching max Expected would add 1+ dd, most first
+    Climb               each song near your D Level, at any level (climb.py)
+    Below expected      Played charts at any level (above 0.5x D level) whose results are furthest below Expected
+    dd gains            Every played chart at any level where reaching max Expected would add 1+ dd, most first
 
 MAX EXPECTED is the top of a chart's Expected range, used for dd gains
 """
 
-import dataclasses
 import math
 
 import numpy as np
 import pandas as pd
 
-from d_level.columns import D_LEVEL, LEVEL_AT
-from d_level.progress import d_model, join, level_fit, pp, targets
-from d_level.progress.step_up import step_up_target
+from d_level.columns import LEVEL_AT
 from d_level.levels import LEVELS
+from d_level.progress import climb, d_model, join, level_fit, pp, targets
 
 
-# Below expected and Next up count
+# Below expected count
 TOP = 50
 TIER = targets.TIER
 PP_GAIN = f"+{pp.NAME}"
-LIST_FORMATS = {LEVEL_AT: "+0.000;-0.000;0.000", PP_GAIN: "+#,##0.0;-#,##0.0;0.0"}
 PP_GAINS = f"{pp.NAME} gains"
 MIN_PP_GAIN = 1.0
 
-
-
-def _expected(c, level):
-    return d_model.expected(c["D"], level, c.get("notes"))
+LIST_FORMATS = {LEVEL_AT: "+0.000;-0.000;0.000", PP_GAIN: "+#,##0.0;-#,##0.0;0.0",
+                **dict.fromkeys(climb.SHARES, "0.0%")}
 
 # stored result D (scaled for speed)
 def _play_d(c):
@@ -55,7 +47,8 @@ def _fade_weight(play_d, level):
 
 
 def _row(c):
-    return {"Title": c["title"], "Artist": c["artist"], "Charter": c["charter"], TIER: c["group"], "D": c["D"]}
+    return {"Title": c["title"], "Artist": c["artist"], "Charter": c["charter"], 
+            "Level": c["level"].title(), TIER: c["group"], "D": c["D"]}
 
 
 def _frame(rows, columns):
@@ -65,20 +58,20 @@ def _frame(rows, columns):
 def _playlist(name, yd, lines=(), section=None, table=None):
     if table is None:
         lines = [level_fit.no_level_line(yd)]
-    return targets.TargetResult(name, lines=list(lines), in_summary=False, kind=targets.PLAYLIST,
+    return targets.TargetResult(name, lines=list(lines), kind=targets.PLAYLIST,
                                 sections=[] if table is None else [(section, table, None)])
 
 
-# each result at this level below its Expected %
-# + the D level raising it to Expected adds
-def _to_expected(yd, level):
+# each result below its Expected %
+def _to_expected(yd):
     table = yd.table
     if table is None or not len(table) or math.isnan(yd.value):
-        return pd.Series(dtype=float)
-    gains = d_model.gains_to_expected(table)
-    mine = (table['level'] == level).to_numpy()
-    out = pd.Series(gains.to_numpy()[mine], index=table['song_path'].to_numpy()[mine]).dropna()
-    return out[~out.index.duplicated()]
+        return {}
+    out = {}
+    for key, gain in zip(zip(table['level'], table['song_path']), d_model.gains_to_expected(table)):
+        if not pd.isna(gain):
+            out.setdefault(key, float(gain))
+    return out
 
 
 # ---------------
@@ -97,17 +90,17 @@ def misses_vs_expected(d, notes, pct, fc, speed, level, exact=None):
     return float(mid - (d_model.ANCHOR + d_model.SLOPE * math.log(d / level)))
 
 
-# every played chart the fit still weights), ranked by misses beyond Expected x fade weight
-def below_expected(charts, main, yd, game):
+# every played chart the fit still weights (any level)
+def below_expected(charts, yd, game):
     level = yd.value
-    columns = ["Title", "Artist", "Charter", TIER, "D", "Expected", "Now", LEVEL_AT]
+    columns = ["Title", "Artist", "Charter", "Level", TIER, "D", "Expected", "Now", LEVEL_AT]
     title = "Below expected"
     if math.isnan(level):
         return _playlist(title, yd)
     weighted = [(c, _fade_weight(_play_d(c), level)) for c in charts
                 if c["current"] is not None and c["D"] and join.is_full_speed(c["current"])]
     played = [(c, w) for c, w in weighted if w > 0]
-    gains = _to_expected(yd, main.level)
+    gains = _to_expected(yd)
     rows = []
     for c, weight in played:
         rec = c["current"]
@@ -118,42 +111,12 @@ def below_expected(charts, main, yd, game):
             e = d_model.expected(play_d, level, c.get("notes"))
             rows.append({**_row(c), "Expected": d_model.expected_text(e),
                          "Now": targets.now_text(rec, game),
-                         LEVEL_AT: float(gains[c["song_path"]]) if c["song_path"] in gains.index else None,
+                         LEVEL_AT: gains.get((c["level"], c["song_path"])),
                          "_rank": gap * weight})
     rows.sort(key=lambda r: -r["_rank"])
     table = _frame(rows[:TOP], columns)
     return _playlist(title, yd, [f"{len(rows):,} of {len(played):,} results near your level are below Expected"],
                      f"{len(table)} played charts below your Expected %", table)
-
-
-# ---------
-# Next up
-# ---------
-
-# unplayed charts nearest D level (expected ~97-98%)
-def next_up(charts, yd, game, show_d=True):
-    level = yd.value
-    columns = ["Title", "Artist", "Charter", TIER, "D", "Expected"]
-    title = "Next up"
-    if math.isnan(level):
-        return _playlist(title, yd)
-    unplayed = []
-    for c in charts:
-        if c["current"] is not None or not c["D"]:
-            continue
-        e = _expected(c, level)
-        if e is not None:
-            unplayed.append({**_row(c), "Expected": d_model.expected_text(e)})
-    harder = sum(r["D"] > level for r in unplayed)
-    rows = sorted(unplayed, key=lambda r: (abs(math.log(r["D"] / level)), r["D"]))[:TOP]    # nearest D level
-    rows = sorted(rows, key=lambda r: r["D"])                                               # shown easiest first
-    if show_d:
-        lines = [f"Unplayed charts: {len(unplayed):,}, {harder:,} of them harder than your {D_LEVEL} ({level:.3f})"]
-        section = f"{len(rows)} unplayed charts nearest your {D_LEVEL}"
-    else:
-        lines = [f"Unplayed charts: {len(unplayed):,}, {harder:,} of them harder than your level"]
-        section = f"{len(rows)} unplayed charts nearest your level"
-    return _playlist(title, yd, lines, section, _frame(rows, columns))
 
 
 # ---------
@@ -165,16 +128,16 @@ def _max_expected(e):
     return (100, True) if e.high_fc else (e.high, False)
 
 
-# every played chart where max Expected would add at least MIN_PP_GAIN pp, most first
-def pp_gains(charts, main, yd, game, points, gains):
+# every played chart (any level) where max Expected would add at least MIN_PP_GAIN pp, most first
+def pp_gains(charts, yd, game, points, gains):
     level = yd.value
-    columns = ["Title", "Artist", "Charter", TIER, "D", "Expected", "Now", PP_GAIN]
+    columns = ["Title", "Artist", "Charter", "Level", TIER, "D", "Expected", "Now", PP_GAIN]
     if math.isnan(level):
         return _playlist(PP_GAINS, yd)
-    mine = points.by_level.get(main.level) or {}
-    by_path, by_key = mine.get("per_chart", pd.Series(dtype=float)), mine.get("per_key", pd.Series(dtype=float))
     rows = []
     for c in charts:
+        mine = points.by_level.get(c["level"]) or {}
+        by_path, by_key = mine.get("per_chart", pd.Series(dtype=float)), mine.get("per_key", pd.Series(dtype=float))
         rec = c["current"]
         if rec is None or not c["D"] or not join.is_full_speed(rec) or rec["fc"] or rec["pct"] is None:
             continue
@@ -199,40 +162,13 @@ def pp_gains(charts, main, yd, game, points, gains):
                      f"{len(table):,} played charts that would add {MIN_PP_GAIN:.0f}+ {pp.NAME}, most first", table)
 
 
-# the playlists in tab order, based on RATING choice
-def all_goals(score_file, main, joins, charts, yd, game, rating="both", points=None):
+# the list tabs in order, based on RATING choice
+def all_lists(by_level, yd, game, rating="both", points=None):
     show_d = rating != "dd"
-    gains = pp.Gains(points.plays["pp"]) if points is not None else None
-    first = (next_up(charts, yd, game, show_d) if main.level == LEVELS[-1]
-             else step_up_target(score_file, main, joins, yd, game, show_d))
-    out = [first]
+    charts = [c for lvl in LEVELS for c in by_level.get(lvl, ())]
+    out = [climb.climb(by_level, yd, game, show_d)]
     if show_d:
-        out.append(below_expected(charts, main, yd, game))
+        out.append(below_expected(charts, yd, game))
     if points is not None:
-        out.append(pp_gains(charts, main, yd, game, points, gains))
+        out.append(pp_gains(charts, yd, game, points, pp.Gains(points.plays["pp"])))
     return out
-
-
-# every target for the report (all_targets)
-@dataclasses.dataclass
-class AllTargets:
-    results: list
-    newly: dict
-
-
-# every target/playlist for the report at working level (drives the tabs/data needed)
-def all_targets(score_file, main, history, game, joins, yd, rating="both", points=None):
-    expert = main.level == LEVELS[-1]
-    target_list = list(game.targets) if expert else []
-    charts = targets.charts_for(main, score_file)
-    pair = history.last_two()
-    before = [c["current"] for c in targets.charts_for(main, pair[0])] if pair and target_list else None
-
-    results, newly = [], {}
-    for t in target_list:
-        result = targets.evaluate(t, charts, game, before)
-        for path in result.newly or ():
-            newly.setdefault(path, []).append(t.name)
-        results.append(result)
-    results += all_goals(score_file, main, joins, charts, yd, game, rating, points)
-    return AllTargets(results, newly)

@@ -350,13 +350,13 @@ def pp_history_chart(data, pp_trend):
 
 # D level over its whole history: each snapshot for CH, each day for YARG
 # pp_trend: dd at the same points, on a second axis (for RATING = "both")
-def history_chart(data, trend, pp_trend=None):
+# level: the report's level, which colors the line
+def history_chart(data, trend, pp_trend=None, level=None):
     n = len(trend)
     values = [None if v is None or v != v else float(v) for v in trend[D_LEVEL]]
     levels = [str(v).lower() if isinstance(v, str) and v else '' for v in
               (trend['Level'] if 'Level' in trend else [None] * n)]
     shown = [lvl for lvl in LEVEL_COLORS if lvl in levels]
-    working = next((lvl for lvl in reversed(levels) if lvl in LEVEL_COLORS), None)
     pp_at = _pp_by_point(pp_trend) if pp_trend is not None and len(pp_trend) else None
     pp_col = 3 + len(shown)
     for col, head in enumerate(['Scores at', D_LEVEL] + [lvl.title() for lvl in shown], start=1):
@@ -375,7 +375,7 @@ def history_chart(data, trend, pp_trend=None):
             data.cell(row=i, column=pp_col, value=pp_values[-1]).number_format = PP_FORMAT
 
     line = LineChart()
-    line_color = LEVEL_COLORS[working] if working else YOUR_D_COLOR
+    line_color = LEVEL_COLORS.get(level, YOUR_D_COLOR)
     series = _add_line(line, data, 2, n, line_color, size=0 if shown else 6)
     line.set_categories(Reference(data, min_col=1, min_row=2, max_row=n + 1))
     if shown:
@@ -416,7 +416,8 @@ def history_chart(data, trend, pp_trend=None):
 
 
 # trend: D level/dd over time
-def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warning, pp_trend=None, title_tag=None):
+def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warning, pp_trend=None, title_tag=None,
+               level=None):
     star_colors = [STAR_COLORS[game.key].get(v, GRAY) for v in game.star_values]
     charts = spreadsheet.create_sheet('Charts')
     data = spreadsheet.create_sheet(CHART_DATA)
@@ -434,7 +435,7 @@ def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warn
     # D Level/dd history
     row = TOP
     if trend is not None and len(trend):
-        place_chart(charts, history_chart(data, trend, pp_trend), LEFT, row, FULL_W, FULL_H)
+        place_chart(charts, history_chart(data, trend, pp_trend, level), LEFT, row, FULL_W, FULL_H)
         row += FULL_H + GAP
     elif pp_trend is not None and len(pp_trend):
         place_chart(charts, pp_history_chart(data, pp_trend), LEFT, row, FULL_W, FULL_H)

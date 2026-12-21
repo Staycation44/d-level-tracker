@@ -67,7 +67,8 @@ Because of the slope, the model can essentially run in reverse to use your level
 
 This shows up in the Report in a few ways:
 - **Expected Result:** The accuracy range predicted from your D Level for a chart (displayed for both played and unplayed charts). The middle of the range is used in calculations.
-- **Below expected:** Played charts ≥50% of your level where you're furthest under Expected, a good list of replays
+- **Climb:** the songs nearest your D Level, each at the level that fits: the highest level above the one you've beaten (90%+) whose chart is 0.8-1.1x your D Level, so its Expected is about 96-99%, useful to develop from E>M>H>X and extend your skills if already at Expert
+- **Below expected:** Played charts at any EMHX ≥50% of your D Level where you're furthest under Expected, a good list of replays
 - **+D Level at Expected:** Estimated increase to your D Level if a below-expected result reaches its Expected %
 
 ## D Level compared to osu!'s pp

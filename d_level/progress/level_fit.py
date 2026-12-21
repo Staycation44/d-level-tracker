@@ -2,7 +2,7 @@
 LEVEL FIT: D Level fit, from your plays
 - the plays included
 - D Level history
-- Session tab "what moved D Level" and Step up details
+- Session tab "what moved D Level"
 - Spreadsheet info about D Level
 
 D Level is fitted to every chart played (same fit across EMHX levels), based on chart D score
@@ -13,13 +13,7 @@ CH/YARG: plays above 1.00x speed count as a harder chart, D x speed ** 0.8 (capp
 YARG: every chart's best play counts regardless of engine preset
 
 ALL FCs
-An all-FC record (every counted result 100%/FC) has no ceiling, its D level is a floor:
-Set by MIN_COUNTED cap or the hardest FC's D, or the last D level if that's higher, so FCs can't drop d-level
-
-BELOW EXPERT
-Step up (pre-Expert): the next EMHX level is signaled once D Level minus margin of error clears official.STEP_UP
-
-Threshold: D Level covers the easiest 10% of the next level's official charts (98%)
+An all-FC record has no ceiling D level is a floor, shown as ≥X (only shows after 10 FCs as whole record)
 """
 
 import dataclasses
@@ -29,19 +23,16 @@ import numpy as np
 import pandas as pd
 
 from d_level.columns import D_LEVEL, MOVED_D_LEVEL
-from d_level.progress import d_model, official, plays, session
-from d_level.levels import LEVELS, level_above
+from d_level.progress import d_model, plays
+from d_level.levels import LEVELS
 
-READY_AT = official.READY_AT                        # Step up counts next-level charts whose Expected % is >=READY_AT
-MARGIN = 0.5                                        # std errors taken off D level before it's compared with STEP_UP
-
-FLOOR_MIN_PLAYS = 10                                # an all-FC record shows a D level (Expert) or fires Step Up @ 10 plays
+# FC RECORD
+FLOOR_MIN_PLAYS = 10
 
 # D level history, ordered + all-FC record rules
-def walk(tables, levels=None, each=None):
+def walk(tables, each=None):
     out, last_placed = [], None
-    pairs = list(zip(tables, levels or [LEVELS[-1]] * len(tables)))
-    for t, lvl in (each(pairs, "D Level history") if each else pairs):
+    for t in (each(tables, "D Level history") if each else tables):
         f = d_model.fit(t)
         if f['floor']:
             if last_placed is not None and last_placed > f['value']:
@@ -50,8 +41,6 @@ def walk(tables, levels=None, each=None):
                 f = {**f, 'value': float('nan')}
             else:
                 last_placed = f['value']
-                if lvl != LEVELS[-1]:
-                    f = {**f, 'floor_value': f['value'], 'value': float('nan'), 'step': True}
         elif not math.isnan(f['value']):
             last_placed = f['value']
         out.append(f)
@@ -60,19 +49,6 @@ def walk(tables, levels=None, each=None):
 # a fit shown with "≥": an all-FC floor or a lower bound at d_model.MIN_COUNTED
 def at_least(f):
     return bool(f['floor'] or f.get('bound'))
-
-# pre-expert data
-@dataclasses.dataclass(frozen=True)
-class StepUp:
-    level: str                      # the next EMHX level
-    threshold: float                # The D Level that signals step up
-    basis: float                    # D Level minus MARGIN std errors
-    ready: bool
-    covers: int = None              # next-level charts whose Expected is READY_AT%+
-    all_fc: bool = False            # an all-FC record: fired by FLOOR_MIN_PLAYS FCs
-    floor: float = float('nan')     # all_fc: the floor D Level covers and the playlists use
-    fcs: int = None                 # all_fc: the FCs counted (FLOOR_MIN_PLAYS needed)
-    since: float = None             # change since the previous snapshot
 
 # D level for session tab
 @dataclasses.dataclass(frozen=True)
@@ -92,7 +68,6 @@ class DLevel:
     by_level: dict              # each played chart's current contribution to D level
     trend: pd.DataFrame         # level history, oldest first
     session: DLevelSession      # None for <2 snapshots
-    step_up: StepUp             # None at Expert
 
 
 MOVED_COLUMNS = [MOVED_D_LEVEL, 'Level', 'Title', 'Artist', 'Charter', 'D', 'Expected', 'Before', 'After']
@@ -136,45 +111,6 @@ def moved(before, after, left_out=None):
 # Report data
 # -------------
 
-# next-level charts whose Expected at D level v is READY_AT%+
-def _covers(charts, v):
-    if not charts or math.isnan(v):
-        return 0
-    covers = 0
-    for c in charts:
-        n = c['notes']
-        e = d_model.expected(c['D'], v, None if n is None or pd.isna(n) else n)
-        covers += e is not None and (e.fc or e.pct >= READY_AT)
-    return covers
-
-# D level minus MARGIN - what Step up compares with the threshold
-def _basis(fitted):
-    v, se = fitted['value'], fitted['se']
-    return v * math.exp(-MARGIN * se) if not (math.isnan(v) or math.isnan(se)) else float('nan')
-
-# pre-expert signal to move up EMHX levels, none at expert
-def step_up(working, fitted, charts, previous=None):
-    if working not in official.STEP_UP:
-        return None
-    nxt = level_above(working)
-    threshold = official.STEP_UP[working]
-    if fitted['floor']:
-        fv = fitted.get('floor_value', float('nan'))
-        covers = None if math.isnan(fv) else _covers(charts.get(nxt), fv)
-        since = fitted['n'] - previous['n'] if previous is not None and previous['floor'] else None
-        return StepUp(nxt, threshold, float('nan'), bool(fitted.get('step')), covers, all_fc=True, floor=fv,
-                      fcs=fitted['n'], since=since)
-    basis = _basis(fitted)
-    before = _basis(previous) if previous is not None and not previous['floor'] else float('nan')
-    since = basis - before if not (math.isnan(basis) or math.isnan(before)) else None
-    covers = _covers(charts.get(nxt), fitted['value'])
-    return StepUp(nxt, threshold, basis, not math.isnan(basis) and basis >= threshold, covers, since=since)
-
-# the EMHX level played at each history point
-def point_levels(files):
-    return session.history(files, list(LEVELS))
-
-
 TREND_COLUMNS = ['Snapshot', 'Level', D_LEVEL, 'Change', 'Plays counted']
 
 # each play's current contribution to D level
@@ -184,10 +120,9 @@ def _contributions(table, now):
     return d_model.contributions(table)
 
 # spreadsheet d level info
-def report_parts(joins, working, points, left_out, each=None):
+def report_parts(points, levels, left_out, each=None):
     tables = [p[3] for p in points]
-    levels = point_levels([p[1] for p in points])
-    fits = walk(tables, levels[:-1] + [working], each)
+    fits = walk(tables, each)
     table, now = tables[-1], fits[-1]
     level_now = now['value']
     rows, last = [], None
@@ -201,7 +136,6 @@ def report_parts(joins, working, points, left_out, each=None):
     trend = pd.DataFrame(rows, columns=TREND_COLUMNS + ['Bound'])
     if not trend['Bound'].notna().any():
         trend = trend.drop(columns='Bound')
-    # prior snapshot fit: D Level and Step up delta
     before_now = [f for p, f in zip(points[:-1], fits[:-1]) if p[2] != plays.DAY]
     previous = before_now[-1] if before_now else None
     change = level_now - previous['value'] if previous and not math.isnan(previous['value']) else None
@@ -223,8 +157,7 @@ def report_parts(joins, working, points, left_out, each=None):
         by_level[lvl] = {'per_chart': per_chart, 'per_key': per_key}
     return DLevel(value=level_now, floor=at_least(now),
                   change=None if change is None or pd.isna(change) else float(change),
-                  table=table, by_level=by_level, trend=trend, session=moved_session,
-                  step_up=step_up(working, now, plays.charts_with_d(joins), previous))
+                  table=table, by_level=by_level, trend=trend, session=moved_session)
 
 
 # the line a list shows when there's no D Level to place it

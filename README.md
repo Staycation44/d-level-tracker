@@ -75,10 +75,10 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 | Tab | What it shows |
 | --- | --- |
 | Charts | Summary header, with a graph describing D Level and dd over time, plus some library performance/completion graphs |
-| Session | What changed in the most recent snapshot and plays that moved D Level and dd, if below Expert will also let you know when you're ready to move up a level |
-| Targets (Expert) | **CH: 5★, 6★, 7★, FC or YARG / RB3: 5★, Gold★, FC**: progress by CalcTier and the 50 closest charts remaining, using estimated scoring to sort |
-| Target (below Expert) | **Step up to [next level]:** 25 next-level charts nearest your D Level (a 98% Expected result, like Next up). Says you’re ready once your D Level covers the lower 10% of official charts at the next level |
-| Playlists |  **Next up:** 50 unplayed charts around your D Level, **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd gains:** Played charts where a good run (the top of your Expected range) would add to your dd |
+| Session | What changed in the most recent snapshot, plays that moved D Level and/or dd, and target progress|
+| Targets | **CH: 5★, 6★, 7★, FC or YARG / RB3: 5★, Gold★, FC**: Progress by CalcTier and the 50 closest songs remaining, using estimated scoring to sort |
+| Climb | The 50 songs nearest your D Level (0.8-1.1x), easiest first, with your best result if you've played it previously. Easy, Medium, and Hard fade out of the list as your D Level increases. |
+| Playlists | **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd gains:** Played charts where a good run (the top of your Expected range) would add to your dd |
 | Top plays | Your top 100 plays and what each adds to your dd |
 | EMHX Detail | One tab per active level containing the complete library, song rows sorted by D, with each play's current **D impact** and **dd** |
 
@@ -107,7 +107,7 @@ Advanced:
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
 | `RB3_VARIANT` | The reference table subset to use: `"rb3dx"` (default) or `"vanilla"` |
 | `FRETWORK_SHEETS` | Optional: fretwork analyze spreadsheet(s) added to the library |
-| `WORKING_LEVEL` | The level the report covers (D Level history keeps the levels you played): `"auto"` (the level with the most new or improved results lately) or `"easy"`, `"medium"`, `"hard"`, `"expert"` |
+| `WORKING_LEVEL` | The level the Charts header and Detail tabs cover: `"auto"` or `"easy"`, `"medium"`, `"hard"`, `"expert"`|
 | `DETAIL_LEVELS` | Which levels get a Detail tab: `"auto"` (the working level and the next one up), a level, or a list of levels |
 
 

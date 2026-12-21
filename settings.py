@@ -114,9 +114,9 @@ SPEEDUPS = True
 # ADVANCED
 # =========
 
-# Working Level = the EMHX level with the most new or improved results in the latest session
+# Working Level = the EMHX level the Charts header and Detail tabs cover
 # "auto" or name one: "easy", "medium", "hard", or "expert"
-# A named level applies to every game and YARG profile (--level works the same way)
+# A named level applies to every game and YARG profile (applies to --level as well)
 WORKING_LEVEL = "auto"
 
 # Which levels get a Detail tab
