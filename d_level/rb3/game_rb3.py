@@ -23,11 +23,14 @@ import numpy as np
 import pandas as pd
 
 from d_level import score_model
+from d_level.config import rb3_song_paths
 from d_level.errors import LevelError, MissingInputError, SetupError
-from d_level.library.table import SHEET_PREFIX
+from d_level.library.cache import SongLibrary
+from d_level.library.table import is_sheet_row
 from d_level.progress import join
 from d_level.rb3 import reference, scores_rb3, scoring_rb3
 from d_level.score_model import Snapshot, us_stamp
+from d_level.values import number_column
 
 GAME = "rb3"
 FOLDER = "rb3"
@@ -42,13 +45,19 @@ def _song_ids(series):
 def _ids(df):
     return _song_ids(df["rb_song_id"]) if "rb_song_id" in df else pd.Series(pd.NA, index=df.index, dtype="Int64")
 
+# RB3_SONG_PATHS: RB3's song cache, None when not set
+def game_library(settings):
+    roots = rb3_song_paths(settings)
+    if not roots:
+        return None
+    return SongLibrary("rb3", tuple(roots), settings.RB3_CACHE_LOCK, "RB3_CACHE_LOCK", label="RB3 song cache",
+                       songs="Rock Band 3 songs", charts="Rock Band 3 charts", where=" (RB3_SONG_PATHS in settings.py)")
+
 # RB3 cache songs
-def with_rb3_songs(library, unanalyzed, rb3_library=None, rb3_unanalyzed=None):
-    if rb3_library is None:
-        return library, unanalyzed
+def with_game_songs(library, unanalyzed, rb3_library, rb3_unanalyzed):
     mine = set(_ids(rb3_library).dropna().astype(int))
     library = pd.concat([rb3_library, library[~_ids(library).isin(mine)]], ignore_index=True, sort=False)
-    unanalyzed = pd.concat([u for u in (rb3_unanalyzed, unanalyzed) if u is not None], ignore_index=True, sort=False)
+    unanalyzed = pd.concat([rb3_unanalyzed, unanalyzed], ignore_index=True, sort=False)
     return library, unanalyzed
 
 # unanalyzed rows for a (song id, level) that has a rating (from a cache or the reference table)
@@ -74,8 +83,7 @@ def library_view(library, unanalyzed, _game_roots=None, info=None):
     for col in ("charter", "release", "title", "artist"):
         df[col] = df[col].fillna("") if col in df else ""
     _star_cutoffs(df)
-    from_sheet = own["song_path"].fillna("").astype(str).str.startswith(SHEET_PREFIX) if "song_path" in own \
-        else pd.Series(False, index=own.index)
+    from_sheet = is_sheet_row(own)
     info["songs_by_level"] = {lvl: (_songs_at(own[~from_sheet], lvl), _songs_at(table, lvl),
                                     _songs_at(own[from_sheet], lvl))
                               for lvl in set(df["level"].dropna())}
@@ -92,20 +100,17 @@ def _songs_at(rows, level):
     return int(rows.loc[rows["level"] == level, "rb_song_id"].nunique())
 
 
-def _num(df, col):
-    return pd.to_numeric(df[col], errors="coerce") if col in df else pd.Series(np.nan, index=df.index)
-
 # star cutoffs where the library table has the chart's RB3 scoring
 # no score data for the reference table
 def _star_cutoffs(df):
-    base, bonus = _num(df, "rb3_fc_no_sp"), _num(df, "rb3_bonus_max")
+    base, bonus = number_column(df, "rb3_fc_no_sp"), number_column(df, "rb3_bonus_max")
     limits = [scoring_rb3.thresholds(int(b), int(s), expert=lvl == "expert")
               if not (pd.isna(b) or pd.isna(s)) else None
               for b, s, lvl in zip(base, bonus, df["level"])]
     for k, key in enumerate(scoring_rb3.STAR_KEYS, start=1):
         df[f"score_{k}"] = [np.nan if lim is None or lim[key] is None else lim[key] for lim in limits]
     df["score_7"] = np.nan
-    df["base_score"] = _num(df, "rb3_base_score")
+    df["base_score"] = number_column(df, "rb3_base_score")
     df["fc_no_sp"] = base
     df["solo_bonus_max"] = 0
 

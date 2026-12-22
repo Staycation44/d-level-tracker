@@ -19,10 +19,10 @@ import re
 
 from d_level.clonehero import game_ch
 from d_level.errors import SetupError
-from d_level.progress import targets
+from d_level.progress.targets import Target
 from d_level.rb3 import game_rb3
+from d_level.score_model import GOLD
 from d_level.yarg import game_yarg
-from d_level.yarg.scores_yarg import GOLD
 
 UNSET = object()                # for_settings: no profile given, so read the one settings.py names
 
@@ -40,7 +40,9 @@ HOOKS = (
 # hooks only some games have, looked up when used
 OPTIONAL_HOOKS = (
     "title_tag",                # (info, level) -> (text, color) after each tab's title: YARG's engine preset
-    "with_rb3_songs",           # (library, unanalyzed, rb3 library, rb3 unanalyzed): RB3's own song cache first
+    "game_library",             # (settings) -> cache.SongLibrary or None: RB3's own song cache (RB3_SONG_PATHS)
+    "with_game_songs",          # (library, unanalyzed, game library, game unanalyzed): that cache's songs first
+    "solo_bonus",               # (solo max, %, fc) -> the solo bonus in a stored score, left out of stars: CH
     "match_by_name",            # (library view, unanalyzed view, info): sheet runs: YARG scores joined by name
 )
 
@@ -59,6 +61,8 @@ class Game:
                                     # game has no profiles
     profile: str = None             # that profile, once for_settings has read it (None: the one with the most plays)
     gold_expert_only: bool = False  # the game has no Gold below Expert (RB3): Gold★ counts Expert charts
+    song_folders: bool = True       # reads its song folders. False (RB3): any library song with a song id counts
+    caption_counts: bool = False    # its caption hook already says where the songs came from (RB3)
 
     @property
     def command(self):
@@ -71,6 +75,16 @@ class Game:
 
     def star_label(self, value):
         return self.star_names.get(value, f"{value}★")
+
+    # the game's own song cache, None without one
+    def game_library(self, settings):
+        hook = getattr(self.hooks, "game_library", None)
+        return hook(settings) if hook is not None else None
+
+    # the solo bonus in a stored score (0: the game's star cutoffs already cover it)
+    def solo_bonus(self, solo_max, pct, fc):
+        hook = getattr(self.hooks, "solo_bonus", None)
+        return hook(solo_max, pct, fc) if hook is not None else 0
 
     def profiles(self, settings, score_path, paths):
         return self.hooks.profiles(settings, score_path, paths)
@@ -93,12 +107,19 @@ class Game:
         return self.hooks.read_scores(score_path, settings, paths, self.profile)
 
 
+# the star targets, in tab order
+STARS_5, FC = Target("5★", stars=5), Target("FC", fc=True)
+TARGETS_CH = [STARS_5, Target("6★", stars=6), Target("7★", stars=7), FC]
+TARGETS_YARG = [STARS_5, Target("Gold★", stars=GOLD), FC]
+TARGETS_RB3 = [STARS_5, Target("Gold★", stars=GOLD), FC]
+
 CH = Game(key="clonehero", name="Clone Hero", star_values=(7, 6, 5, 4, 3, 2, 1, 0), star_names={},
-          hooks=game_ch, targets=targets.TARGETS_CH, cli="ch")
+          hooks=game_ch, targets=TARGETS_CH, cli="ch")
 YARG = Game(key="yarg", name="YARG", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold★"},
-            hooks=game_yarg, targets=targets.TARGETS_YARG, cli="yarg", profile_setting="YARG_PROFILE")
+            hooks=game_yarg, targets=TARGETS_YARG, cli="yarg", profile_setting="YARG_PROFILE")
 RB3 = Game(key="rb3", name="Rock Band 3", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold★"},
-           hooks=game_rb3, targets=targets.TARGETS_YARG, cli="rb3", gold_expert_only=True)
+           hooks=game_rb3, targets=TARGETS_RB3, cli="rb3", gold_expert_only=True, song_folders=False,
+           caption_counts=True)
 GAMES = {g.cli: g for g in (CH, YARG, RB3)}
 
 for _game in GAMES.values():

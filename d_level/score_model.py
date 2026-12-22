@@ -37,6 +37,9 @@ import zlib
 # lead guitar
 LEAD = 0
 
+# YARG & RB3 Gold
+GOLD = 6
+
 # US date/time
 def us_stamp(t):
     return f"{t.month}/{t.day}/{t.year} {t.strftime('%I').lstrip('0')}:{t:%M %p}"
@@ -131,11 +134,6 @@ class History:
     sessions: tuple = ()        # [(taken, ScoreFile)], one per snapshot, oldest first: no empty start, no repeats
     days: tuple = ()            # YARG: [(the day's last play, ScoreFile)] from scores.db, between the snapshots
     skipped: tuple = ()         # [(snapshot, why)] that couldn't be read
-
-    # every session's scores
-    def files(self, current):
-        files = [sf for _taken, sf in self.sessions]
-        return files + [current] if not files or files[-1] != current else files
 
     # the newest two sessions' scores
     def last_two(self):

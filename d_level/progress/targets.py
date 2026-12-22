@@ -17,17 +17,14 @@ import dataclasses
 
 import pandas as pd
 
-from d_level.clonehero.scoring_ch import solo_bonus_estimate
+from d_level.columns import CALCTIER
 from d_level.levels import LEVELS
 from d_level.progress import join
+from d_level.score_model import GOLD
 from d_level.values import is_missing
-from d_level.yarg.scores_yarg import GOLD
 
 # in Needs: the target needs Star Power the chart doesn't have
 NO_SP = "no SP on chart"
-
-# the tier column's name in tables
-TIER = "CalcTier"
 
 
 # ------------
@@ -41,11 +38,9 @@ def meets(target, rec):
         return False
     return not (target.fc and not rec["fc"])
 
-# how far from the target
+# how far a played chart is from the target
 def gap(target, chart, game):
     rec = chart["current"]
-    if rec is None:
-        return None, "play it"
     total, needs = 0.0, []
     if target.stars is not None and rec["stars"] < target.stars:
         distance, text = star_gap(chart, rec, target.stars, game)
@@ -58,24 +53,24 @@ def gap(target, chart, game):
 
 
 # star threshold compares
-def star_score(chart, rec):
-    return rec["score"] - solo_bonus_estimate(chart.get("solo_bonus_max"), rec["pct"], rec["fc"])
+def star_score(chart, rec, game):
+    return rec["score"] - game.solo_bonus(chart.get("solo_bonus_max"), rec["pct"], rec["fc"])
 
 
 # points to the next star for detail tab
-def next_star_gap(row):
+def next_star_gap(row, game):
     if is_missing(row.get("Stars")) or is_missing(row.get("Score")):
         return None
     nxt = next((v for k in range(int(row["Stars"]) + 1, 8) if not is_missing(v := row.get(f"score_{k}"))), None)
     rec = {"score": int(row["Score"]), "pct": row.get("Pct"), "fc": row.get("FC")}
-    return None if nxt is None else max(int(nxt) - star_score(row, rec), 0)
+    return None if nxt is None else max(int(nxt) - star_score(row, rec, game), 0)
 
 # score gap for stars
 def star_gap(chart, rec, stars, game):
     base, target = chart.get("base"), (chart.get("thresholds") or {}).get(stars)
     if not base or not target or rec["score"] is None:
         return (stars - rec["stars"]) / 7, f"{game.star_label(stars)} (now {game.star_label(rec['stars'])})"
-    need = target - star_score(chart, rec)
+    need = target - star_score(chart, rec, game)
     if need <= 0:
         # set pre v1.1, ch score already over threshold
         return 0.0, f"already earns {game.star_label(stars)}"
@@ -109,12 +104,8 @@ def full_speed_only(c):
 
 # one chart per song, highest level
 def song_charts(by_level):
-    songs = {}
-    for lvl in LEVELS:
-        for c in by_level.get(lvl, ()):
-            songs.setdefault(c["song_path"], []).append(c)
     out = []
-    for charts in songs.values():
+    for charts in join.by_song(by_level).values():
         top = charts[::-1]
         pick = next((c for c in top if join.is_full_speed(c["current"])), None)
         out.append(pick if pick is not None else {**top[0], "current": None})
@@ -133,38 +124,29 @@ def target_charts(target, songs, by_level, game):
 
 SCOPE = "songs"
 
-# what a TargetResult is
-STAR = "star"               # a star target
-PLAYLIST = "playlist"       # Climb, Below expected, dd gains
-
 
 @dataclasses.dataclass
 class TargetResult:
     name: str
-    total: int = None
-    met: int = None
-    remaining: pd.DataFrame = None
+    total: int
+    met: int
+    remaining: pd.DataFrame
+    by_group: pd.DataFrame              # per song CalcTier: Met, Short, Unplayed
     since_last: int = None              # songs meeting the target since the previous snapshot
-    by_group: pd.DataFrame = None       # per song CalcTier: Met, Short, Unplayed
-    sections: list = None
-    lines: list = None
-    kind: str = STAR                    # STAR or PLAYLIST
     newly: list = None                  # charts that newly meet the target
 
 
-REMAINING_COLUMNS = ["Target", "Title", "Artist", "Charter", "Level", TIER, "D", "Now", "Needs", "SongPath"]
+REMAINING_COLUMNS = ["Title", "Artist", "Charter", "Level", "D", CALCTIER, "Now", "Needs"]
 
 
 def now_text(rec, game):
     if rec is None:
         return "unplayed"
     text = f"{game.star_label(rec['stars'])} {rec['pct']}%" + (" FC" if rec["fc"] else "")
-    if rec["speed"] != join.FULL_SPEED:
-        text += f" @{rec['speed']}%"
-    return text
+    return text + join.speed_tag(rec["speed"])
 
 
-# every played chart short of the target, nearest first
+# one target's progress over these charts
 def evaluate(target, charts, game, before=None):
     scoped = [c for c in charts if c["current"] is not None]
     rows, tally, newly = [], {}, []
@@ -184,20 +166,17 @@ def evaluate(target, charts, game, before=None):
         g["Short"] += 1
         distance, needs = gap(target, c, game)
         rows.append({
-            "Target": target.name, "Title": c["title"], "Artist": c["artist"], "Charter": c["charter"],
-            "Level": c["level"].title(), TIER: c["group"], "D": c["D"],
-            "Now": now_text(c["current"], game), "Needs": needs, "SongPath": c["song_path"],
-            "_played": distance is not None, "_dist": distance if distance is not None else 0.0,
+            "Title": c["title"], "Artist": c["artist"], "Charter": c["charter"],
+            "Level": c["level"].title(), "D": c["D"], CALCTIER: c["group"],
+            "Now": now_text(c["current"], game), "Needs": needs, "_dist": distance,
         })
-    remaining = pd.DataFrame(rows, columns=REMAINING_COLUMNS + ["_played", "_dist"])
+    remaining = pd.DataFrame(rows, columns=REMAINING_COLUMNS + ["_dist"])
     if not remaining.empty:
-        remaining = remaining.assign(_d=remaining["D"])
-        remaining = (remaining.sort_values(["_played", "_dist", "_d"], ascending=[False, True, True])
-                     .reset_index(drop=True))
-    by_group = pd.DataFrame([{TIER: g, **counts} for g, counts in
+        remaining = remaining.sort_values(["_dist", "D"]).reset_index(drop=True)
+    by_group = pd.DataFrame([{CALCTIER: g, **counts} for g, counts in
                              sorted(tally.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))])
     if not by_group.empty:
-        by_group = by_group[[TIER, "Met", "Short", "Unplayed"]]
+        by_group = by_group[[CALCTIER, "Met", "Short", "Unplayed"]]
     return TargetResult(name=target.name, total=len(scoped), met=met, remaining=remaining[REMAINING_COLUMNS],
                         by_group=by_group,
                         since_last=None if before is None else len(newly),
@@ -226,6 +205,3 @@ class Target:
     name: str
     stars: int = None
     fc: bool = False
-
-TARGETS_CH = [Target("5★", stars=5), Target("6★", stars=6), Target("7★", stars=7), Target("FC", fc=True)]
-TARGETS_YARG = [Target("5★", stars=5), Target("Gold★", stars=GOLD), Target("FC", fc=True)]

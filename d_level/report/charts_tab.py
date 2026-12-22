@@ -33,7 +33,7 @@ from openpyxl.drawing.xdr import XDRPoint2D, XDRPositiveSize2D
 from openpyxl.styles import Alignment, Border, PatternFill, Side
 from openpyxl.utils.units import cm_to_EMU
 
-from d_level.columns import D_LEVEL
+from d_level.columns import CALCTIER, D_LEVEL
 from d_level.progress.official import tier_position
 from d_level.progress.pp import NAME as PP_NAME
 from d_level.report.detail_tab import ACCURACY_ORDER
@@ -42,7 +42,6 @@ from d_level.report.theme import (
     ALT_FILL,
     AXIS,
     BG,
-    CALCTIER,
     FONT_NAME,
     GRAY,
     GRID,

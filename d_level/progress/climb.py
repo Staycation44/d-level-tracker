@@ -2,16 +2,11 @@
 CLIMB: the songs nearest your D Level, each at the level that fits it (its goal), at every level
 
     beaten          a full-speed result of BEATEN% (90%+) or an FC, at that level or higher
-
     goal            the highest level above the song's highest beaten level whose chart D is within LOW-HIGH x D Level
-
     list            the TOP songs whose goal is nearest D Level (|ln(D / D Level)|), shown easiest first
-    
     fade            past a level's line (official.FADE_LINES) the level keeps its natural share of the list 
                     (its share of the TOP nearest goals before any fade, rounded down) x (1 - ln(D Level / line) / ln(width)),
-    
     fill            if selected songs is < TOP, fill list with unbeaten charts nearest D Level, from EMHX levels that aren't fading
-
     level table     EMHX Completion on Charts tab, % of charts by level
 
 Columns: Title, Artist, Charter, Level, CalcTier (Expert tier), D, Expected, Best
@@ -23,14 +18,15 @@ import pandas as pd
 
 from d_level.columns import D_LEVEL
 from d_level.levels import LEVELS
-from d_level.progress import d_model, join, level_fit, official, targets
+from d_level.progress import d_model, join, official
+from d_level.progress.chart_list import CHART_COLUMNS, ChartList, chart_row, without_level
+from d_level.values import floor_share
 
 NAME = "Climb"
 TOP = 50
 LOW, HIGH = 0.8, 1.1                    # the goal window, x D Level
 BEATEN = 90                             # a full-speed result of 90%+ (or an FC) beats a chart
-TIER = targets.TIER
-COLUMNS = ["Title", "Artist", "Charter", "Level", TIER, "D", "Expected", "Best"]
+COLUMNS = [*CHART_COLUMNS, "Expected", "Best"]
 TABLE_COLUMNS = ["Level", "Songs", "Completed", "Completion"]
 
 
@@ -42,31 +38,12 @@ def fade(level, d_level):
     return max(0.0, 1 - math.log(d_level / line) / math.log(official.FADE_WIDTH[level]))
 
 
-# share rounded down to 0.1%, as the Charts tab's Completion
-def _share(part, whole):
-    return math.floor(part * 1000 / whole + 1e-9) / 1000 if whole else 0.0
-
-
-# each song's charts, lowest level first
-def by_song(by_level):
-    songs = {}
-    for lvl in LEVELS:
-        for c in by_level.get(lvl, ()):
-            songs.setdefault(c["song_path"], []).append(c)
-    return songs
-
-
 def beaten(r):
     return join.is_full_speed(r) and bool(r["fc"] or (r["pct"] or 0) >= BEATEN)
 
 
 def _highest_beaten(charts):
     return max((LEVELS.index(c["level"]) for c in charts if beaten(c["current"])), default=-1)
-
-
-def _has_d(c):
-    d = c["D"]
-    return d is not None and not pd.isna(d) and d > 0
 
 
 # Best: the result at the song's highest level with any result
@@ -77,11 +54,7 @@ def best_text(charts, game):
     c = played[-1]
     r = c["current"]
     result = "FC" if r["fc"] else f"{math.floor(r['pct'] or 0)}%"
-    text = f"{c['level'].title()} {result} {game.star_label(r['stars'])}"
-    speed = r.get("speed")
-    if speed is not None and not pd.isna(speed) and speed != join.FULL_SPEED:
-        text += f" @{int(speed)}%"
-    return text
+    return f"{c['level'].title()} {result} {game.star_label(r['stars'])}{join.speed_tag(r.get('speed'))}"
 
 
 # the goals: (window goals, fill candidates), each [(distance, chart)]
@@ -90,7 +63,7 @@ def goals(songs, d_level):
     window, near = [], []
     for charts in songs.values():
         hi = _highest_beaten(charts)
-        above = [c for c in charts if LEVELS.index(c["level"]) > hi and _has_d(c)]
+        above = [c for c in charts if LEVELS.index(c["level"]) > hi and join.has_d(c)]
         inside = [c for c in above if LOW * d_level <= c["D"] <= HIGH * d_level]
         if inside:
             window.append((abs(math.log(inside[-1]["D"] / d_level)), inside[-1]))
@@ -134,25 +107,23 @@ def level_table(songs):
         above = [[c for c in charts if LEVELS.index(c["level"]) >= i] for charts in here]
         done = sum(any(c["current"] is not None for c in charts) for charts in above)
         rows.append({"Level": lvl.title(), "Songs": len(here), "Completed": done,
-                     "Completion": _share(done, len(here))})
+                     "Completion": floor_share(done, len(here))})
     return pd.DataFrame(rows, columns=TABLE_COLUMNS)
 
 
 # the Climb tab
 def climb(by_level, yd, game, show_d=True):
-    songs = by_song(by_level)
+    songs = join.by_song(by_level)
     d_level = yd.value
     if math.isnan(d_level):
-        return targets.TargetResult(NAME, lines=[level_fit.no_level_line(yd)], kind=targets.PLAYLIST, sections=[])
+        return without_level(NAME, yd)
     window, near = goals(songs, d_level)
     chosen = pick(window, near, d_level)
     rows = []
     for c in sorted(chosen, key=lambda c: c["D"]):
         e = d_model.expected(c["D"], d_level, c.get("notes"))
-        rows.append({"Title": c["title"], "Artist": c["artist"], "Charter": c["charter"], "Level": c["level"].title(),
-                     TIER: c["group"], "D": c["D"], "Expected": d_model.expected_text(e) if e is not None else None,
+        rows.append({**chart_row(c), "Expected": d_model.expected_text(e) if e is not None else None,
                      "Best": best_text(songs[c["song_path"]], game)})
     near_you = f"your {D_LEVEL}" if show_d else "your level"
-    return targets.TargetResult(NAME, lines=[], kind=targets.PLAYLIST,
-                                sections=[(f"{len(rows)} songs nearest {near_you}, easiest first",
-                                           pd.DataFrame(rows, columns=COLUMNS), None)])
+    return ChartList(NAME, [], f"{len(rows)} songs nearest {near_you}, easiest first",
+                     pd.DataFrame(rows, columns=COLUMNS))

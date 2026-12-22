@@ -13,7 +13,6 @@ from openpyxl.utils import get_column_letter
 from d_level.columns import CHARTER, D_LEVEL, MOVED_D_LEVEL
 from d_level.values import is_missing
 
-CALCTIER = 'CalcTier'
 FONT_NAME = 'Segoe UI' if platform.system() == 'Windows' else 'Arial'
 
 # ----------------
@@ -61,7 +60,6 @@ HEADER_FONT = font(color=WHITE, bold=True)
 TITLE_FONT = font(color=ACCENT, bold=True, size=12)
 PAGE_TITLE_FONT = font(color=TEXT, bold=True, size=16)
 NOTE_FONT = font(color=TEXT, italic=True, size=9)
-LINE_FONT = NOTE_FONT
 KPI_FONT = font(color=TEXT, bold=True, size=14)
 WARN_FONT = font(color=WARN, bold=True)
 SESSION_BEST_FONT = font(color=WHITE, bold=True)
@@ -178,11 +176,12 @@ def fit_width(texts, bounds):
     return max(bounds[0], min(bounds[1], round(longest * 1.1) + 3))
 
 
-# titled / banded table + alignment
+# the charter column, wider when it shows sources
 def credit_width(header):
     return 18 if header == CHARTER else 30
 
 
+# titled / banded table + alignment
 def write_table(worksheet, df, row, col, title, note=None, formats=None, align=None, default_align=None, font=None,
                 headers=None):
     formats = formats or {}

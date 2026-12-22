@@ -13,6 +13,7 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
+from d_level.columns import CALCTIER
 from d_level.library import sheets
 from d_level.progress import d_model, official, targets
 from d_level.report.theme import COUNT, D_FORMAT, MUTED, paint_canvas, paint_range, style_header_cell
@@ -54,14 +55,14 @@ def report_frames(j, game, yd):
                           for p, fc, played in zip(detail['Pct'], detail['FC'], detail['Played'])]
     detail = detail.rename(columns={
         'title': 'Title', 'artist': 'Artist', 'charter': 'Charter', 'release': 'Release',
-        'song_tier': 'CalcTier', 'key': 'Key', 'song_path': 'SongPath',
+        'song_tier': CALCTIER, 'key': 'Key', 'song_path': 'SongPath',
     })
     detail['Notes'] = detail.get('note_count')
-    detail['CalcTier'] = [official.song_or_chart_tier(t, d) for t, d in zip(detail['CalcTier'], detail['D'])]
+    detail[CALCTIER] = [official.song_or_chart_tier(t, d) for t, d in zip(detail[CALCTIER], detail['D'])]
     records = detail.to_dict('records')
     top = game.star_values[0]
     detail['To next ★'] = ['max' if not is_missing(row.get('Stars')) and int(row['Stars']) >= top
-                           else targets.next_star_gap(row) for row in records]
+                           else targets.next_star_gap(row, game) for row in records]
     detail['Preset'] = detail['Preset'].map(lambda v: scores_yarg.preset_name(v) if isinstance(v, str) and v else None)
     path, key = detail['SongPath'], detail['Key']
     parts = yd.by_level[j.level]
@@ -113,7 +114,7 @@ COLUMNS = [
     # Title and Artist frozen for readability
     Column('Title', width=34, text=True), Column('Artist', width=22, text=True),
     Column('Charter', width=16, text=True), Column('Release', width=20, text=True),
-    Column('D', number_format=D_FORMAT), Column('CalcTier', number_format='0'),
+    Column('D', number_format=D_FORMAT), Column(CALCTIER, number_format='0'),
     Column('Score', width=12, **SCORE), Column('Speed', number_format='0"%"', games=WITH_SPEED),
     Column('Preset', width=12, games=YARG_ONLY),
     Column('Stars', width=8, games=CH_ONLY), Column('Stars', width=8, number_format=GOLD_STARS, games=WITH_GOLD),

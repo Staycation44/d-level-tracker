@@ -8,12 +8,12 @@ import pathlib
 
 import pandas as pd
 
+from d_level.config import RB3_VARIANTS as VARIANTS
 from d_level.library import sources
 
 REFERENCE = pathlib.Path(__file__).with_name("reference.csv.gz")
 
-RB3DX, VANILLA = "rb3dx", "vanilla"
-VARIANTS = (RB3DX, VANILLA)
+RB3DX, VANILLA = VARIANTS
 GUITAR = "guitar"
 COLUMNS = ["song_id", "title", "artist", "origin", "variant", "instrument", "level", "note_count", "note_count_2x",
            "D", "D_2x", "calc_tier", "duration_s"]

@@ -31,7 +31,7 @@ import time
 
 from d_level import __version__, console, games, report
 from d_level.columns import credit_header
-from d_level.config import PATHS, fretwork_sheets, load_settings, rb3_song_paths
+from d_level.config import PATHS, fretwork_sheets, load_settings
 from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.levels import LEVELS
 from d_level.library import cache, folders, sheets, table
@@ -40,9 +40,8 @@ from d_level.library.fretwork.parsers import pool
 from d_level.progress import join
 from d_level.score_model import us_stamp
 
-# the one library both games share or RB3_SONG_PATHS RB3 cache when set
+# the one library the games share (RB3_SONG_PATHS gets its own)
 LIBRARY = "main"
-RB3_LIBRARY = "rb3"
 
 
 def _elapsed(began):
@@ -55,7 +54,7 @@ def _song_count(entry, current):
 
 # a game's song folders (RB3: none of its own - its songs are any in the library with a song id)
 def _game_roots(game, settings):
-    if game.cli == "rb3":
+    if not game.song_folders:
         return None
     return folders.library_folders(settings).game_roots.get(game.cli)
 
@@ -80,11 +79,11 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, verbose=False, quie
     settings = settings or load_settings()
     say = (lambda *a: None) if quiet else print
     say(f"D Level Tracker {__version__} - {game.name} update")
-    rb3_roots = rb3_song_paths(settings) if game.cli == "rb3" else []
+    game_library = game.game_library(settings)
     try:
         found = folders.library_folders(settings)
     except SetupError:
-        if game.cli != "rb3":
+        if game.song_folders:
             raise
         found = None
     game_roots = None
@@ -95,40 +94,38 @@ def prepare(game, rebuild=False, settings=None, paths=PATHS, verbose=False, quie
         game_roots = _game_roots(game, settings)
         if game_roots == ():
             raise SetupError(f"No {game.name} song folders found ({song_folders.SETTING[game.cli]} in settings.py)")
-    elif not rb3_roots:
+    elif game_library is None:
         say("No song folders: every rating comes from the RB3 reference table")      # RB3 needs no library
 
     # one set of workers for cache build/analysis
     with pool.shared():
         if found is not None:
-            _prepare_library(LIBRARY, found.roots, settings.CACHE_LOCK, "CACHE_LOCK",
+            _prepare_library(cache.SongLibrary(LIBRARY, found.roots, settings.CACHE_LOCK, "CACHE_LOCK"),
                              rebuild, paths, verbose, quiet, lambda: _unreadable_songs(game, LIBRARY, paths, game_roots))
-        if rb3_roots:
-            say(f"Rock Band 3 songs from: {', '.join(rb3_roots)}")
-            _prepare_library(RB3_LIBRARY, rb3_roots, settings.RB3_CACHE_LOCK,
-                             "RB3_CACHE_LOCK", rebuild, paths, verbose, quiet,
-                             lambda: _unreadable_songs(None, RB3_LIBRARY, paths), label="RB3 song cache")
+        if game_library is not None:
+            say(f"{game_library.songs} from: {', '.join(game_library.roots)}")
+            _prepare_library(game_library, rebuild, paths, verbose, quiet,
+                             lambda: _unreadable_songs(None, game_library.name, paths))
 
 
 # one library's song cache and table: rebuild when the folders changed (unless locked) or the cache is missing
 # then re-analyze when the table is out of date, unreadable() counts the songs that couldn't be read
-def _prepare_library(library, roots, locked, setting, rebuild, paths, verbose, quiet, unreadable,
-                     label="song cache"):
+def _prepare_library(lib, rebuild, paths, verbose, quiet, unreadable):
+    library, roots = lib.name, lib.roots
     say = (lambda *a: None) if quiet else print
     built = False
     if rebuild:
         reason, current = "rebuild requested", {"songs": 0}
-    elif locked:
-        reason, current = cache.locked_reason(library, paths, setting), {"songs": 0}
+    elif lib.locked:
+        reason, current = cache.locked_reason(library, paths, lib.lock_setting), {"songs": 0}
     else:
         reason, current = cache.needs_build(library, roots, paths)
     if reason:
         if not any(pathlib.Path(root).is_dir() for root in roots):
-            where = " (RB3_SONG_PATHS in settings.py)" if library == RB3_LIBRARY else ""
-            hint = (f" - or set {setting} = True to use the last cache"
+            hint = (f" - or set {lib.lock_setting} = True to use the last cache"
                     if cache.recorded(library, paths) and paths.cache(library).is_file() else "")
-            raise SetupError(f"None of these song folders exist: {', '.join(str(r) for r in roots)}{where}{hint}")
-        say(f"Building the {label} ({reason}) ...")
+            raise SetupError(f"None of these song folders exist: {', '.join(str(r) for r in roots)}{lib.where}{hint}")
+        say(f"Building the {lib.label} ({reason}) ...")
         began = time.time()
         try:
             entry = cache.build(library, roots, paths, verbose=verbose, quiet=quiet)
@@ -136,18 +133,18 @@ def _prepare_library(library, roots, locked, setting, rebuild, paths, verbose, q
             raise cache.BuildError(f"\n{exc}\n") from exc
         say(f"  {_song_count(entry, current):,} songs cached in {_elapsed(began)}")
         built = True
-    elif locked:
+    elif lib.locked:
         entry = cache.recorded(library, paths)
-        say(f"{label[0].upper()}{label[1:]} locked: {_song_count(entry, current):,} songs, built {_built_on(entry)} "
+        say(f"{lib.title} locked: {_song_count(entry, current):,} songs, built {_built_on(entry)} "
             f"(--rebuild to refresh)")
     else:
-        say(f"{'Library' if library == LIBRARY else 'Rock Band 3 songs'} unchanged "
+        say(f"{lib.songs} unchanged "
             f"({_song_count(cache.recorded(library, paths), current):,} songs)")
 
     # Analyze/Table: library csv
     latest = cache.recorded(library, paths)
     if built or not _analyzed(latest) or table.table_stale(library, paths):
-        say("Analyzing charts ..." if library == LIBRARY else "Analyzing Rock Band 3 charts ...")
+        say(f"Analyzing {lib.charts} ...")
         began = time.time()
         charts = table.run(library, paths=paths)
         unread = unreadable()
@@ -172,20 +169,21 @@ def _sheet_counts(library, level):
 
 
 # FRETWORK_SHEETS: charts merged into the library and unanalyzed tables
-def _with_sheets(game, own, own_missing, settings, rb3_tables, quiet):
+def _with_sheets(game, library_rows, unanalyzed_rows, settings, game_tables, quiet):
     found, skipped = sheets.load(settings)
-    own, own_missing, merged = sheets.merge(game.cli, own, own_missing, found, _game_roots(game, settings),
-                                            rb3_tables[0] if rb3_tables else None)
+    library_rows, unanalyzed_rows, merged = sheets.merge(game.cli, library_rows, unanalyzed_rows, found,
+                                                         _game_roots(game, settings),
+                                                         game_tables[0] if game_tables else None)
     if not quiet:
         print("\n".join(console.sheet_lines(merged, skipped)))
-    return own, own_missing, merged
+    return library_rows, unanalyzed_rows, merged
 
 # the report for one game (and YARG profile): library table + scores -> reports/<game>_report.xlsx
 def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, profile=games.UNSET, quiet=False):
     settings = settings or load_settings()
     game = games.get(game).for_settings(settings, profile)
     library_path = paths.table("library", LIBRARY)
-    if not library_path.exists() and game.cli != "rb3":       # RB3 can rate from its reference table alone
+    if not library_path.exists() and game.song_folders:       # RB3 can rate from its reference table alone
         raise MissingInputError(f"Library table not found at {library_path} - run: {game.command}")
     report_path = paths.reports / game.report_name()
     if score_path:
@@ -193,14 +191,18 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
 
     # scores first for YARG cutoffs
     scores = game.read_scores(score_path, settings, paths)
-    own, own_missing = _read_library(library_path), table.read_unanalyzed(paths.table("unanalyzed", LIBRARY))
-    rb3_tables = _rb3_tables(paths) if game.cli == "rb3" and rb3_song_paths(settings) else None
+    library_rows = _read_library(library_path)
+    unanalyzed_rows = table.read_unanalyzed(paths.table("unanalyzed", LIBRARY))
+    game_library = game.game_library(settings)
+    game_tables = _game_tables(game_library, paths) if game_library is not None else None
     merged = None
     if fretwork_sheets(settings):
-        own, own_missing, merged = _with_sheets(game, own, own_missing, settings, rb3_tables, quiet)
-    if game.cli == "rb3" and rb3_song_paths(settings):
-        own, own_missing = game.hooks.with_rb3_songs(own, own_missing, *(rb3_tables or (None, None)))
-    library, unanalyzed = game.hooks.library_view(own, own_missing, _game_roots(game, settings), scores.info)
+        library_rows, unanalyzed_rows, merged = _with_sheets(game, library_rows, unanalyzed_rows, settings,
+                                                             game_tables, quiet)
+    if game_tables is not None:
+        library_rows, unanalyzed_rows = game.hooks.with_game_songs(library_rows, unanalyzed_rows, *game_tables)
+    library, unanalyzed = game.hooks.library_view(library_rows, unanalyzed_rows, _game_roots(game, settings),
+                                                   scores.info)
     name_matches = []
     match_by_name = getattr(game.hooks, "match_by_name", None)
     if merged is not None and match_by_name is not None:
@@ -214,13 +216,13 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     history = game.hooks.history(scores)
 
     locks = ["Song cache locked (--rebuild to add new songs)" if settings.CACHE_LOCK else None,
-             "RB3 song cache locked (--rebuild to add new songs)"
-             if game.cli == "rb3" and settings.RB3_CACHE_LOCK and rb3_song_paths(settings) else None]
+             f"{game_library.title} locked (--rebuild to add new songs)"
+             if game_library is not None and game_library.locked else None]
     lock_note = "   |   ".join(n for n in locks if n) or None
 
 
     def caption(level):
-        sheet_counts = _sheet_counts(library, level) if merged is not None and game.cli != "rb3" else None
+        sheet_counts = _sheet_counts(library, level) if merged is not None and not game.caption_counts else None
         sheet_counts = sheet_counts if sheet_counts and sheet_counts[0] else None
         return caption_for(game, scores, level, lock_note=lock_note, sheet_counts=sheet_counts)
 
@@ -233,12 +235,12 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
         result = dataclasses.replace(result, notes=tuple(notes))
     return result
 
-# the RB3 cache's library and unanalyzed tables
-def _rb3_tables(paths):
-    path = paths.table("library", RB3_LIBRARY)
+# a game library's library and unanalyzed tables, None before its first build
+def _game_tables(lib, paths):
+    path = paths.table("library", lib.name)
     if not path.exists():
         return None
-    return table.read_library(path), table.read_unanalyzed(paths.table("unanalyzed", RB3_LIBRARY))
+    return table.read_library(path), table.read_unanalyzed(paths.table("unanalyzed", lib.name))
 
 # the library table
 def _read_library(path):
