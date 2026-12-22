@@ -142,6 +142,8 @@ Okaii - for finding the limits of the model with nearly a full library of FCs
 
 Synkoda - for pushing for the pp analog and testing the RB3DX support on console
 
+GibusWearingBrony - For extensively testing the Step Up logic and sharing the idea for the Climb tab
+
 ## 6. License
 
 GPL 3.0 or later, see LICENSE file/github details
