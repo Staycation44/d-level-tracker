@@ -41,10 +41,9 @@ import uuid
 
 from d_level import levels
 from d_level import score_model
+from d_level.config import YARG_BUILDS as BUILDS
 from d_level.library.fretwork.functions.song_folders import yarg_data_root
-
-GOLD = 6
-BUILDS = ("nightly", "release")
+from d_level.score_model import GOLD
 
 # YARG Instrument code 0 = five-fret guitar, the only one reported
 INST_CODE = {0: score_model.LEAD}

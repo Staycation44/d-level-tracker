@@ -28,7 +28,7 @@ import hashlib
 import pathlib
 
 from d_level import score_model
-from d_level.clonehero import scores_ch
+from d_level.clonehero import scores_ch, scoring_ch
 from d_level.errors import LevelError, MissingInputError
 from d_level.library import table
 from d_level.progress import join
@@ -56,6 +56,9 @@ def history(scores):
     return score_model.snapshot_history(scores, taken, parse)
 
 plays_and_seconds, play_scopes = score_model.plays_and_seconds, score_model.play_scopes
+
+# the stored score includes solo bonuses, star cutoffs don't
+solo_bonus = scoring_ch.solo_bonus_estimate
 
 # no build/profile/engine preset for the report's caption, yarg uses this
 def caption(_info, _level):

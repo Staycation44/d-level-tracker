@@ -32,17 +32,15 @@ import warnings
 from d_level import PROJECT_DIR
 from d_level.errors import SetupError
 from d_level.levels import LEVELS
-from d_level.rb3.reference import VARIANTS as RB3_VARIANTS
 from d_level.library.fretwork.functions import song_folders
-from d_level.yarg.scores_yarg import BUILDS
 
 LIBRARY_GAMES = ("both", "ch", "yarg")
-
-# what the report rates you by: D level and dd, D level only, or dd only (dd: progress/pp.py)
-RATINGS = ("both", "d_level", "dd")
-
-# what the lists show beside each chart
+YARG_BUILDS = ("nightly", "release")
+RB3_VARIANTS = ("rb3dx", "vanilla")
 CHART_DISPLAYS = ("charter", "source")
+
+# what the report includes
+RATINGS = ("both", "d_level", "dd")
 
 # settings.py is loaded under this module name
 SETTINGS_MODULE = "d_level_user_settings"
@@ -136,7 +134,7 @@ def _mangled_path(settings):
 
 TEXT_SETTINGS = ("CH_PORTABLE_PATH", "YARG_DATA_PATH", "RB3_SAVE_PATH")
 SWITCHES = ("CACHE_LOCK", "RB3_CACHE_LOCK", "SPEEDUPS")
-ONE_OF = {"LIBRARY_GAMES": LIBRARY_GAMES, "YARG_BUILD": ("auto", *BUILDS), "WORKING_LEVEL": ("auto", *LEVELS),
+ONE_OF = {"LIBRARY_GAMES": LIBRARY_GAMES, "YARG_BUILD": ("auto", *YARG_BUILDS), "WORKING_LEVEL": ("auto", *LEVELS),
           "RATING": RATINGS, "RB3_VARIANT": RB3_VARIANTS, "CHART_DISPLAY": CHART_DISPLAYS}
 
 

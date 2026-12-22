@@ -45,13 +45,11 @@ from d_level.config import PATHS
 from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.library import table
 from d_level.progress import join
+from d_level.values import number_column
 from d_level.yarg import scores_yarg, scoring_yarg
 
 GAME = "yarg"
 
-
-def _num(df, col):
-    return pd.to_numeric(df[col], errors="coerce") if col in df else pd.Series(np.nan, index=df.index)
 
 # read library and unanalyzed tables, copy YARG columns into the view, return both as keyed dfs
 # songs outside YARG's song folders are left out
@@ -62,16 +60,16 @@ def library_view(library, unanalyzed, game_roots=None, info=None):
     if (info or {}).get("build") in scoring_yarg.SCALED_BUILDS and "yarg_sp_presence" in df:
         cutoffs = [scoring_yarg.thresholds(int(b), int(s), scoring_yarg.PRESENCE_SCALE.get(p, 1.0))
                    if not (pd.isna(b) or pd.isna(s)) else None
-                   for b, s, p in zip(_num(df, "yarg_fc_no_sp"), _num(df, "yarg_solo_bonus_max"), df["yarg_sp_presence"])]
+                   for b, s, p in zip(number_column(df, "yarg_fc_no_sp"), number_column(df, "yarg_solo_bonus_max"), df["yarg_sp_presence"])]
         for key in scoring_yarg.STAR_KEYS:
-            df[f"yarg_score_{key}"] = [c[key] if c else old for c, old in zip(cutoffs, _num(df, f"yarg_score_{key}"))]
-    df["note_count"] = _num(df, "yarg_note_count").fillna(_num(df, "note_count"))
-    df["base_score"] = _num(df, "yarg_base_score")
-    stored = {k: _num(df, f"yarg_score_{k}") for k in (1, 2, 3, 4, 5, "gold")}
+            df[f"yarg_score_{key}"] = [c[key] if c else old for c, old in zip(cutoffs, number_column(df, f"yarg_score_{key}"))]
+    df["note_count"] = number_column(df, "yarg_note_count").fillna(number_column(df, "note_count"))
+    df["base_score"] = number_column(df, "yarg_base_score")
+    stored = {k: number_column(df, f"yarg_score_{k}") for k in (1, 2, 3, 4, 5, "gold")}
     for k, scores in scoring_yarg.report_star_scores(stored).items():
         df[f"score_{k}"] = scores
     df["score_7"] = np.nan
-    df["fc_no_sp"] = _num(df, "yarg_fc_no_sp")
+    df["fc_no_sp"] = number_column(df, "yarg_fc_no_sp")
     df["solo_bonus_max"] = 0
     return df, join.keyed(unanalyzed, "sha1", "sha1_alt", as_str=False)
 

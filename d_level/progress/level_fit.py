@@ -121,14 +121,14 @@ def _contributions(table, now):
 
 # spreadsheet d level info
 def report_parts(points, levels, left_out, each=None):
-    tables = [p[3] for p in points]
+    tables = [p.table for p in points]
     fits = walk(tables, each)
     table, now = tables[-1], fits[-1]
     level_now = now['value']
     rows, last = [], None
-    for (taken, *_rest), t, f, lvl in zip(points, tables, fits, levels):
+    for point, t, f, lvl in zip(points, tables, fits, levels):
         v = f['value']
-        rows.append({'Snapshot': taken, 'Level': lvl.title() if len(t) else None, D_LEVEL: v,
+        rows.append({'Snapshot': point.taken, 'Level': lvl.title() if len(t) else None, D_LEVEL: v,
                      'Change': (v - last) if last is not None and not math.isnan(last) else None,
                      'Plays counted': len(t),
                      'Bound': '≥' if at_least(f) and not math.isnan(v) else None})
@@ -136,7 +136,7 @@ def report_parts(points, levels, left_out, each=None):
     trend = pd.DataFrame(rows, columns=TREND_COLUMNS + ['Bound'])
     if not trend['Bound'].notna().any():
         trend = trend.drop(columns='Bound')
-    before_now = [f for p, f in zip(points[:-1], fits[:-1]) if p[2] != plays.DAY]
+    before_now = [f for p, f in zip(points[:-1], fits[:-1]) if p.kind != plays.DAY]
     previous = before_now[-1] if before_now else None
     change = level_now - previous['value'] if previous and not math.isnan(previous['value']) else None
 

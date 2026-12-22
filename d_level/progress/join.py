@@ -20,7 +20,7 @@ import pandas as pd
 from d_level import levels, score_model
 from d_level.library.table import PARSE_FAILED, UNREADABLE
 from d_level.progress import official
-from d_level.values import as_int
+from d_level.values import as_int, is_missing
 
 FULL_SPEED = 100
 
@@ -30,6 +30,22 @@ def is_full_speed(entry):
         return False
     speed = entry.get("speed")
     return speed is not None and not pd.isna(speed) and speed >= FULL_SPEED
+
+
+def speed_tag(speed):
+    return "" if is_missing(speed) or speed == FULL_SPEED else f" @{int(speed)}%"
+
+
+def has_d(chart):
+    return not is_missing(chart["D"]) and chart["D"] > 0
+
+# each song's charts, lowest level first
+def by_song(by_level):
+    songs = {}
+    for lvl in levels.LEVELS:
+        for c in by_level.get(lvl, ()):
+            songs.setdefault(c["song_path"], []).append(c)
+    return songs
 
 
 def _split_keys(value):

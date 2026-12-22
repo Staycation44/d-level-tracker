@@ -6,11 +6,14 @@ Both read these tables and neither needs the other:
     dd adds them up (pp.py)
 """
 
+import typing
+
 import numpy as np
 import pandas as pd
 
 from d_level.levels import LEVELS
 from d_level.progress import d_model, join
+from d_level.values import is_missing
 
 # the plays table's columns
 PLAY_COLUMNS = ['song_path', 'title', 'artist', 'charter', 'key', 'D', 'chart_D', 
@@ -24,25 +27,18 @@ PLAY_COLUMNS = ['song_path', 'title', 'artist', 'charter', 'key', 'D', 'chart_D'
 # why a stored result doesn't count (<100% speed)
 def left_out_text(entry):
     speed = entry.get('speed')
-    result = d_model.result_text(entry['pct'], bool(entry.get('fc')))
-    if speed is not None and not pd.isna(speed) and not join.is_full_speed(entry):
-        return f"{result} @{int(speed)}%"
-    return None
+    if is_missing(speed) or join.is_full_speed(entry):
+        return None
+    return play_text(entry['pct'], bool(entry.get('fc')), speed)
 
-# a counted result as text, with its speed when above 100%
+# a result as text, with its speed when it isn't 100%
 def play_text(pct, fc, speed=None):
-    result = d_model.result_text(pct, fc)
-    if speed is not None and not pd.isna(speed) and speed > join.FULL_SPEED:
-        return f"{result} @{int(speed)}%"
-    return result
+    return d_model.result_text(pct, fc) + join.speed_tag(speed)
 
-def _has_d(chart):
-    d = chart['D']
-    return not (d is None or pd.isna(d) or d <= 0)
 
 # every level's charts with a D score
 def charts_with_d(joins):
-    return {lvl: [c for c in j.charts if _has_d(c)] for lvl, j in joins.items()}
+    return {lvl: [c for c in j.charts if join.has_d(c)] for lvl, j in joins.items()}
 
 
 # one level's counted plays
@@ -100,30 +96,37 @@ def _same_plays(a, b):
 
 SESSION, CURRENT, DAY = 'session', 'current', 'day'
 
+# one point of the score history
+class HistoryPoint(typing.NamedTuple):
+    taken: object                   # when, None for the current scores
+    scores: object                  # the ScoreFile
+    kind: str                       # SESSION, CURRENT or DAY
+    table: pd.DataFrame = None      # its counted plays (plays_all)
+
 # the history's points in time order: snapshots, YARG's days, and the current scores
 def history_points(history, score_file):
-    points = [(when, sf, SESSION) for when, sf in history.sessions]
-    if not points or points[-1][1] != score_file:
-        points.append((None, score_file, CURRENT))
-    points += [(when, sf, DAY) for when, sf in history.days]
-    last = max((p[0] for p in points if p[0] is not None), default=None)
-    points.sort(key=lambda p: (p[0] is None, p[0] or last, p[2] != DAY))   # a snapshot after a day at a tie
+    points = [HistoryPoint(when, sf, SESSION) for when, sf in history.sessions]
+    if not points or points[-1].scores != score_file:
+        points.append(HistoryPoint(None, score_file, CURRENT))
+    points += [HistoryPoint(when, sf, DAY) for when, sf in history.days]
+    last = max((p.taken for p in points if p.taken is not None), default=None)
+    points.sort(key=lambda p: (p.taken is None, p.taken or last, p.kind != DAY))   # a snapshot after a day at a tie
     return points
 
 
-# each history point's plays:
+# history points and included plays, oldest first
 def history_tables(joins, score_file, history):
     charts, points = charts_with_d(joins), []
-    for when, sf, kind in history_points(history, score_file):
-        t = plays_all(charts, sf)
-        if kind == DAY and not points and not len(t):
+    for point in history_points(history, score_file):
+        t = plays_all(charts, point.scores)
+        if point.kind == DAY and not points and not len(t):
             continue
-        if points and _same_plays(t, points[-1][3]):
-            if points[-1][2] == DAY:
+        if points and _same_plays(t, points[-1].table):
+            if points[-1].kind == DAY:
                 points.pop()
-            elif kind == DAY:
+            elif point.kind == DAY:
                 continue
-        points.append((when, sf, kind, t))
+        points.append(point._replace(table=t))
     return points
 
 
@@ -137,5 +140,5 @@ def left_out(joins, history):
 
 # the last two sessions' places in the points
 def last_sessions(points):
-    at = [i for i, p in enumerate(points) if p[2] == SESSION]
+    at = [i for i, p in enumerate(points) if p.kind == SESSION]
     return at[-2:] if len(at) >= 2 else None

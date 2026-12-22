@@ -24,6 +24,7 @@ working/state.json records the cache, and is what decides whether to rebuild:
 """
 
 import contextlib
+import dataclasses
 import datetime
 import hashlib
 import io
@@ -56,6 +57,24 @@ NAMES = {"song.ini", "notes.chart", "notes.mid", "songs.dta", "songs_updates.dta
 EXTS = {".sng", ".mid"}
 SUFFIXES = (".mid.edat",)       # PS3 PKG midis in extracted packs (dta_parser reads them)
 CON_EXTS = {""}                 # unnamed CON packages have no extension: counted by size
+
+
+# one song cache and its library table: the main one, or a game's (RB3_SONG_PATHS)
+@dataclasses.dataclass(frozen=True)
+class SongLibrary:
+    name: str                       # the state.json entry and file names
+    roots: tuple
+    locked: bool
+    lock_setting: str
+    label: str = "song cache"       # what the messages show + its songs and its charts
+    songs: str = "Library"
+    charts: str = "charts"
+    where: str = ""                 # the setting the folders come from, for "folders not found"
+
+    @property
+    def title(self):
+        return self.label[0].upper() + self.label[1:]
+
 
 # song fingerprints, by folder
 _TAKEN = {}

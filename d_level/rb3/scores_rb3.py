@@ -42,12 +42,14 @@ import zlib
 
 import numpy as np
 
+from d_level import score_model
+from d_level.score_model import GOLD
+
 PARTS = ("drums", "bass", "guitar", "vocals", "harmony", "keys", "pro_drums", "pro_guitar", "pro_bass", "pro_keys",
          "band")
 GUITAR = PARTS.index("guitar")
 VOCAL_PARTS = (PARTS.index("vocals"), PARTS.index("harmony"))
 LEVELS = ("easy", "medium", "hard", "expert")
-GOLD = 6
 
 FLAG_FULL_COMBO = 0x04
 
@@ -381,7 +383,6 @@ def read(path):
 
 # save records -> a score_model.ScoreFile of lead guitar
 def score_file(records):
-    from d_level import score_model
     songs = []
     for r in records:
         entries = []

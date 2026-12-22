@@ -13,7 +13,7 @@ pp gains (progress/playlists.py) is a playlist tab, written by target_tabs like 
 
 from openpyxl.utils import get_column_letter
 
-from d_level.columns import CHARTER
+from d_level.columns import CALCTIER, CHARTER
 from d_level.progress import pp
 from d_level.progress.pp import NAME
 from d_level.report.detail_tab import Column
@@ -21,7 +21,6 @@ from d_level.report.session_tab import CHART_WIDTH, with_chart
 from d_level.report.theme import (
     D_FORMAT,
     KPI_FONT,
-    LINE_FONT,
     NOTE_FONT,
     PINK,
     PINK_TINT,
@@ -44,7 +43,7 @@ SHEET = 'Top plays'
 # the data's dd columns -> their names in the report
 SHOWN = {'pp': NAME, 'Weighted pp': f'Weighted {NAME}', 'Moved pp': f'Moved {NAME}'}
 WIDTHS = {'Rank': 7, 'Title': 40, 'Artist': 24, 'Charter': 18, 'Level': 10,
-          'D': 8, 'CalcTier': 10, 'Result': 14, 'pp': 10, 'Weighted pp': 12}
+          'D': 8, CALCTIER: 10, 'Result': 14, 'pp': 10, 'Weighted pp': 12}
 TEXT_COLUMNS = {'Title': 'left', 'Artist': 'left', 'Charter': 'left'}
 FORMATS = {'D': '0.00', SHOWN['pp']: PP_FORMAT, SHOWN['Weighted pp']: PP_FORMAT}
 
@@ -114,7 +113,7 @@ def write_pp(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
     widths = {**WIDTHS, CHARTER: credit_width(credit)}
     paint_canvas(worksheet, {get_column_letter(i): w for i, w in enumerate(widths.values(), start=1)}, 11)
     put_title(worksheet, f"Top plays{suffix}", title_tag)
-    put_label(worksheet, 2, 1, summary_line(r), LINE_FONT)
+    put_label(worksheet, 2, 1, summary_line(r), NOTE_FONT)
     worksheet.row_dimensions[1].height = 22
     worksheet.freeze_panes = 'A2'
     if not r.counted:

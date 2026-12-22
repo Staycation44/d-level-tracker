@@ -8,10 +8,8 @@ import math
 
 import pandas as pd
 
-from d_level.columns import D_LEVEL, MOVED_D_LEVEL
-from d_level.progress import targets
+from d_level.columns import CALCTIER, D_LEVEL, MOVED_D_LEVEL
 from d_level.report.theme import (
-    CALCTIER,
     D_FORMAT,
     KPI_FONT,
     NOTE_FONT,
@@ -74,7 +72,6 @@ def _target_font(rec, _column):
     return SESSION_BEST_FONT if moved is not None and moved == moved and moved > 0 else None
 
 
-# goals: {(song path, level title): target names met this session}
 def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', sections=(), title_tag=None):
     ys = yd.session if yd is not None else None
     moved_rows = ys.rows if ys is not None else None
@@ -122,7 +119,6 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
         row = section(worksheet, row)
 
     # then the targets
-    results = [r for r in results if r.kind == targets.STAR]
     if results:
         table = pd.DataFrame([{'Target': target_label(r), **target_values(r), 'This session': r.since_last}
                               for r in results])[['Target', 'Complete', 'Of', 'Remaining', 'This session']]

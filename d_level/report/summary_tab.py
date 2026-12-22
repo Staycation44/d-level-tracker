@@ -6,29 +6,22 @@ import math
 
 import pandas as pd
 
-from d_level.columns import D_LEVEL
+from d_level.columns import CALCTIER, D_LEVEL
 from d_level.progress import join
 from d_level.progress.official import tier_position
 from d_level.report.detail_tab import ACCURACY_ORDER
 from d_level.report.theme import (
-    CALCTIER,
     COUNT,
     PCT,
     TIER_FORMAT,
     YOUR_D_CHANGE,
     YOUR_D_DECIMALS,
 )
+from d_level.values import floor_share
 
 
 def share(part, whole):
     return part / whole if whole else 0.0
-
-# % for display, rounded down
-def floor_share(part, whole, decimals=1):
-    if not whole:
-        return 0.0
-    step = 10 ** (decimals + 2)
-    return math.floor(part * step / whole + 1e-9) / step
 
 
 def fc_count(completed):
@@ -80,21 +73,21 @@ def your_d_headline(yd):
 # -------
 
 def _by_tier(live):
-    return sorted(live.groupby('CalcTier'), key=lambda kv: kv[0], reverse=True)
+    return sorted(live.groupby(CALCTIER), key=lambda kv: kv[0], reverse=True)
 
 
 def coverage_table(live):
     rows = []
     for tier, group in _by_tier(live):
         played = int(group['Played'].sum())
-        rows.append({'CalcTier': tier, 'Charts': len(group), 'Played': played,
+        rows.append({CALCTIER: tier, 'Charts': len(group), 'Played': played,
                      'Remaining': len(group) - played, 'Played %': share(played, len(group))})
-    return pd.DataFrame(rows, columns=['CalcTier', 'Charts', 'Played', 'Remaining', 'Played %'])
+    return pd.DataFrame(rows, columns=[CALCTIER, 'Charts', 'Played', 'Remaining', 'Played %'])
 
 
 def mix_table(live, column, values, labeler=str):
     def counts(tier, scored):
-        return {'CalcTier': tier, 'Played': len(scored),
+        return {CALCTIER: tier, 'Played': len(scored),
                 **{labeler(value): int((scored[column] == value).sum()) for value in values}}
 
     rows = [counts(tier, group[group['Played']]) for tier, group in _by_tier(live)]

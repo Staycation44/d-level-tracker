@@ -24,12 +24,12 @@ import pandas as pd
 
 from d_level.columns import LEVEL_AT
 from d_level.levels import LEVELS
-from d_level.progress import climb, d_model, join, level_fit, pp, targets
+from d_level.progress import climb, d_model, join, pp, targets
+from d_level.progress.chart_list import CHART_COLUMNS, ChartList, chart_row, without_level
 
 
 # Below expected count
 TOP = 50
-TIER = targets.TIER
 PP_GAIN = f"+{pp.NAME}"
 PP_GAINS = f"{pp.NAME} gains"
 MIN_PP_GAIN = 1.0
@@ -43,22 +43,6 @@ def _play_d(c):
 # a play's fade weight in the fit at this D level
 def _fade_weight(play_d, level):
     return float(d_model.weights(np.array([math.log(play_d)]), math.log(level))[0])
-
-
-def _row(c):
-    return {"Title": c["title"], "Artist": c["artist"], "Charter": c["charter"],
-             "Level": c["level"].title(), TIER: c["group"], "D": c["D"]}
-
-
-def _frame(rows, columns):
-    return pd.DataFrame(rows, columns=columns)
-
-# a playlist tab
-def _playlist(name, yd, lines=(), section=None, table=None):
-    if table is None:
-        lines = [level_fit.no_level_line(yd)]
-    return targets.TargetResult(name, lines=list(lines), kind=targets.PLAYLIST,
-                                sections=[] if table is None else [(section, table, None)])
 
 
 # each result below its Expected %
@@ -92,10 +76,9 @@ def misses_vs_expected(d, notes, pct, fc, speed, level, exact=None):
 # every played chart the fit still weights (any level)
 def below_expected(charts, yd, game):
     level = yd.value
-    columns = ["Title", "Artist", "Charter", "Level", TIER, "D", "Expected", "Now", LEVEL_AT]
     title = "Below expected"
     if math.isnan(level):
-        return _playlist(title, yd)
+        return without_level(title, yd)
     weighted = [(c, _fade_weight(_play_d(c), level)) for c in charts
                 if c["current"] is not None and c["D"] and join.is_full_speed(c["current"])]
     played = [(c, w) for c, w in weighted if w > 0]
@@ -108,13 +91,13 @@ def below_expected(charts, yd, game):
                                  rec.get("pct_exact"))
         if gap is not None and gap > 0:
             e = d_model.expected(play_d, level, c.get("notes"))
-            rows.append({**_row(c), "Expected": d_model.expected_text(e),
+            rows.append({**chart_row(c), "Expected": d_model.expected_text(e),
                          "Now": targets.now_text(rec, game),
                          LEVEL_AT: gains.get((c["level"], c["song_path"])),
                          "_rank": gap * weight})
     rows.sort(key=lambda r: -r["_rank"])
-    table = _frame(rows[:TOP], columns)
-    return _playlist(title, yd, [f"{len(rows):,} of {len(played):,} results near your level are below Expected"],
+    table = pd.DataFrame(rows[:TOP], columns=[*CHART_COLUMNS, "Expected", "Now", LEVEL_AT])
+    return ChartList(title, [f"{len(rows):,} of {len(played):,} results near your level are below Expected"],
                      f"{len(table)} played charts below your Expected %", table)
 
 
@@ -130,9 +113,8 @@ def _max_expected(e):
 # every played chart (any level) where max Expected would add at least MIN_PP_GAIN pp, most first
 def pp_gains(charts, yd, game, points, gains):
     level = yd.value
-    columns = ["Title", "Artist", "Charter", "Level", TIER, "D", "Expected", "Now", PP_GAIN]
     if math.isnan(level):
-        return _playlist(PP_GAINS, yd)
+        return without_level(PP_GAINS, yd)
     rows = []
     for c in charts:
         mine = points.by_level.get(c["level"]) or {}
@@ -153,11 +135,11 @@ def pp_gains(charts, yd, game, points, gains):
         gain = gains.gain(at, now)
         if gain < MIN_PP_GAIN:
             continue
-        rows.append({**_row(c), "Expected": d_model.expected_text(e), "Now": targets.now_text(rec, game),
+        rows.append({**chart_row(c), "Expected": d_model.expected_text(e), "Now": targets.now_text(rec, game),
                      PP_GAIN: gain})
     rows.sort(key=lambda r: -r[PP_GAIN])
-    table = _frame(rows, columns)
-    return _playlist(PP_GAINS, yd, [f"{PP_GAIN}: what the top of the Expected range would add to your {pp.NAME}"],
+    table = pd.DataFrame(rows, columns=[*CHART_COLUMNS, "Expected", "Now", PP_GAIN])
+    return ChartList(PP_GAINS, [f"{PP_GAIN}: what the top of the Expected range would add to your {pp.NAME}"],
                      f"{len(table):,} played charts that would add {MIN_PP_GAIN:.0f}+ {pp.NAME}, most first", table)
 
 

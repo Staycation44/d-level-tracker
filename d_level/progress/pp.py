@@ -39,7 +39,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from d_level.progress import d_model, plays
+from d_level.columns import CALCTIER
+from d_level.progress import d_model, join, plays
 
 NAME = "dd"             # the unit's name in the report
 P = 3.0                 # difficulty exponent (3 from osu's math)
@@ -107,15 +108,13 @@ def total(pp):
     return float((s * weights(len(s))).sum())
 
 
-# result text with YARG's exact %, and the speed above 100%
+# result text with YARG's exact %, and the speed if >100%
 def result_text(pct, fc, exact=None, speed=None):
     if fc or exact is None or pd.isna(exact) or exact >= 100:
         text = d_model.result_text(pct, fc)
     else:
         text = f"{math.floor(float(exact) * 100) / 100:.2f}%"
-    if speed is not None and not pd.isna(speed) and speed > 100:
-        text += f" @{int(speed)}%"
-    return text
+    return text + join.speed_tag(speed)
 
 
 def _results(table):
@@ -124,7 +123,7 @@ def _results(table):
                 table.get('speed', [None] * len(table)))]
 
 
-PLAY_COLUMNS = ['Rank', 'Title', 'Artist', 'Charter', 'Level', 'D', 'CalcTier', 'Result', 'pp', 'Weighted pp']
+PLAY_COLUMNS = ['Rank', 'Title', 'Artist', 'Charter', 'Level', 'D', CALCTIER, 'Result', 'pp', 'Weighted pp']
 
 
 # every counted play, best first, with its weighted pp
@@ -133,7 +132,7 @@ def ranked(table, pp):
         return pd.DataFrame(columns=PLAY_COLUMNS)
     df = pd.DataFrame({'Title': table['title'], 'Artist': table['artist'],
                        'Charter': table['charter'], 'Level': table['level'].str.title(), 'D': table['chart_D'],
-                       'CalcTier': table['tier'], 'Result': _results(table), 'pp': pp}, index=table.index)
+                       CALCTIER: table['tier'], 'Result': _results(table), 'pp': pp}, index=table.index)
     df = df.sort_values('pp', ascending=False, kind='stable')
     df.insert(0, 'Rank', np.arange(1, len(df) + 1))
     df['Weighted pp'] = df['pp'] * weights(len(df))
@@ -245,18 +244,18 @@ def _by_level(table, pp):
 
 # dd for the report
 def report(points, left_out):
-    totals = [total(play_pp(p[3])) for p in points]
-    trend = pd.DataFrame({'Snapshot': [p[0] for p in points], 'pp': totals,
-                          'Plays counted': [len(p[3]) for p in points]})
+    totals = [total(play_pp(p.table)) for p in points]
+    trend = pd.DataFrame({'Snapshot': [p.taken for p in points], 'pp': totals,
+                          'Plays counted': [len(p.table) for p in points]})
     now = totals[-1]
-    earlier = [v for p, v in zip(points[:-1], totals) if p[2] != plays.DAY]
+    earlier = [v for p, v in zip(points[:-1], totals) if p.kind != plays.DAY]
     change = now - earlier[-1] if earlier else None
 
-    table = points[-1][3]
+    table = points[-1].table
     pp = play_pp(table)
     session = None
     if pair := plays.last_sessions(points):
-        before, after = (points[i][3] for i in pair)
+        before, after = (points[i].table for i in pair)
         session = PPSession(total(play_pp(before)), total(play_pp(after)), moved(before, after, left_out))
     return PPReport(value=now, change=change, plays=ranked(table, pp), trend=trend,
                     by_level=_by_level(table, pp) if len(table) else {}, session=session)
