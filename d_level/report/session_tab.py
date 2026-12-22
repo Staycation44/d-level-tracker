@@ -1,7 +1,7 @@
 """
 SESSION TAB: what changed between the two newest snapshots, and what moved D Level
 
-the charts played, movement on D Level or dd, then Target progress (the star targets and Step up's row)
+The charts played, movement on D Level or dd, then Target progress
 """
 
 import math
@@ -18,8 +18,6 @@ from d_level.report.theme import (
     SESSION_BEST_FONT,
     SESSION_QUIET_FONT,
     SIGNED_COUNT,
-    YOUR_D_CHANGE,
-    YOUR_D_DECIMALS,
     YOUR_D_FORMATS,
     fit_width,
     paint_canvas,
@@ -32,47 +30,13 @@ from d_level.report.theme import (
 # Target progress
 # ----------------
 
-# Step up message
-READY_TAG = ': Ready!'
-
-
-def step_up_label(r):
-    return f"{r.name}{READY_TAG}" if r.ready else r.name
-
-
-def ready_font(rec, _column):
-    return SESSION_BEST_FONT if str(rec['Target']).endswith(READY_TAG) else None
-
-
-# Step up's row measures how close you are to the threshold
-STEP_UP_FORMATS = {D_LEVEL: {'Complete': YOUR_D_DECIMALS, 'Of': YOUR_D_DECIMALS,
-                               'Remaining': YOUR_D_DECIMALS, 'This session': YOUR_D_CHANGE}}
-
-
 def target_values(r):
-    if r.unit is not None:
-        remaining = r.left
-    else:
-        remaining = r.left if r.left is not None else (
-            r.total - r.met if r.met is not None and r.total is not None else None)
+    remaining = r.total - r.met if r.met is not None and r.total is not None else None
     return {'Complete': r.met, 'Of': r.total, 'Remaining': remaining}
 
 
-# number formats for the Step up row, over the table's per-column ones
-def format_target_rows(worksheet, g, table, results):
-    columns = list(table.columns)
-    for i, r in enumerate(results):
-        for name, fmt in STEP_UP_FORMATS.get(r.unit, {}).items():
-            if name in columns:
-                worksheet.cell(row=g['first_row'] + i, column=g['col'] + columns.index(name)).number_format = fmt
-
-
 def target_label(r):
-    if r.kind == targets.STAR:
-        return f"{r.name} on all played charts"
-    if r.kind == targets.STEP_UP:
-        return step_up_label(r)
-    return r.name
+    return f"{r.name} on all played songs"
 
 
 # column widths, besides A (Chart) and F (Changes)
@@ -104,12 +68,10 @@ def _session_font(row, _column):
         return None
     return SESSION_BEST_FONT
 
-# Target progress: a target that moved this session, or Step up once ready
-def _target_font(rec, column):
+# Target progress, newly met this session
+def _target_font(rec, _column):
     moved = rec['This session']
-    if moved is not None and moved == moved and moved > 0:
-        return SESSION_BEST_FONT
-    return ready_font(rec, column)
+    return SESSION_BEST_FONT if moved is not None and moved == moved and moved > 0 else None
 
 
 # goals: {(song path, level title): target names met this session}
@@ -160,10 +122,9 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
         row = section(worksheet, row)
 
     # then the targets
-    results = [r for r in results if r.in_summary]
+    results = [r for r in results if r.kind == targets.STAR]
     if results:
         table = pd.DataFrame([{'Target': target_label(r), **target_values(r), 'This session': r.since_last}
                               for r in results])[['Target', 'Complete', 'Of', 'Remaining', 'This session']]
-        g = write_table(worksheet, table, row, 1, 'Target progress',
-                        formats={'This session': SIGNED_COUNT}, default_align='center', font=_target_font)
-        format_target_rows(worksheet, g, table, results)
+        write_table(worksheet, table, row, 1, 'Target progress',
+                    formats={'This session': SIGNED_COUNT}, default_align='center', font=_target_font)

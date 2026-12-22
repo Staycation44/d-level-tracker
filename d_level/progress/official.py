@@ -1,31 +1,21 @@
 """
-OFFICIAL: what the official charts say about difficulty using CalcTier and Step up's thresholds
+OFFICIAL: what the official charts say about difficulty: CalcTier and Climb's fade lines
 
-CalcTier is fretwork's tier of a D, about one tier per 20% more D
+CalcTier is fretwork's uncapped tiering for D scores, about one tier per 20% more D
 
-Step up tab
-A player is told they are ready for the next level when D level hits the assigned threshold
-The threshold is the D of the easiest 10% of the next level's official lead guitar charts:
-    Easy to Medium      3.92 D
-    Medium to Hard      6.01 D
-    Hard to Expert      8.17 D
+Climb's fade lines: thresholds where a level's share of the Climb list fades out
+each line is the D of the easiest 10% of the next level's official lead guitar charts:
+    Easy        3.92 D  (fades out by 4.90)
+    Medium      6.01 D  (fades out by 7.51)
+    Hard        8.17 D  (fades out by 9.40) - hard less different than expert
 """
 
 import math
 
 from d_level.library.fretwork.formulas import fret_formula
-from d_level.progress import d_model
 
-# Step up's list line, and the next-level charts: Expected 98%+
-READY_AT = d_model.AT
-
-
-STEP_UP = {"easy": 3.92, "medium": 6.01, "hard": 8.17}
-
-
-# D level / chart D ratio where Expected is ready_at%
-def ready_ratio(ready_at):
-    return math.exp((math.log2(100 - ready_at) - d_model.ANCHOR) / d_model.SLOPE)
+FADE_LINES = {"easy": 3.92, "medium": 6.01, "hard": 8.17}
+FADE_WIDTH = {"easy": 1.25, "medium": 1.25, "hard": 1.15}
 
 
 # ---------

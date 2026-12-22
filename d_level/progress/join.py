@@ -65,12 +65,10 @@ class Joined:
     completed: pd.DataFrame     # every completed song (analyzed + unanalyzed), one row each
     counts: dict
 
-    # one record per chart
-    # used for Targets, Session, the playlists, and the D level fit
     @functools.cached_property
     def charts(self):
         used = [c for c in CHART_COLUMNS if c in self.live]
-        return [chart_record(row) for row in self.live[used].to_dict("records")]
+        return [{**chart_record(row), "level": self.level} for row in self.live[used].to_dict("records")]
 
 # the live columns a chart record reads
 CHART_COLUMNS = ("song_path", "key", "key_alt", "copy_keys", "title", "artist", "charter", "credit", "D", "note_count",

@@ -1,5 +1,5 @@
 """
-CHARTS: the header strip (title, caption, KPIs) + charts showing library coverage, star mix, accuracy mix, and D Level/dd history
+CHARTS: the header strip (title, caption, KPIs) + charts
 - dark chart frames
 - titles & axes
 - series colors
@@ -12,7 +12,7 @@ other colors and font settings are in theme.py
 import math
 
 import pandas as pd
-from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+from openpyxl.chart import BarChart, LineChart, Reference
 from openpyxl.chart.label import DataLabel, DataLabelList
 from openpyxl.chart.layout import Layout, ManualLayout
 from openpyxl.chart.legend import LegendEntry
@@ -49,7 +49,6 @@ from d_level.report.theme import (
     HEADLINE_GROUPS,
     KPI_FONT,
     LEVEL_COLORS,
-    MUTED,
     NOTE_FONT,
     PINK,
     PLAYED_COLOR,
@@ -78,18 +77,22 @@ def rich_text(color, size=900, bold=False):
     return RichText(p=[Paragraph(pPr=ParagraphProperties(defRPr=props), endParaRPr=props)])
 
 
-def chart_title(text, size=1200, color=TEXT):
-    props = chars(color, size, bold=True)
-    para = Paragraph(pPr=ParagraphProperties(defRPr=props), r=[RegularTextRun(rPr=props, t=text)])
-    return Title(tx=Text(rich=RichText(p=[para])), overlay=False)
+# History title with subtitle data
+def chart_title(text, size=1200, subtitle=None):
+    props = chars(TEXT, size, bold=True)
+    paras = [Paragraph(pPr=ParagraphProperties(defRPr=props), r=[RegularTextRun(rPr=props, t=text)])]
+    if subtitle:
+        small = chars(TEXT, 1000)
+        paras.append(Paragraph(pPr=ParagraphProperties(defRPr=small), r=[RegularTextRun(rPr=small, t=subtitle)]))
+    return Title(tx=Text(rich=RichText(p=paras)), overlay=False)
 
 
 def style_axis(axis, title=None, gridlines=False, number_format=None):
     axis.delete = False
-    axis.txPr = rich_text(MUTED)
+    axis.txPr = rich_text(TEXT)
     axis.spPr = GraphicalProperties(ln=LineProperties(solidFill=AXIS))
     if title:
-        axis.title = chart_title(title, size=900, color=MUTED)
+        axis.title = chart_title(title, size=900)
     if gridlines and axis.majorGridlines is not None:
         axis.majorGridlines.spPr = GraphicalProperties(ln=LineProperties(solidFill=GRID))
     elif not gridlines:
@@ -100,32 +103,31 @@ def style_axis(axis, title=None, gridlines=False, number_format=None):
 
 # Plot area margins inside a chart's frame, in cm
 PLOT_TOP = 1.1
+SUBTITLE_TOP = 0.45
 PLOT_LEFT = 1.7
 PLOT_RIGHT = 0.4
 PLOT_BOTTOM = 1.25
 LEGEND_BOTTOM = 0.75
 
 # fill chart minus margins
-def fill_plot(chart, width, height, right=None):
-    if isinstance(chart, PieChart):
-        left, top, right, bottom = 0.4, PLOT_TOP, 4.0, 0.4
-    else:
-        left, top, right = PLOT_LEFT, PLOT_TOP, PLOT_RIGHT if right is None else right
-        bottom = PLOT_BOTTOM + (LEGEND_BOTTOM if chart.legend is not None else 0.0)
+def fill_plot(chart, width, height, right=None, subtitle=False):
+    left, right = PLOT_LEFT, PLOT_RIGHT if right is None else right
+    top = PLOT_TOP + (SUBTITLE_TOP if subtitle else 0.0)
+    bottom = PLOT_BOTTOM + (LEGEND_BOTTOM if chart.legend is not None else 0.0)
     chart.plot_area.layout = Layout(manualLayout=ManualLayout(
         layoutTarget='inner', xMode='edge', yMode='edge', x=left / width, y=top / height,
         w=max(width - left - right, 1.0) / width, h=max(height - top - bottom, 1.0) / height))
 
 
-def dark_chart(chart, title, width, height):
-    chart.title = chart_title(title)
+def dark_chart(chart, title, width, height, subtitle=None, right=None):
+    chart.title = chart_title(title, subtitle=subtitle)
     chart.width, chart.height = width, height
     chart.graphical_properties = GraphicalProperties(solidFill=BG, ln=LineProperties(solidFill=GRID))
     chart.plot_area.graphicalProperties = GraphicalProperties(solidFill=BG)
     if chart.legend is not None:
         chart.legend.txPr = rich_text(TEXT)
         chart.legend.position = 'b'
-    fill_plot(chart, width, height)
+    fill_plot(chart, width, height, right, bool(subtitle))
     return chart
 
 
@@ -206,7 +208,7 @@ def write_headline(worksheet, page_title, kpis, caption, warning, title_tag=None
 CHART_DATA = 'Chart data'
 
 # formatting bs
-PIE_COL = 10
+COMPLETION_COL = 10
 MIX_COL = 20
 
 # cm grid under the frozen headline strip (rows 1-5)
@@ -234,32 +236,23 @@ def tick_label(when):
     return f"{when:%b} {when.day}\n{when:%H:%M}"
 
 
-# Songs by Stars: only the ratings with a count above 0
-def stars_pie(data, stars, game):
-    colors = dict(zip(list(stars['Stars']), [STAR_COLORS[game.key].get(v, GRAY) for v in game.star_values]
-                      + [UNPLAYED_COLOR]))
-    shown = stars.loc[stars['Songs'] > 0, ['Stars', 'Songs']]
-    g = write_data_table(data, shown, 1, PIE_COL)
-    pie = PieChart()
-    pie.add_data(Reference(data, min_col=PIE_COL + 1, min_row=g['header_row'], max_row=g['last_row']),
-                 titles_from_data=True)
-    pie.set_categories(Reference(data, min_col=PIE_COL, min_row=g['first_row'], max_row=g['last_row']))
-    for idx, label in enumerate(shown['Stars']):
+# EMHX Completion stacked bars
+def completion_bar(data, completion):
+    shown = pd.DataFrame({
+        'Level': [f"{lvl}\n{share:.1%}" for lvl, share in zip(completion['Level'], completion['Completion'])],
+        'Completed': completion['Completed'], 'Remaining': completion['Songs'] - completion['Completed']})
+    g = write_data_table(data, shown, 1, COMPLETION_COL)
+    chart = bar_chart(data, g, 1, 2, 'stacked')
+    color_series(chart, [PLAYED_COLOR, UNPLAYED_COLOR])
+    for idx, lvl in enumerate(completion['Level']):
         point = DataPoint(idx=idx)
-        point.graphicalProperties.solidFill = colors[label]
-        point.graphicalProperties.line.solidFill = BG
-        pie.series[0].dPt.append(point)
-    pie.dataLabels = DataLabelList()
-    pie.dataLabels.showPercent = True
-    pie.dataLabels.showVal = False
-    pie.dataLabels.showCatName = False
-    pie.dataLabels.showSerName = False
-    pie.dataLabels.showLeaderLines = False
-    pie.dataLabels.showLegendKey = False
-    pie.dataLabels.txPr = rich_text(TEXT, 900, bold=True)
-    dark_chart(pie, 'Songs by Stars', HALF_W, HALF_H)
-    pie.legend.position = 'r'
-    return pie
+        point.graphicalProperties.solidFill = LEVEL_COLORS[lvl.lower()]
+        point.graphicalProperties.line.solidFill = LEVEL_COLORS[lvl.lower()]
+        chart.series[0].dPt.append(point)
+    chart.legend = None
+    style_axis(chart.x_axis)
+    style_axis(chart.y_axis, 'Songs', gridlines=True)
+    return dark_chart(chart, 'EMHX Completion', HALF_W, HALF_H)
 
 
 PP_FORMAT = '#,##0'
@@ -350,13 +343,13 @@ def pp_history_chart(data, pp_trend):
 
 # D level over its whole history: each snapshot for CH, each day for YARG
 # pp_trend: dd at the same points, on a second axis (for RATING = "both")
-def history_chart(data, trend, pp_trend=None):
+# level: the report's level, which colors the line
+def history_chart(data, trend, pp_trend=None, level=None):
     n = len(trend)
     values = [None if v is None or v != v else float(v) for v in trend[D_LEVEL]]
     levels = [str(v).lower() if isinstance(v, str) and v else '' for v in
               (trend['Level'] if 'Level' in trend else [None] * n)]
     shown = [lvl for lvl in LEVEL_COLORS if lvl in levels]
-    working = next((lvl for lvl in reversed(levels) if lvl in LEVEL_COLORS), None)
     pp_at = _pp_by_point(pp_trend) if pp_trend is not None and len(pp_trend) else None
     pp_col = 3 + len(shown)
     for col, head in enumerate(['Scores at', D_LEVEL] + [lvl.title() for lvl in shown], start=1):
@@ -375,7 +368,7 @@ def history_chart(data, trend, pp_trend=None):
             data.cell(row=i, column=pp_col, value=pp_values[-1]).number_format = PP_FORMAT
 
     line = LineChart()
-    line_color = LEVEL_COLORS[working] if working else YOUR_D_COLOR
+    line_color = LEVEL_COLORS.get(level, YOUR_D_COLOR)
     series = _add_line(line, data, 2, n, line_color, size=0 if shown else 6)
     line.set_categories(Reference(data, min_col=1, min_row=2, max_row=n + 1))
     if shown:
@@ -393,10 +386,10 @@ def history_chart(data, trend, pp_trend=None):
     style_axis(line.x_axis)
     style_axis(line.y_axis, D_LEVEL, gridlines=True, number_format='0.00')
     _set_bounds(line.y_axis, bounds)
-    title = 'D Level History'
+    title, facts = 'D Level History', []
     tier = None if last is None else tier_position(values[last])
     if tier is not None:
-        title += f' (D {values[last]:.3f}, {CALCTIER} {tier:.2f})'
+        facts += [f'D {values[last]:.3f}', f'{CALCTIER} {tier:.2f}']
     if pp_at is not None:
         pp_line = LineChart()
         _label_last(_add_line(pp_line, data, pp_col, n, PINK), pp_last, PINK, pp_position)
@@ -405,18 +398,17 @@ def history_chart(data, trend, pp_trend=None):
         style_axis(pp_line.y_axis, PP_NAME, number_format=PP_FORMAT)
         _set_bounds(pp_line.y_axis, pp_bounds)
         line += pp_line
-        title = title.replace('D Level History', f'D Level & {PP_NAME} History')
+        title = f'D Level & {PP_NAME} History'
         if pp_last is not None:
-            shown = f'{pp_values[pp_last]:,.0f} {PP_NAME}'
-            title = title[:-1] + f' | {shown})' if title.endswith(')') else title + f' ({shown})'
-    chart = dark_chart(line, title, FULL_W, FULL_H)
-    if pp_at is not None:                       # room on the right for the pp axis
-        fill_plot(chart, FULL_W, FULL_H, right=PLOT_LEFT)
-    return chart
+            facts.append(f'{pp_values[pp_last]:,.0f} {PP_NAME}')
+    subtitle = '  |  '.join(facts) or None
+    right = PLOT_LEFT if pp_at is not None else None
+    return dark_chart(line, title, FULL_W, FULL_H, subtitle, right)
 
 
 # trend: D level/dd over time
-def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warning, pp_trend=None, title_tag=None):
+def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warning, pp_trend=None, title_tag=None,
+               level=None):
     star_colors = [STAR_COLORS[game.key].get(v, GRAY) for v in game.star_values]
     charts = spreadsheet.create_sheet('Charts')
     data = spreadsheet.create_sheet(CHART_DATA)
@@ -425,7 +417,7 @@ def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warn
     for r, height in STRIP_HEIGHTS.items():
         charts.row_dimensions[r].height = height
 
-    # Chart data: D level history (column A on), stars (PIE_COL), then the mixes and coverage side by side (MIX_COL on)
+    # Chart data: D level history, EMHX Completion, the mixes and coverage
     blocks, col = {}, MIX_COL
     for key in ('star_mix', 'accuracy_mix', 'coverage'):
         blocks[key] = write_data_table(data, tables[key], 1, col)
@@ -434,18 +426,18 @@ def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warn
     # D Level/dd history
     row = TOP
     if trend is not None and len(trend):
-        place_chart(charts, history_chart(data, trend, pp_trend), LEFT, row, FULL_W, FULL_H)
+        place_chart(charts, history_chart(data, trend, pp_trend, level), LEFT, row, FULL_W, FULL_H)
         row += FULL_H + GAP
     elif pp_trend is not None and len(pp_trend):
         place_chart(charts, pp_history_chart(data, pp_trend), LEFT, row, FULL_W, FULL_H)
         row += FULL_H + GAP
 
-    # coverage by CalcTier, songs by stars
+    # coverage by CalcTier, EMHX Completion
     half = (HALF_W, HALF_H)
     coverage = tier_bar(data, blocks['coverage'], 2, 3, 'stacked', [PLAYED_COLOR, UNPLAYED_COLOR],
                         'Coverage by CalcTier', 'Charts', size=half)
     place_chart(charts, coverage, LEFT, row, HALF_W, HALF_H)
-    place_chart(charts, stars_pie(data, tables['stars'], game), RIGHT, row, HALF_W, HALF_H)
+    place_chart(charts, completion_bar(data, tables['completion']), RIGHT, row, HALF_W, HALF_H)
     row += HALF_H + GAP
 
     # the star and accuracy mixes by CalcTier

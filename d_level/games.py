@@ -50,14 +50,15 @@ class Game:
     key: str                        # 'clonehero', 'yarg', or 'rb3'
     name: str
     star_values: tuple              # every star rating, top first (the rows of the star tables)
-    star_names: dict                # ratings shown by name rather than "n★": YARG's 6 is Gold
+    star_names: dict                # YARG & RB3 6 = Gold★
 
     hooks: object                   # what's particular to this game's report: game_ch, game_yarg or game_rb3 (HOOKS)
-    targets: list                   # the star targets at Expert (targets.py)
+    targets: list                   # the star targets, at every level (targets.py)
     cli: str = None                 # 'ch', 'yarg', or 'rb3': the update's command, report file and library_folders game
     profile_setting: str = None     # the setting naming the player profile to report (YARG_PROFILE); None: the
                                     # game has no profiles
     profile: str = None             # that profile, once for_settings has read it (None: the one with the most plays)
+    gold_expert_only: bool = False  # the game has no Gold below Expert (RB3): Gold★ counts Expert charts
 
     @property
     def command(self):
@@ -94,10 +95,10 @@ class Game:
 
 CH = Game(key="clonehero", name="Clone Hero", star_values=(7, 6, 5, 4, 3, 2, 1, 0), star_names={},
           hooks=game_ch, targets=targets.TARGETS_CH, cli="ch")
-YARG = Game(key="yarg", name="YARG", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold"},
+YARG = Game(key="yarg", name="YARG", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold★"},
             hooks=game_yarg, targets=targets.TARGETS_YARG, cli="yarg", profile_setting="YARG_PROFILE")
-RB3 = Game(key="rb3", name="Rock Band 3", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold"},
-           hooks=game_rb3, targets=targets.TARGETS_YARG, cli="rb3")
+RB3 = Game(key="rb3", name="Rock Band 3", star_values=(GOLD, 5, 4, 3, 2, 1, 0), star_names={GOLD: "Gold★"},
+           hooks=game_rb3, targets=targets.TARGETS_YARG, cli="rb3", gold_expert_only=True)
 GAMES = {g.cli: g for g in (CH, YARG, RB3)}
 
 for _game in GAMES.values():

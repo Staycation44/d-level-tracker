@@ -78,10 +78,6 @@ def your_d_headline(yd):
 # -------
 # Tables
 # -------
-def star_table(completed, songs, game):
-    rows = [(game.star_label(value), int((completed['Stars'] == value).sum())) for value in game.star_values]
-    return pd.DataFrame(rows + [('Unplayed', songs - len(completed))], columns=['Stars', 'Songs'])
-
 
 def _by_tier(live):
     return sorted(live.groupby('CalcTier'), key=lambda kv: kv[0], reverse=True)
@@ -108,7 +104,6 @@ def mix_table(live, column, values, labeler=str):
 def summary_tables(j, live, game):
     return {
         'coverage': coverage_table(live),
-        'stars': star_table(j.completed, j.counts['songs'], game),
         'star_mix': mix_table(live, 'Stars', game.star_values, game.star_label),
         'accuracy_mix': mix_table(live, 'Accuracy', ACCURACY_ORDER),
     }

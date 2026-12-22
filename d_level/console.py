@@ -1,5 +1,5 @@
 """
-CONSOLE: what an update prints about its report - the summary line, Step up, the session, notes and the -v detail
+CONSOLE: what an update prints about its report - the summary line, the session, notes and the -v detail
 
 update.py runs the steps and prints their progress lines, the report's result lines are written here
 """
@@ -10,12 +10,10 @@ from d_level.columns import D_LEVEL
 from d_level.config import rb3_song_paths
 from d_level.levels import LEVELS
 from d_level.library import sheets
-from d_level.progress import official, pp
-
-READY_AT = official.READY_AT
+from d_level.progress import pp
 
 
-# the summary line, then Step up and the session when there is one
+# the summary line, then session
 def summary_lines(result):
     songs_, done = result.songs, result.completed
     parts = [f"{done:,} of {songs_:,} completed ({done / songs_:.1%})" if songs_ else "no songs with this part",
@@ -30,9 +28,6 @@ def summary_lines(result):
         change = f" ({points.change:+,.1f})" if points.change else ""
         parts.append(f"{points.value:,.0f} {pp.NAME}{change}")
     lines = ["  " + " | ".join(parts)]
-    up = yd.step_up
-    if up:
-        lines.append("  " + step_up_line(up, yd, show_d))
     sess = result.progress.session
     if not sess.note:
         moved = [_counted(n, *SESSION_WORDS[k]) for k, n in sorted(sess.counts.items(), key=_session_order)
@@ -40,21 +35,6 @@ def summary_lines(result):
         if moved:
             lines.append("  This session: " + ", ".join(moved))
     return lines
-
-
-# Step up before Expert: ready, or how far along (no % in dd mode or without a D Level)
-def step_up_line(up, yd, show_d=True):
-    nxt = up.level.title()
-    if up.ready:
-        if up.all_fc:
-            return f"Ready for {nxt}! Every result is an FC" + (
-                f" (covers at least {up.covers:,} {nxt} charts at {READY_AT}%+)" if up.covers else "")
-        return f"Ready for {nxt}! {'Your D Level covers' if show_d else 'You cover'} {up.covers:,} {nxt} charts at " \
-               f"{READY_AT}%+"
-    measured = yd.value if math.isnan(up.basis) else up.basis
-    if not show_d or math.isnan(measured):
-        return f"Not ready for {nxt} yet"
-    return f"Not ready for {nxt} yet: {min(math.floor(100 * measured / up.threshold), 99)}% of the way"
 
 
 # the session's counts, in this order, as (singular, plural)

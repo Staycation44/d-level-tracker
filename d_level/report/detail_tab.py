@@ -85,6 +85,10 @@ def report_frames(j, game, yd):
 CH_ONLY, YARG_ONLY, RB3_ONLY = frozenset({'clonehero'}), frozenset({'yarg'}), frozenset({'rb3'})
 BOTH = CH_ONLY | YARG_ONLY | RB3_ONLY
 WITH_SPEED = CH_ONLY | YARG_ONLY
+WITH_GOLD = YARG_ONLY | RB3_ONLY
+
+# YARG's and RB3's 6 stars show as Gold★
+GOLD_STARS = '[=6]"Gold★";General'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -112,7 +116,8 @@ COLUMNS = [
     Column('D', number_format=D_FORMAT), Column('CalcTier', number_format='0'),
     Column('Score', width=12, **SCORE), Column('Speed', number_format='0"%"', games=WITH_SPEED),
     Column('Preset', width=12, games=YARG_ONLY),
-    Column('Stars', width=8), Column('To next ★', shown='To next', **SCORE),
+    Column('Stars', width=8, games=CH_ONLY), Column('Stars', width=8, number_format=GOLD_STARS, games=WITH_GOLD),
+    Column('To next ★', shown='To next', **SCORE),
     Column('Pct', shown='%', width=7, number_format='0"%"'),
     Column('Pct exact', shown='% exact', width=9, number_format='0.00"%"', games=YARG_ONLY),
     Column('FC'), Column('Plays', **SCORE),
