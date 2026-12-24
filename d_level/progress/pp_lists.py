@@ -23,6 +23,7 @@ from d_level.progress.chart_list import CHART_COLUMNS, ChartList, chart_row, pla
 GAINS = f"{pp.NAME} gains"
 STRETCH = f"{pp.NAME} stretch"
 PP_GAIN = f"+{pp.NAME}"
+EXPLAINER = f"{PP_GAIN}: what the top of the Expected range would add to your {pp.NAME}"
 STYLES = {PP_GAIN: (10, "+#,##0.00;-#,##0.00;0.00")}
 
 # dd gains count, so a low MIN_DD_GAIN never lists the whole library
@@ -95,8 +96,7 @@ def gains(charts, yd, game, gain, least):
     table = pd.DataFrame(rows[:TOP_GAINS], columns=[*CHART_COLUMNS, "Expected", "Now", PP_GAIN])
     count = f"Top {TOP_GAINS} of {len(rows):,}" if len(rows) > TOP_GAINS else f"{len(rows)}"
     amount = f"{least:g}+ " if least else ""
-    return ChartList(GAINS, [f"{PP_GAIN}: what the top of the Expected range would add to your {pp.NAME}"],
-                     f"{count} played charts that would add {amount}{pp.NAME}, most first", table, styles=STYLES, dd=True)
+    return ChartList(GAINS, [EXPLAINER], f"{count} played charts that would add {amount}{pp.NAME}, most first", table, styles=STYLES, dd=True)
 
 
 # unplayed songs you'd likely beat that would add at least MIN_DD_GAIN, each at its best level, most first
@@ -122,4 +122,4 @@ def stretch(by_level, yd, gain, least):
     rows.sort(key=lambda r: -r[PP_GAIN])
     table = pd.DataFrame(rows[:TOP_STRETCH], columns=[*CHART_COLUMNS, "Expected", PP_GAIN])
     count = f"Top {TOP_STRETCH} of {len(rows):,}" if len(rows) > TOP_STRETCH else f"{len(rows)}"
-    return ChartList(STRETCH, [], f"{count} unplayed songs by {PP_GAIN}", table, styles=STYLES, dd=True)
+    return ChartList(STRETCH, [EXPLAINER], f"{count} unplayed songs by {PP_GAIN}", table, styles=STYLES, dd=True)
