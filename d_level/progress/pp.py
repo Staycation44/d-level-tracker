@@ -60,7 +60,7 @@ TOP_ROWS = 100          # best plays listed on the pp tab
 def miss_y(pct, fc, notes, exact=None):
     pct = np.asarray(pct, dtype=float)
     fc = np.asarray(fc, dtype=bool)
-    one = d_model._one_note(notes)
+    one = d_model.one_note(notes)
     ex = np.full(len(pct), np.nan) if exact is None else np.asarray(exact, dtype=float)
     has_exact = np.isfinite(ex)
     fc_y = np.maximum(np.minimum(one, 0.0), d_model.FC_FLOOR)

@@ -84,7 +84,7 @@ def report_frames(j, game, yd):
 # -------------
 
 CH_ONLY, YARG_ONLY, RB3_ONLY = frozenset({'clonehero'}), frozenset({'yarg'}), frozenset({'rb3'})
-BOTH = CH_ONLY | YARG_ONLY | RB3_ONLY
+ALL_GAMES = CH_ONLY | YARG_ONLY | RB3_ONLY
 WITH_SPEED = CH_ONLY | YARG_ONLY
 WITH_GOLD = YARG_ONLY | RB3_ONLY
 
@@ -99,8 +99,8 @@ class Column:
     width: float = 10
     number_format: str = None
     hidden: bool = False
-    text: bool = False          # left-aligned, the rest (numeric) are centered
-    games: frozenset = BOTH
+    text: bool = False               # left-aligned, the rest (numeric) are centered
+    games: frozenset = ALL_GAMES
 
     @property
     def header(self):

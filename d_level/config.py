@@ -24,6 +24,7 @@ Rock Band 3 rates from that library, its reference table, and its own song cache
 
 import dataclasses
 import importlib.util
+import math
 import pathlib
 import sys
 import traceback
@@ -103,6 +104,7 @@ class Settings:
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
     CACHE_LOCK: bool = False                # True: reuse the song cache without checking the song folders
     RATING: str = "both"                    # "both", "d_level" or "dd" for the report
+    MIN_DD_GAIN: float = 1.0                # dd gains and dd stretch: the least dd a chart must add to be listed
     RB3_SAVE_PATH: str = None               # the RB3 save: RPCS3 / PS3 SAVE.DAT, or an Xbox 360 band3/save.dat
     RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
     RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache
@@ -168,6 +170,9 @@ def _check(settings):
     keep = settings.YARG_KEEP
     if keep is not None and (isinstance(keep, bool) or not isinstance(keep, int) or keep < 0):
         raise _must("YARG_KEEP", "a whole number (0 or None keeps every backup)", keep)
+    least = settings.MIN_DD_GAIN
+    if isinstance(least, bool) or not isinstance(least, (int, float)) or not math.isfinite(least) or least < 0:
+        raise _must("MIN_DD_GAIN", "a number, 0 or higher", least)
     if rb3_song_paths(settings) is None:
         raise _must("RB3_SONG_PATHS", "None, a folder in quotes, or a list of folders", settings.RB3_SONG_PATHS)
     if fretwork_sheets(settings) is None:

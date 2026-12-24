@@ -2,13 +2,12 @@
 TARGET TABS: one tab per star target and per list
 
     star target     progress by CalcTier as a chart and table, then every song still short of it (nearest first)
-    list            Climb, Below expected, dd gains: lines, then the table
+    list            Climb, Below expected, dd gains, dd stretch: lines, then the table
 """
 
 from openpyxl.utils import get_column_letter
 
-from d_level.columns import CALCTIER, CHARTER, LEVEL_AT
-from d_level.progress.playlists import LIST_FORMATS, PP_GAIN
+from d_level.columns import CALCTIER, CHARTER
 from d_level.progress.targets import REMAINING_COLUMNS, SCOPE
 from d_level.report.charts_tab import place_chart, tier_bar
 from d_level.report.theme import (
@@ -46,8 +45,9 @@ def sheet_name(name, taken):
     return candidate
 
 
-LIST_WIDTHS = {**TARGET_WIDTHS, 'Expected': 12, LEVEL_AT: 17, PP_GAIN: 10}
-BEST_WIDTH = (16, 26)       # Climb's Best column range
+LIST_WIDTHS = {**TARGET_WIDTHS, 'Expected': 12}
+
+BEST_WIDTH = (16, 26)       
 
 GROUP_NAMES = {'Met': 'Complete', 'Short': 'Incomplete'}
 
@@ -61,7 +61,8 @@ def _is_d(name):
 # a list tab
 def write_list_tab(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
     df = r.table
-    widths = {**LIST_WIDTHS, CHARTER: credit_width(credit), 'Now': now_width(df)}
+    widths = {**LIST_WIDTHS, CHARTER: credit_width(credit), 'Now': now_width(df),
+              **{name: width for name, (width, _format) in r.styles.items()}}
     if df is not None and 'Best' in df:
         widths['Best'] = fit_width(df['Best'], BEST_WIDTH)
     columns = ['Title'] if df is None else df.columns
@@ -79,7 +80,8 @@ def write_list_tab(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
         put_label(worksheet, row + 1, 1, 'None right now', NOTE_FONT)
         return
     g = write_table(worksheet, df, row, 1, r.title,
-                    formats={**{k: '0.00' for k in df if _is_d(k)}, **{k: v for k, v in LIST_FORMATS.items() if k in df}},
+                    formats={**{k: '0.00' for k in df if _is_d(k)},
+                             **{name: fmt for name, (_width, fmt) in r.styles.items()}},
                     align=TEXT_COLUMNS, default_align='center', headers={CHARTER: credit})
     worksheet.auto_filter.ref = f"A{g['header_row']}:{get_column_letter(g['last_col'])}{g['last_row']}"
 

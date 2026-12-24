@@ -100,6 +100,9 @@ RB3_CACHE_LOCK = False
 #   "dd"       dd only
 RATING = "both"
 
+# Minimum dd gain required to show up on playlists (0 for any addition)
+MIN_DD_GAIN = 1.0
+
 # What the report uses to differentiate between versions of charts:
 # "charter" OR "source"
 CHART_DISPLAY = "charter"

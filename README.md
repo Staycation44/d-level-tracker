@@ -78,8 +78,8 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 | Session | What changed in the most recent snapshot, plays that moved D Level and/or dd, and target progress|
 | Targets | **CH: 5★, 6★, 7★, FC or YARG / RB3: 5★, Gold★, FC**: Progress by CalcTier and the 50 closest songs remaining, using estimated scoring to sort |
 | Climb | The 50 songs nearest your D Level (0.8-1.1x), easiest first, with your best result if you've played it previously. Easy, Medium, and Hard fade out of the list as your D Level increases. |
-| Playlists | **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd gains:** Played charts where a good run (the top of your Expected range) would add to your dd |
-| Top plays | Your top 100 plays and what each adds to your dd |
+| Playlists | **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd gains:** Played charts where a good run (the top end of Expected) would add dd, **dd stretch:** Top 50 unplayed songs that would add the most dd. |
+| Top plays | Your top 100 plays bt dd|
 | EMHX Detail | One tab per active level containing the complete library, song rows sorted by D, with each play's current **D impact** and **dd** |
 
 ## 4. Settings
@@ -95,6 +95,7 @@ Nothing is required on standard CH/YARG installs, just run the updates. If you w
 | `RB3_SAVE_PATH` | Your Rock Band 3 save (required for the RB3 report) |
 | `RB3_SONG_PATHS` | Optional: Rock Band 3 library file path(s) outside your Clone Hero / YARG folders, with their own song cache |
 | `RATING` | What the report rates you by: `"both"` (default), `"d_level"`, or `"dd"` |
+| `MIN_DD_GAIN` | The least dd a chart must add to be listed in dd gains and dd stretch: `1.0` (default), lower for longer lists, `0` for anything that adds dd |
 | `CHART_DISPLAY` | What the lists, Top plays and Session show beside each chart: `"charter"` (default) or `"source"` (the game or setlist it's from, or Custom). Detail tabs always show both |
 | `SPEEDUPS` | `True` (default) counts results above 100% speed, `False` leaves them out. YARG falls back to your best 100% speed play, a sped up Clone Hero result shows as unplayed. No effect on Rock Band 3, its saves don't store song speed |
 
