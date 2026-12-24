@@ -29,7 +29,7 @@ So your top 40 or so plays make up about 90% of your total. The best results on 
 
 ## How to gain dd
 
-dd only moves when a play lands near the top of your list. A result that's just "as expected" usually lands far down and adds very little. The **dd gains** tab lists the charts where a realistic good run adds to your total (high end of expected). **dd stretch** does the same for songs you haven't played: hard charts you'd still likely get 90%+ on. `MIN_DD_GAIN` in `settings.py` sets how much a chart has to add to be listed.
+dd only moves when a play lands near the top of your list. A result that's just "as expected" usually lands far down and adds very little. The **dd gains** tab lists the charts where a realistic good run adds to your total (high end of expected). `MIN_DD_GAIN` in `settings.py` sets how much a chart has to add to be listed.
 
 ## How it compares to osu!
 

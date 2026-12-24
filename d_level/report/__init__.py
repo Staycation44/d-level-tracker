@@ -11,7 +11,7 @@ Tabs in this order:
     Charts          Summary header, D level & dd over time, coverage, EMHX Completion, star and accuracy mix     summary_tab.py, charts_tab.py
     Session         what changed between the two newest snapshots, and what moved D level & pp                   session_tab.py
     Targets         every level: CH: 5★ 6★ 7★ FC  / YARG, RB3: 5★, Gold★, FC                                  target_tabs.py
-    Playlists       Climb, Below expected, dd gains, dd stretch (every level)                                    target_tabs.py
+    Playlists       Climb, Below expected, dd gains (every EMHX)                                                target_tabs.py
     Top plays       the pp total and the top 100 plays                                                           pp_tab.py
     EMHX Detail     every chart at that level joined to its score, hardest D first                               detail_tab.py
 

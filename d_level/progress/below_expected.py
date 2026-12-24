@@ -14,7 +14,7 @@ from d_level.columns import LEVEL_AT
 from d_level.progress import d_model, join, targets
 from d_level.progress.chart_list import CHART_COLUMNS, ChartList, chart_row, play_d, without_level
 
-NAME = "Below expected"
+NAME = "Below Expected"
 TOP = 50
 STYLES = {LEVEL_AT: (17, "+0.000;-0.000;0.000")}
 

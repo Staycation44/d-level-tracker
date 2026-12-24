@@ -104,7 +104,7 @@ class Settings:
     DETAIL_LEVELS: object = "auto"          # "auto", a level, or a list of levels
     CACHE_LOCK: bool = False                # True: reuse the song cache without checking the song folders
     RATING: str = "both"                    # "both", "d_level" or "dd" for the report
-    MIN_DD_GAIN: float = 1.0                # dd gains and dd stretch: the least dd a chart must add to be listed
+    MIN_DD_GAIN: float = 1.0                # dd gains: the least dd a chart must add to be listed
     RB3_SAVE_PATH: str = None               # the RB3 save: RPCS3 / PS3 SAVE.DAT, or an Xbox 360 band3/save.dat
     RB3_VARIANT: str = "rb3dx"              # "rb3dx" or "vanilla": the charts the reference table rates
     RB3_SONG_PATHS: object = None           # None, or a folder / list of folders of RB3 songs for separate cache

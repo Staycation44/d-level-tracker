@@ -1,5 +1,5 @@
 """
-CHART LIST: what Climb, Below expected, dd gains and dd stretch hand the report: a name, the lines under it, and one table
+CHART LIST: what Climb, Below expected and dd gains hand the report: a name, the lines under it, and one table
 """
 
 import dataclasses
@@ -23,6 +23,9 @@ class ChartList:
 
 # the columns every list starts with
 CHART_COLUMNS = ["Title", "Artist", "Charter", "Level", CALCTIER, "D"]
+
+# Now, for a chart with no full-speed play
+UNPLAYED = "Unplayed"
 
 
 def chart_row(c):
