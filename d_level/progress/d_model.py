@@ -99,7 +99,7 @@ def effective_d(d, speed=None):
     return float(d) * (min(float(speed), SPEED_CAP) / 100) ** SPEED_EXP
 
 
-def _one_note(notes):
+def one_note(notes):
     notes = np.asarray(notes, dtype=float)
     notes = np.where(np.isfinite(notes) & (notes > 0), notes, NOTES_DEFAULT)
     return np.log2(100.0 / notes)
@@ -108,7 +108,7 @@ def _one_note(notes):
 def bounds(pct, fc, notes, exact=None):
     pct = np.asarray(pct, dtype=float)
     fc = np.asarray(fc, dtype=bool)
-    one = _one_note(notes)
+    one = one_note(notes)
     ex = np.full(len(pct), np.nan) if exact is None else np.asarray(exact, dtype=float)
     missed = 100.0 - ex
     has_exact = np.isfinite(ex)
@@ -264,7 +264,7 @@ def expected(d, level, notes=None):
     if level is None or d is None or pd.isna(level) or pd.isna(d) or level <= 0 or d <= 0:
         return None
     y = ANCHOR + SLOPE * math.log(float(d) / float(level))
-    one = float(_one_note([notes if notes is not None else np.nan])[0])
+    one = float(one_note([notes if notes is not None else np.nan])[0])
     pct, fc = _result_at(y, one)
     low, low_fc = _result_at(y + BAND_WIDTH, one)          # more misses: the worse end
     high, high_fc = _result_at(y - BAND_WIDTH, one)        # fewer misses: the better end

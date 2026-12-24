@@ -229,7 +229,8 @@ def report_run(game, score_path=None, paths=PATHS, settings=None, level=None, pr
     result = report.build_report(library, unanalyzed, scores.score_file, level or settings.WORKING_LEVEL, report_path,
                                  caption, warning=scores.warning, history=history, game=game, info=scores.info,
                                  detail_levels=settings.DETAIL_LEVELS, quiet=quiet, rating=settings.RATING,
-                                 credit=credit_header(settings.CHART_DISPLAY, game.cli))
+                                 credit=credit_header(settings.CHART_DISPLAY, game.cli),
+                                 min_gain=settings.MIN_DD_GAIN)
     if merged is not None:
         notes = console.sheet_detail_lines(merged) + console.name_match_detail_lines(name_matches)
         result = dataclasses.replace(result, notes=tuple(notes))

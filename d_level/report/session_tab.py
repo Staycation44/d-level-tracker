@@ -54,9 +54,8 @@ def with_chart(df):
     return out.drop(columns=['Title', 'Artist', 'Charter'])
 
 # chart names for column widths
-def chart_names(*frames):
-    return [chart_name(t, a, c) for df in frames if df is not None and len(df)
-            for t, a, c in zip(df['Title'], df['Artist'], df['Charter'])]
+def chart_names(df):
+    return [chart_name(t, a, c) for t, a, c in zip(df['Title'], df['Artist'], df['Charter'])]
 
 # formatting results
 def _session_font(row, _column):
@@ -72,10 +71,36 @@ def _target_font(rec, _column):
     return SESSION_BEST_FONT if moved is not None and moved == moved and moved > 0 else None
 
 
-def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', sections=(), title_tag=None):
-    ys = yd.session if yd is not None else None
-    moved_rows = ys.rows if ys is not None else None
-    paint_canvas(worksheet, {**SESSION_WIDTHS, 'A': fit_width(chart_names(sess.rows, moved_rows), CHART_WIDTH),
+# makes the Chart column fit a section's charts
+def widen_charts(worksheet, charts):
+    column_a = worksheet.column_dimensions['A']
+    column_a.width = max(column_a.width or 0, fit_width(charts, CHART_WIDTH))
+
+
+# D Level before -> after and the plays that moved it
+def d_level_section(yd):
+    def write(worksheet, row):
+        ys = yd.session
+        if ys is None or math.isnan(ys.after):
+            return row
+        before, after = ys.before, ys.after
+        at_least = "≥ " if ys.floor else ""          # an all-FC record, D level is a floor
+        text = (f"{D_LEVEL} {at_least}{after:.3f}" if math.isnan(before) else
+                f"{D_LEVEL} {before:.3f} -> {at_least}{after:.3f}  ({after - before:+.3f})")
+        put_label(worksheet, row, 1, text, KPI_FONT)
+        if ys.rows.empty:
+            put_label(worksheet, row + 1, 1, 'No results changed this session', NOTE_FONT)
+            return row + 4
+        moved = with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', MOVED_D_LEVEL]]
+        widen_charts(worksheet, moved['Chart'])
+        g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {D_LEVEL}', formats=YOUR_D_FORMATS,
+                        align={'Chart': 'left'}, default_align='center')
+        return g['bottom'] + 3
+    return write
+
+
+def write_session(worksheet, sess, results=(), goals=None, suffix='', sections=(), title_tag=None):
+    paint_canvas(worksheet, {**SESSION_WIDTHS, 'A': fit_width(chart_names(sess.rows), CHART_WIDTH),
                              'F': fit_width(sess.rows['Changes'], CHANGES_WIDTH)}, 11)
     put_title(worksheet, f'Session{suffix}', title_tag)
     if sess.note:
@@ -98,23 +123,7 @@ def write_session(worksheet, sess, yd=None, results=(), goals=None, suffix='', s
         put_label(worksheet, row, 1, 'Nothing changed at any level', NOTE_FONT)
         row += 3
 
-    # D Level + the plays that moved it
-    if ys is not None and not math.isnan(ys.after):
-        before, after = ys.before, ys.after
-        at_least = "≥ " if ys.floor else ""          # an all-FC record, D level is a floor
-        text = (f"{D_LEVEL} {at_least}{after:.3f}" if math.isnan(before) else
-                f"{D_LEVEL} {before:.3f} -> {at_least}{after:.3f}  ({after - before:+.3f})")
-        put_label(worksheet, row, 1, text, KPI_FONT)
-        if ys.rows.empty:
-            put_label(worksheet, row + 1, 1, 'No results changed this session', NOTE_FONT)
-            row += 4
-        else:
-            moved = with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', MOVED_D_LEVEL]]
-            g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {D_LEVEL}', formats=YOUR_D_FORMATS,
-                            align={'Chart': 'left'}, default_align='center')
-            row = g['bottom'] + 3
-
-    # dd + plays that moved it
+    # what moved D Level and dd
     for section in sections:
         row = section(worksheet, row)
 

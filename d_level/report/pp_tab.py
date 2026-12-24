@@ -7,8 +7,7 @@ PP TAB: everything used to build out dd for the report, kept modular
     session_section     the Session tab's pp before -> after and the plays that moved it (session_tab.write_session)
     DETAIL_COLUMNS      the Detail tabs' pp column (detail_tab.frame_for / write_detail), filled by with_detail
 
-report/__init__.py wires these in when RATING is "both" or "dd" in settings.py; with "d_level" none of this runs
-pp gains (progress/playlists.py) is a playlist tab, written by target_tabs like the others
+report/__init__.py includes these when RATING is "both" or "dd" in settings.py
 """
 
 from openpyxl.utils import get_column_letter
@@ -17,7 +16,7 @@ from d_level.columns import CALCTIER, CHARTER
 from d_level.progress import pp
 from d_level.progress.pp import NAME
 from d_level.report.detail_tab import Column
-from d_level.report.session_tab import CHART_WIDTH, with_chart
+from d_level.report.session_tab import widen_charts, with_chart
 from d_level.report.theme import (
     D_FORMAT,
     KPI_FONT,
@@ -25,7 +24,6 @@ from d_level.report.theme import (
     PINK,
     PINK_TINT,
     credit_width,
-    fit_width,
     paint_canvas,
     put_label,
     put_title,
@@ -38,7 +36,7 @@ HEADLINE_COLORS = (PINK_TINT, PINK)
 PP_FORMAT = '#,##0.0'
 TOTAL_FORMAT = '#,##0'
 CHANGE_FORMAT = '+#,##0.0;-#,##0.0;0.0'
-SHEET = 'Top plays'
+SHEET = 'Top Plays'
 
 # the data's dd columns -> their names in the report
 SHOWN = {'pp': NAME, 'Weighted pp': f'Weighted {NAME}', 'Moved pp': f'Moved {NAME}'}
@@ -75,8 +73,7 @@ def session_section(r):
             put_label(worksheet, row + 1, 1, 'No counted results changed this session', NOTE_FONT)
             return row + 4
         moved = with_chart(ps.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'pp', 'Moved pp']].rename(columns=SHOWN)
-        column_a = worksheet.column_dimensions['A']
-        column_a.width = max(column_a.width or 0, fit_width(moved['Chart'], CHART_WIDTH))
+        widen_charts(worksheet, moved['Chart'])
         g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {NAME}', formats=SESSION_FORMATS,
                         align={'Chart': 'left'}, default_align='center')
         return g['bottom'] + 3

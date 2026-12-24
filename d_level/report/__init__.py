@@ -11,7 +11,7 @@ Tabs in this order:
     Charts          Summary header, D level & dd over time, coverage, EMHX Completion, star and accuracy mix     summary_tab.py, charts_tab.py
     Session         what changed between the two newest snapshots, and what moved D level & pp                   session_tab.py
     Targets         every level: CH: 5★ 6★ 7★ FC  / YARG, RB3: 5★, Gold★, FC                                  target_tabs.py
-    Playlists       Climb, Below expected, dd gains (every level)                                                target_tabs.py
+    Playlists       Climb, Below expected, dd gains (every EMHX)                                                target_tabs.py
     Top plays       the pp total and the top 100 plays                                                           pp_tab.py
     EMHX Detail     every chart at that level joined to its score, hardest D first                               detail_tab.py
 
@@ -119,7 +119,7 @@ STEPS = ("joining scores", "D Level history", "targets and session", "detail tab
 
 # the whole shebang (all the data)
 def compute_report(library, unanalyzed, score_file, level="auto", caption="", warning="", history=None, game=games.CH,
-                   info=None, detail_levels="auto", steps=bars.SILENT, rating="both", credit=CHARTER):
+                   info=None, detail_levels="auto", steps=bars.SILENT, rating="both", credit=CHARTER, min_gain=1.0):
     history = history or score_model.History()
     joins = {lvl: join.join_scope(library, unanalyzed, score_file, lvl) for lvl in LEVELS}
     steps.next()
@@ -138,7 +138,7 @@ def compute_report(library, unanalyzed, score_file, level="auto", caption="", wa
     by_level = {lvl: targets.charts_for(joins[lvl], score_file) for lvl in LEVELS}
     pair = history.last_two()
     results, newly = targets.evaluate_all(game, by_level, pair[0] if pair else None)
-    lists = playlists.all_lists(by_level, yd, game, rating, dd)
+    lists = playlists.all_lists(by_level, yd, game, rating, dd, min_gain)
     progress = Progress(results, lists, session.latest([joins[lvl] for lvl in LEVELS], history, game),
                         {key: ", ".join(names) for key, names in newly.items()})
     steps.next()
@@ -211,16 +211,17 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
         # every tab's title line names the game (yarg adds the engine tag)
         suffix, tag = game.title_suffix, data.title_tag
         tab_colors = {}
-        for results, write, color in ((progress.targets, target_tabs.write_target_tab, GOLD),
-                                      (progress.lists, target_tabs.write_list_tab, TEAL)):
-            for r in results:
-                name = target_tabs.sheet_name(r.name, spreadsheet.sheetnames)
-                write(spreadsheet.create_sheet(name), r, suffix, tag, data.credit)
-                tab_colors[name] = pp_tab.COLOR if r.name == playlists.PP_GAINS else color
+        tabs = [(r, target_tabs.write_target_tab, GOLD) for r in progress.targets] \
+            + [(r, target_tabs.write_list_tab, pp_tab.COLOR if r.dd else TEAL) for r in progress.lists]
+        for r, write, color in tabs:
+            name = target_tabs.sheet_name(r.name, spreadsheet.sheetnames)
+            write(spreadsheet.create_sheet(name), r, suffix, tag, data.credit)
+            tab_colors[name] = color
         with_pp, show_d = data.pp is not None, data.show_d
-        session_tab.write_session(spreadsheet.create_sheet('Session'), progress.session,
-                                  data.your_d if show_d else None, progress.targets, progress.goal_moves, suffix,
-                                  sections=[pp_tab.session_section(data.pp)] if with_pp else (), title_tag=tag)
+        sections = ([session_tab.d_level_section(data.your_d)] if show_d else []) \
+            + ([pp_tab.session_section(data.pp)] if with_pp else [])
+        session_tab.write_session(spreadsheet.create_sheet('Session'), progress.session, progress.targets,
+                                  progress.goal_moves, suffix, sections, tag)
         if with_pp:
             pp_tab.write_pp(spreadsheet.create_sheet(pp_tab.SHEET), data.pp, suffix, tag, data.credit)
         kpis = (summary_tab.headline(data.joined.completed, data.joined.counts, data.passed)
@@ -249,11 +250,12 @@ def _write_tabs(data, out_path, details, extra=(), drop=()):
 
 # write the spreadsheet for the working/set level
 def build_report(library, unanalyzed, score_file, level, out_path, caption, warning="", history=None,
-                 game=games.CH, info=None, detail_levels="auto", quiet=False, rating="both", credit=CHARTER):
+                 game=games.CH, info=None, detail_levels="auto", quiet=False, rating="both", credit=CHARTER,
+                 min_gain=1.0):
     steps = bars.Steps(STEPS, quiet)
     try:
         data = compute_report(library, unanalyzed, score_file, level, caption, warning, history, game, info,
-                              detail_levels, steps, rating, credit)
+                              detail_levels, steps, rating, credit, min_gain)
         write_spreadsheet(data, out_path)
         steps.next()
     finally:

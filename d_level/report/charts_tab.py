@@ -204,7 +204,7 @@ def write_headline(worksheet, page_title, kpis, caption, warning, title_tag=None
 
 
 # hidden sheet for chart values
-CHART_DATA = 'Chart data'
+CHART_DATA = 'Chart Data'
 
 # formatting bs
 COMPLETION_COL = 10
@@ -412,7 +412,7 @@ def add_charts(spreadsheet, trend, game, page_title, tables, kpis, caption, warn
     charts = spreadsheet.create_sheet('Charts')
     data = spreadsheet.create_sheet(CHART_DATA)
     data.sheet_state = 'hidden'
-    write_headline(charts, page_title.replace('progress', 'charts'), kpis, caption, warning, title_tag)
+    write_headline(charts, page_title.replace('progress', 'Charts'), kpis, caption, warning, title_tag)
     for r, height in STRIP_HEIGHTS.items():
         charts.row_dimensions[r].height = height
 

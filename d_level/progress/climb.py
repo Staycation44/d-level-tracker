@@ -42,7 +42,7 @@ def beaten(r):
     return join.is_full_speed(r) and bool(r["fc"] or (r["pct"] or 0) >= BEATEN)
 
 
-def _highest_beaten(charts):
+def highest_beaten(charts):
     return max((LEVELS.index(c["level"]) for c in charts if beaten(c["current"])), default=-1)
 
 
@@ -62,7 +62,7 @@ def goals(songs, d_level):
     faded = {lvl: fade(lvl, d_level) for lvl in LEVELS}
     window, near = [], []
     for charts in songs.values():
-        hi = _highest_beaten(charts)
+        hi = highest_beaten(charts)
         above = [c for c in charts if LEVELS.index(c["level"]) > hi and join.has_d(c)]
         inside = [c for c in above if LOW * d_level <= c["D"] <= HIGH * d_level]
         if inside:
@@ -118,12 +118,12 @@ def climb(by_level, yd, game, show_d=True):
     if math.isnan(d_level):
         return without_level(NAME, yd)
     window, near = goals(songs, d_level)
-    chosen = pick(window, near, d_level)
+    chosen = sorted(pick(window, near, d_level), key=lambda c: c["D"])
     rows = []
-    for c in sorted(chosen, key=lambda c: c["D"]):
+    for c in chosen:
         e = d_model.expected(c["D"], d_level, c.get("notes"))
         rows.append({**chart_row(c), "Expected": d_model.expected_text(e) if e is not None else None,
                      "Best": best_text(songs[c["song_path"]], game)})
     near_you = f"your {D_LEVEL}" if show_d else "your level"
     return ChartList(NAME, [], f"{len(rows)} songs nearest {near_you}, easiest first",
-                     pd.DataFrame(rows, columns=COLUMNS))
+                     pd.DataFrame(rows, columns=COLUMNS), chosen)
