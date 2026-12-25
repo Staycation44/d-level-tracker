@@ -16,26 +16,13 @@ import dataclasses
 import pandas as pd
 
 from d_level import score_model
-from d_level.progress import join, targets
+from d_level.progress import join, results
 from d_level.levels import LEVELS
 
 # most notable first
 KINDS = ["New FC", "Accuracy up", "Stars up", "Score up", "New completion", "New pass", "No new best"]
 COLUMNS = ["Title", "Artist", "Charter", "Level", "Tier", "D", "Before", "After", "Changes", "SongPath"]
 
-
-# improved results
-def better_in(before, after):
-    out = []
-    if after["fc"] and not before["fc"]:
-        out.append("New FC")
-    if after["stars"] > before["stars"]:
-        out.append("Stars up")
-    if after["pct"] > before["pct"]:
-        out.append("Accuracy up")
-    if after["score"] is not None and after["score"] > (before["score"] or 0):
-        out.append("Score up")
-    return out
 
 @dataclasses.dataclass
 class Session:
@@ -50,9 +37,9 @@ def changes(before, after):
     if before is None:
         return ["New completion"]
     out = []
-    if not join.is_full_speed(before) and join.is_full_speed(after):
+    if not results.is_full_speed(before) and results.is_full_speed(after):
         out.append("New pass")
-    out += better_in(before, after)
+    out += results.better_in(before, after)
     if not out and after["plays"] > before["plays"]:
         out.append("No new best")
     return sorted(out, key=KINDS.index)
@@ -74,7 +61,7 @@ def compare(joined, before_file, after_file, game, scopes=None):
     for c in joined.charts:
         b_entry, b_key = join.result(b_scores, c)
         a_entry, a_key = join.result(a_scores, c)
-        before, after = targets.rec(b_entry), targets.rec(a_entry)
+        before, after = results.rec(b_entry), results.rec(a_entry)
         found = changes(before, after)
         if found == ["No new best"] and other_parts(scopes, a_key or b_key, level):
             continue
@@ -83,7 +70,7 @@ def compare(joined, before_file, after_file, game, scopes=None):
         rows.append({
             "Title": c["title"], "Artist": c["artist"], "Charter": c["charter"], "Level": level.title(),
             "Tier": c["group"], "D": c["D"],
-            "Before": targets.now_text(before, game), "After": targets.now_text(after, game),
+            "Before": results.now_text(before, game), "After": results.now_text(after, game),
             "Changes": ", ".join(found), "SongPath": c["song_path"],
             "_order": KINDS.index(found[0]), "_level": LEVELS.index(level) if level in LEVELS else -1,
         })

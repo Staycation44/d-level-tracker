@@ -9,7 +9,7 @@ settings.WORKING_LEVEL / --level override the level the report covers, D Level h
 import itertools
 
 from d_level.levels import LEVELS, level_above
-from d_level.progress import join, session
+from d_level.progress import join, results
 
 # plays a level needs at one point to color it
 MIN_ACTIVE = 3
@@ -21,11 +21,11 @@ DOWN_RATIO = 5
 
 
 def improved(before, after):
-    if not join.is_full_speed(after):
+    if not results.is_full_speed(after):
         return False
-    if not join.is_full_speed(before):
+    if not results.is_full_speed(before):
         return True
-    return bool(session.better_in(before, after))
+    return bool(results.better_in(before, after))
 
 
 def active_results(before_file, after_file, level):
@@ -35,7 +35,7 @@ def active_results(before_file, after_file, level):
 
 
 def full_speed_completed(score_file, level):
-    return sum(join.is_full_speed(e) for e in join.scope_scores(score_file, level).values())
+    return sum(results.is_full_speed(e) for e in join.scope_scores(score_file, level).values())
 
 # for fresh starts / limited plays
 def starting_level(score_file):

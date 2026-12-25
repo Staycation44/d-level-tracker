@@ -1,5 +1,7 @@
 """
-CHART LIST: what Climb, Below expected and dd gains hand the report: a name, the lines under it, and one table
+CHART LIST: what Climb, Below Expected and dd Gains hand off for the report
+
+a name, the lines under it, and one table
 """
 
 import dataclasses
@@ -16,9 +18,10 @@ class ChartList:
     lines: list
     title: str = None               # the table's title
     table: pd.DataFrame = None      # None without a D Level to build it from
-    charts: list = None             # the table's charts, row for row (Climb, for its +dd)
-    styles: dict = dataclasses.field(default_factory=dict)      # its own columns: {name: (width, number format)}
-    dd: bool = False                # a dd tab (colored like Top plays)
+    dd: bool = False                # a dd tab
+
+    styles: dict = dataclasses.field(default_factory=dict)     
+
 
 
 # the columns every list starts with

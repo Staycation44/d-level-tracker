@@ -22,19 +22,6 @@ from d_level.library.table import PARSE_FAILED, UNREADABLE
 from d_level.progress import official
 from d_level.values import as_int, is_missing
 
-FULL_SPEED = 100
-
-# 100% speed or faster counts
-def is_full_speed(entry):
-    if entry is None:
-        return False
-    speed = entry.get("speed")
-    return speed is not None and not pd.isna(speed) and speed >= FULL_SPEED
-
-
-def speed_tag(speed):
-    return "" if is_missing(speed) or speed == FULL_SPEED else f" @{int(speed)}%"
-
 
 def has_d(chart):
     return not is_missing(chart["D"]) and chart["D"] > 0
@@ -47,20 +34,6 @@ def by_song(by_level):
             songs.setdefault(c["song_path"], []).append(c)
     return songs
 
-
-def _split_keys(value):
-    return value.split() if isinstance(value, str) else []
-
-# library csv checksums into game view keys
-def keyed(table, key, alt, as_str=True):
-    df = table.copy()
-    for col in (key, alt):
-        if col not in df:
-            df[col] = ""
-    df["key"] = df[key].fillna("").astype(str) if as_str else df[key].fillna("")
-    df["key_alt"] = df[alt].fillna("").astype(str) if as_str else df[alt].fillna("")
-    df["copy_keys"] = [_split_keys(v) for v in df["copy_keys"]] if "copy_keys" in df else [[] for _ in range(len(df))]
-    return df
 
 # CHART_DISPLAY: source or charter
 def with_credit(library, display="charter"):

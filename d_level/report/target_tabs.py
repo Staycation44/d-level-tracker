@@ -2,7 +2,7 @@
 TARGET TABS: one tab per star target and per list
 
     star target     progress by CalcTier as a chart and table, then every song still short of it (nearest first)
-    list            Climb, Below expected, dd gains: lines, then the table
+    list            Climb, Below Expected, dd Gains: lines, then the table
 """
 
 from openpyxl.utils import get_column_letter
@@ -10,7 +10,7 @@ from openpyxl.utils import get_column_letter
 from d_level.columns import CALCTIER, CHARTER
 from d_level.progress.chart_list import UNPLAYED
 from d_level.progress.targets import REMAINING_COLUMNS, SCOPE
-from d_level.report.charts_tab import place_chart, tier_bar
+from d_level.report.graph_helpers import place_graph, tier_bar
 from d_level.report.theme import (
     D_FORMAT,
     GROUP_COLORS,
@@ -110,7 +110,7 @@ def write_target_tab(worksheet, r, suffix='', title_tag=None, credit=CHARTER):
     chart = tier_bar(worksheet, g, 1, len(by_group.columns) - 1, 'stacked', colors, f"{r.name} by {CALCTIER}",
                      SCOPE.capitalize())
     table_cm = sum(worksheet.column_dimensions[get_column_letter(c)].width for c in range(1, g['last_col'] + 1)) * 0.2
-    place_chart(worksheet, chart, table_cm + 1.0, 1.6, 17.0, 9.0)
+    place_graph(worksheet, chart, table_cm + 1.0, 1.6, 17.0, 9.0)
 
     start = max(g['bottom'] + 3, 24)
     if remaining.empty:

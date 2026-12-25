@@ -31,7 +31,6 @@ from d_level import score_model
 from d_level.clonehero import scores_ch, scoring_ch
 from d_level.errors import LevelError, MissingInputError
 from d_level.library import table
-from d_level.progress import join
 from d_level.score_model import Snapshot, us_stamp
 
 GAME = "ch"
@@ -42,13 +41,13 @@ GAME = "ch"
 def library_view(library, unanalyzed, game_roots=None, _info=None):
     library = table.rows_for_game(library, GAME, game_roots)
     unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots)
-    df = join.keyed(library, "md5", "md5_alt", as_str=False)
+    df = table.keyed(library, "md5", "md5_alt", as_str=False)
     df["base_score"] = df.get("clonehero_base_score")
     for k in (3, 4, 5, 6, 7):
         df[f"score_{k}"] = df.get(f"clonehero_score_{k}")
     for col in ("fc_no_sp", "solo_bonus_max"):
         df[col] = df.get(f"clonehero_{col}")
-    return df, join.keyed(unanalyzed, "md5", "md5_alt", as_str=False)
+    return df, table.keyed(unanalyzed, "md5", "md5_alt", as_str=False)
 
 
 # the score history: by snapshot for CH/RB3, YARG reads from DB splits on days

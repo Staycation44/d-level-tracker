@@ -26,8 +26,7 @@ from d_level import score_model
 from d_level.config import rb3_song_paths
 from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.library.cache import SongLibrary
-from d_level.library.table import is_sheet_row
-from d_level.progress import join
+from d_level.library.table import is_sheet_row, keyed
 from d_level.rb3 import reference, scores_rb3, scoring_rb3
 from d_level.score_model import Snapshot, us_stamp
 from d_level.values import number_column
@@ -79,7 +78,7 @@ def library_view(library, unanalyzed, _game_roots=None, info=None):
     table = table[~table["rb_song_id"].isin(set(own["rb_song_id"].dropna().astype(int)))]
     df = pd.concat([own, table], ignore_index=True, sort=False)
     df["rb_song_id"] = df["rb_song_id"].astype("Int64").astype(str)
-    df = join.keyed(df, "rb_song_id", "rb_song_id_alt")
+    df = keyed(df, "rb_song_id", "rb_song_id_alt")
     for col in ("charter", "release", "title", "artist"):
         df[col] = df[col].fillna("") if col in df else ""
     _star_cutoffs(df)
@@ -93,7 +92,7 @@ def library_view(library, unanalyzed, _game_roots=None, info=None):
     missing["rb_song_id"] = missing["rb_song_id"].astype(str)
     if len(missing):
         missing = missing[~_rated(missing, df)]
-    return df, join.keyed(missing, "rb_song_id", "rb_song_id_alt")
+    return df, keyed(missing, "rb_song_id", "rb_song_id_alt")
 
 # songs with a chart at this level (the header's Library count is the report level's)
 def _songs_at(rows, level):

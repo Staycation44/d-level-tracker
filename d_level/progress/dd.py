@@ -1,7 +1,5 @@
 """
-PP: dd, an osu!-style running total of best plays
-
-displays in the report as NAME, the code calls it pp
+DD: an osu!-style running total of best plays
 
 PER PLAY
 The D model run in reverse for one play gives its performance D, the D level that would expect exactly that result:
@@ -39,17 +37,16 @@ import math
 import numpy as np
 import pandas as pd
 
-from d_level.columns import CALCTIER
-from d_level.progress import d_model, join, plays
+from d_level.columns import CALCTIER, DD, MOVED_DD, WEIGHTED_DD
+from d_level.progress import d_model, plays, results
 
-NAME = "dd"             # the unit's name in the report
 P = 3.0                 # difficulty exponent (3 from osu's math)
 Q = 1.0                 # accuracy exponent
-K = 0.020592            # scale, w/ P = 3: an FC on a D 33 chart = 1,850 pp
+K = 0.020592            # scale, w/ P = 3: an FC on a D 33 chart = 1,850 dd
 DECAY = 0.95            # each play below the best counts for DECAY x the one above it
 CH_99 = 0.65            # a Clone Hero 99% read as 0.65% of notes missed (matches d model)
 FC_GAP = 0.5            # a result short of an FC reads at least half a doubling of misses worse than the chart's FC
-TOP_ROWS = 100          # best plays listed on the pp tab
+TOP_ROWS = 100          # best plays listed on the dd tab
 
 
 # ---------
@@ -79,13 +76,13 @@ def ratio(y):
     return np.exp((d_model.ANCHOR - np.asarray(y, dtype=float)) / d_model.SLOPE)
 
 
-# pp from an effective D and a result's ratio
+# dd from an effective D and a result's ratio
 def worth(d, r):
     return K * np.asarray(d, dtype=float) ** P * np.asarray(r, dtype=float) ** Q
 
 
-# each play's pp, for a plays table
-def play_pp(table):
+# each play's dd, for a plays table
+def play_dd(table):
     if table is None or not len(table):
         return pd.Series(dtype=float)
     notes = table['notes'] if 'notes' in table else pd.Series(np.nan, index=table.index)
@@ -102,8 +99,8 @@ def weights(n):
     return DECAY ** np.arange(n)
 
 
-def total(pp):
-    s = np.sort(np.asarray(pp, dtype=float))[::-1]
+def total(dd):
+    s = np.sort(np.asarray(dd, dtype=float))[::-1]
     s = s[np.isfinite(s)]
     return float((s * weights(len(s))).sum())
 
@@ -114,7 +111,7 @@ def result_text(pct, fc, exact=None, speed=None):
         text = d_model.result_text(pct, fc)
     else:
         text = f"{math.floor(float(exact) * 100) / 100:.2f}%"
-    return text + join.speed_tag(speed)
+    return text + results.speed_tag(speed)
 
 
 def _results(table):
@@ -123,27 +120,27 @@ def _results(table):
                 table.get('speed', [None] * len(table)))]
 
 
-PLAY_COLUMNS = ['Rank', 'Title', 'Artist', 'Charter', 'Level', 'D', CALCTIER, 'Result', 'pp', 'Weighted pp']
+PLAY_COLUMNS = ['Rank', 'Title', 'Artist', 'Charter', 'Level', 'D', CALCTIER, 'Result', DD, WEIGHTED_DD]
 
 
-# every counted play, best first, with its weighted pp
-def ranked(table, pp):
+# every counted play, best first, with its weighted dd
+def ranked(table, dd):
     if not len(table):
         return pd.DataFrame(columns=PLAY_COLUMNS)
     df = pd.DataFrame({'Title': table['title'], 'Artist': table['artist'],
                        'Charter': table['charter'], 'Level': table['level'].str.title(), 'D': table['chart_D'],
-                       CALCTIER: table['tier'], 'Result': _results(table), 'pp': pp}, index=table.index)
-    df = df.sort_values('pp', ascending=False, kind='stable')
+                       CALCTIER: table['tier'], 'Result': _results(table), DD: dd}, index=table.index)
+    df = df.sort_values(DD, ascending=False, kind='stable')
     df.insert(0, 'Rank', np.arange(1, len(df) + 1))
-    df['Weighted pp'] = df['pp'] * weights(len(df))
+    df[WEIGHTED_DD] = df[DD] * weights(len(df))
     return df.reset_index(drop=True)[PLAY_COLUMNS]
 
 
 # -------------------------
-# session: what moved pp
+# session: what moved dd
 # -------------------------
 
-MOVED_COLUMNS = ['Moved pp', 'Level', 'Title', 'Artist', 'Charter', 'D', 'Before', 'After', 'pp']
+MOVED_COLUMNS = [MOVED_DD, 'Level', 'Title', 'Artist', 'Charter', 'D', 'Before', 'After', DD]
 
 
 def _same(a, b):
@@ -152,27 +149,27 @@ def _same(a, b):
     return all(val(a.get(c)) == val(b.get(c)) for c in ('pct', 'exact', 'speed')) and bool(a['fc']) == bool(b['fc'])
 
 
-# plays that changed between 2 snapshots, largest pp move first
+# plays that changed between 2 snapshots, largest dd move first
 def moved(before, after, left_out=None):
-    pp_after, pp_before = play_pp(after), play_pp(before)
-    now = total(pp_after)
+    dd_after, dd_before = play_dd(after), play_dd(before)
+    now = total(dd_after)
     rows = []
     for idx, a in after.iterrows():
         b = before.loc[idx] if idx in before.index else None
         if b is not None and _same(a, b):
             continue
-        reverted = pp_after.drop(idx)
+        reverted = dd_after.drop(idx)
         if b is not None:
-            reverted = pd.concat([reverted, pp_before.loc[[idx]]])
+            reverted = pd.concat([reverted, dd_before.loc[[idx]]])
         was = result_text(b['pct'], b['fc'], b.get('exact'), b.get('speed')) if b is not None else \
             (left_out or {}).get(idx, 'unplayed')
-        rows.append({'Moved pp': now - total(reverted), 'Level': str(a.get('level', '')).title() or None,
+        rows.append({MOVED_DD: now - total(reverted), 'Level': str(a.get('level', '')).title() or None,
                      'Title': a['title'], 'Artist': a['artist'], 'Charter': a['charter'], 'D': a['chart_D'],
                      'Before': was, 'After': result_text(a['pct'], a['fc'], a.get('exact'), a.get('speed')),
-                     'pp': pp_after.loc[idx]})
+                     DD: dd_after.loc[idx]})
     df = pd.DataFrame(rows, columns=MOVED_COLUMNS)
     if not df.empty:
-        df = df.sort_values('Moved pp', ascending=False, key=lambda s: s.abs(), kind='stable')
+        df = df.sort_values(MOVED_DD, ascending=False, key=lambda s: s.abs(), kind='stable')
     return df
 
 
@@ -180,23 +177,23 @@ def moved(before, after, left_out=None):
 # what one result would add (the playlists)
 # -------------------------------------------
 
-# one result's pp on a chart of effective D
-def result_pp(d, notes, pct, fc=False, exact=None):
+# one result's dd on a chart of effective D
+def result_dd(d, notes, pct, fc=False, exact=None):
     y = miss_y([pct], [fc], [notes if notes is not None and not pd.isna(notes) else np.nan],
                None if exact is None else [exact])[0]
     return float(worth(d, ratio(y)))
 
 
-# what one new result adds to the pp total, from the counted plays' pp
+# what one new result adds to the dd total, from the counted plays' dd
 # A play is worth little unless it lands near the top of your list, so the playlists rate max Expected
 class Gains:
-    def __init__(self, pp_values):
-        s = np.sort(np.asarray(pp_values, dtype=float))[::-1]
+    def __init__(self, dd_values):
+        s = np.sort(np.asarray(dd_values, dtype=float))[::-1]
         self.s = s[np.isfinite(s)]
         self.w = weights(len(self.s) + 1)
         self.now = float((self.s * self.w[:len(self.s)]).sum())
 
-    # the total's change when a chart's result goes from old pp (None: not counted yet) to new pp
+    # the total's change when a chart's result goes from old dd (None: not counted yet) to new dd
     def gain(self, new, old=None):
         s = self.s
         if old is not None and len(s):
@@ -211,32 +208,32 @@ class Gains:
 # ------------
 
 @dataclasses.dataclass(frozen=True)
-class PPSession:
+class DDSession:
     before: float
     after: float
-    rows: pd.DataFrame          # plays that moved pp, largest first
+    rows: pd.DataFrame          # plays that moved dd, largest first
 
 
 @dataclasses.dataclass(frozen=True)
-class PPReport:
-    value: float                # the pp total
+class DDReport:
+    value: float                # the dd total
     change: float               # since the previous snapshot (None: nothing to compare)
     plays: pd.DataFrame         # every counted play, best first (PLAY_COLUMNS)
-    trend: pd.DataFrame         # Snapshot, pp, Plays counted: oldest first
-    by_level: dict              # {level: {'per_chart': pp by song path, 'per_key': pp by checksum}}
-    session: PPSession          # None for <2 snapshots
+    trend: pd.DataFrame         # Snapshot, dd, Plays counted: oldest first
+    by_level: dict              # {level: {'per_chart': dd by song path, 'per_key': dd by checksum}}
+    session: DDSession          # None for <2 snapshots
 
     @property
     def counted(self):
         return len(self.plays)
 
 
-def _by_level(table, pp):
+def _by_level(table, dd):
     out = {}
     for lvl in set(table['level']) if len(table) else ():
         part = table['level'] == lvl
-        per_chart = pd.Series(pp[part].to_numpy(), index=table.loc[part, 'song_path'].to_numpy())
-        per_key = pd.Series(pp[part].to_numpy(), index=table.loc[part, 'key'].to_numpy())
+        per_chart = pd.Series(dd[part].to_numpy(), index=table.loc[part, 'song_path'].to_numpy())
+        per_key = pd.Series(dd[part].to_numpy(), index=table.loc[part, 'key'].to_numpy())
         out[lvl] = {'per_chart': per_chart[~per_chart.index.duplicated()],
                     'per_key': per_key[~per_key.index.duplicated()]}
     return out
@@ -244,18 +241,18 @@ def _by_level(table, pp):
 
 # dd for the report
 def report(points, left_out):
-    totals = [total(play_pp(p.table)) for p in points]
-    trend = pd.DataFrame({'Snapshot': [p.taken for p in points], 'pp': totals,
+    totals = [total(play_dd(p.table)) for p in points]
+    trend = pd.DataFrame({'Snapshot': [p.taken for p in points], DD: totals,
                           'Plays counted': [len(p.table) for p in points]})
     now = totals[-1]
     earlier = [v for p, v in zip(points[:-1], totals) if p.kind != plays.DAY]
     change = now - earlier[-1] if earlier else None
 
     table = points[-1].table
-    pp = play_pp(table)
+    dd = play_dd(table)
     session = None
     if pair := plays.last_sessions(points):
         before, after = (points[i].table for i in pair)
-        session = PPSession(total(play_pp(before)), total(play_pp(after)), moved(before, after, left_out))
-    return PPReport(value=now, change=change, plays=ranked(table, pp), trend=trend,
-                    by_level=_by_level(table, pp) if len(table) else {}, session=session)
+        session = DDSession(total(play_dd(before)), total(play_dd(after)), moved(before, after, left_out))
+    return DDReport(value=now, change=change, plays=ranked(table, dd), trend=trend,
+                    by_level=_by_level(table, dd) if len(table) else {}, session=session)

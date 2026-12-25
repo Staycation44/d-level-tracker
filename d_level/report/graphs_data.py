@@ -1,5 +1,5 @@
 """
-SUMMARY: the tables and headline KPIs behind the Charts tab
+GRAPHS DATA: the tables and headline KPIs behind the Graphs tab
 """
 
 import math
@@ -7,7 +7,8 @@ import math
 import pandas as pd
 
 from d_level.columns import CALCTIER, D_LEVEL
-from d_level.progress import join
+from d_level.levels import LEVELS
+from d_level.progress import results
 from d_level.progress.official import tier_position
 from d_level.report.detail_tab import ACCURACY_ORDER
 from d_level.report.theme import (
@@ -29,7 +30,7 @@ def fc_count(completed):
 
 
 def count_passed(completed):
-    return sum(join.is_full_speed({'speed': speed}) for speed in completed['Speed'])
+    return sum(results.is_full_speed({'speed': speed}) for speed in completed['Speed'])
 
 
 # header caption's first part (library data)
@@ -93,8 +94,25 @@ def mix_table(live, column, values, labeler=str):
     rows = [counts(tier, group[group['Played']]) for tier, group in _by_tier(live)]
     return pd.DataFrame(rows + [counts('All', live[live['Played']])])
 
-# tables written unformatted to hidden Chart data tab
-def summary_tables(j, live, game):
+COMPLETION_COLUMNS = ["Level", "Songs", "Completed", "Completion"]
+
+
+# EMHX Completion: per-level songs and completed, a result at a higher level counting for the levels below
+def level_table(songs):
+    rows = []
+    for i, lvl in enumerate(LEVELS):
+        here = [charts for charts in songs.values() if any(c["level"] == lvl for c in charts)]
+        if not here:
+            continue
+        above = [[c for c in charts if LEVELS.index(c["level"]) >= i] for charts in here]
+        done = sum(any(c["current"] is not None for c in charts) for charts in above)
+        rows.append({"Level": lvl.title(), "Songs": len(here), "Completed": done,
+                     "Completion": floor_share(done, len(here))})
+    return pd.DataFrame(rows, columns=COMPLETION_COLUMNS)
+
+
+# tables written unformatted to hidden Graph Data tab
+def graph_tables(j, live, game):
     return {
         'coverage': coverage_table(live),
         'star_mix': mix_table(live, 'Stars', game.star_values, game.star_label),

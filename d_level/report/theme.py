@@ -42,7 +42,7 @@ VIOLET = '9B7BEA'
 PINK = 'E07BB0'
 PINK_TINT = '47283A'
 TEAL = '3FB8AF'
-CHARTS_BLUE = '3D6FB8'
+GRAPHS_BLUE = '3D6FB8'
 GRAY = '6B7280'
 SLATE = '3A3F47'
 
@@ -81,7 +81,7 @@ ACCURACY_COLORS = {'FC': RANKS[0], '100': RANKS[1], '99': RANKS[2],
 GROUP_COLORS = {'Complete': PLAYED_COLOR, 'Incomplete': GRAY, 'Unplayed': UNPLAYED_COLOR}     # target tabs' bars
 YOUR_D_COLOR = GOLD
 
-# the Charts tab header, color per group (header / separator)
+# the Graphs tab header, color per group (header / separator)
 HEADLINE_GROUPS = {'songs': ('24364F', BLUE), 'fc': ('463C1C', GOLD),
                    'plays': ('35304F', VIOLET), 'level': ('1E4441', TEAL)}
 

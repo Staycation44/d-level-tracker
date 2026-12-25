@@ -68,7 +68,7 @@ Because of the slope, the model can essentially run in reverse to use your level
 This shows up in the Report in a few ways:
 - **Expected Result:** The accuracy range predicted from your D Level for a chart (displayed for both played and unplayed charts). The middle of the range is used in calculations.
 - **Climb:** the songs nearest your D Level, each at the level that fits: the highest level above the one you've beaten (90%+) whose chart is 0.8-1.1x your D Level, so its Expected is about 96-99%, useful to develop from E>M>H>X and extend your skills if already at Expert
-- **Below expected:** Played charts at any EMHX ≥50% of your D Level where you're furthest under Expected, a good list of replays
+- **Below Expected:** Played charts at any EMHX ≥50% of your D Level where you're furthest under Expected, a good list of replays
 - **+D Level at Expected:** Estimated increase to your D Level if a below-expected result reaches its Expected %
 
 ## D Level compared to osu!'s pp
@@ -93,9 +93,9 @@ The report also keeps **dd**, an osu!-style running total of your best plays. Ho
 | `"d_level"` | D Level only report |
 | `"dd"` | dd only report |
 
-dd is built on the same model: a play's **performance D** is based on D Level, so a 98% is worth the chart's D, and better results are worth more. The **dd gains** tab ranks each chart at the top of its Expected range, so overperformance is rewarded.
+dd is built on the same model: a play's **performance D** is based on D Level, so a 98% is worth the chart's D, and better results are worth more. The **dd Gains** tab ranks each chart at the top of its Expected range, so overperformance is rewarded.
 
-**Below expected** and **dd gains** are separate lists. Below expected finds results under what your level predicts (consistency) & dd gains finds the improvements that would move your total (top performance).
+**Below Expected** and **dd Gains** are separate lists. Below Expected finds results under what your level predicts (consistency) & dd Gains shows charts where a high expected run would add to your total (top performance).
 
 ## Limitations
 

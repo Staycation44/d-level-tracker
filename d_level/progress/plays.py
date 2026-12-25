@@ -3,7 +3,7 @@ PLAYS: the results D Level and dd count, at every point of the score history
 
 Both read these tables and neither needs the other: 
     D Level fits a curve to them (level_fit.py)
-    dd adds them up (pp.py)
+    dd adds them up (dd.py)
 """
 
 import typing
@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from d_level.levels import LEVELS
-from d_level.progress import d_model, join
+from d_level.progress import d_model, join, results
 from d_level.values import is_missing
 
 # the plays table's columns
@@ -27,13 +27,13 @@ PLAY_COLUMNS = ['song_path', 'title', 'artist', 'charter', 'key', 'D', 'chart_D'
 # why a stored result doesn't count (<100% speed)
 def left_out_text(entry):
     speed = entry.get('speed')
-    if is_missing(speed) or join.is_full_speed(entry):
+    if is_missing(speed) or results.is_full_speed(entry):
         return None
     return play_text(entry['pct'], bool(entry.get('fc')), speed)
 
 # a result as text, with its speed when it isn't 100%
 def play_text(pct, fc, speed=None):
-    return d_model.result_text(pct, fc) + join.speed_tag(speed)
+    return d_model.result_text(pct, fc) + results.speed_tag(speed)
 
 
 # every level's charts with a D score
