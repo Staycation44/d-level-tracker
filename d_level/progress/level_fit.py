@@ -30,9 +30,9 @@ from d_level.levels import LEVELS
 FLOOR_MIN_PLAYS = 10
 
 # D level history, ordered + all-FC record rules
-def walk(tables, each=None):
+def walk(tables):
     out, last_placed = [], None
-    for t in (each(tables, "D Level history") if each else tables):
+    for t in tables:
         f = d_model.fit(t)
         if f['floor']:
             if last_placed is not None and last_placed > f['value']:
@@ -120,9 +120,9 @@ def _contributions(table, now):
     return d_model.contributions(table)
 
 # spreadsheet d level info
-def report_parts(points, levels, left_out, each=None):
+def report_parts(points, levels, left_out):
     tables = [p.table for p in points]
-    fits = walk(tables, each)
+    fits = walk(tables)
     table, now = tables[-1], fits[-1]
     level_now = now['value']
     rows, last = [], None

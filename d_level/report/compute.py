@@ -82,8 +82,8 @@ class ReportData:
             progress=self.progress, your_d=self.your_d, warning=self.warning, dd=self.dd, rating=self.rating)
 
 # the report's steps, in order (the progress bar's ticks)
-STEPS = ("joining scores", "D Level history", "targets and session", "detail tabs",
-         "writing spreadsheet")
+STEPS = ("joining scores", "score history", "targets and session", 
+         "detail tabs", "writing spreadsheet")
 
 
 # the whole shebang (all the data)
@@ -100,7 +100,7 @@ def compute_report(library, unanalyzed, score_file, level="auto", caption="", wa
     detail_levels = working_level.detail_levels(level, detail_levels)
     caption = caption(level) if callable(caption) else caption
     j = joins[level]
-    yd = level_fit.report_parts(points, working_level.colors(files, counts), left_out, steps.each)
+    yd = level_fit.report_parts(points, working_level.colors(files, counts), left_out)
     dd_report = dd.report(points, left_out) if rating != "d_level" else None
     steps.next()
 
