@@ -61,13 +61,13 @@ def chart_names(df):
 def _session_font(row, _column):
     if row['Changes'] == 'No new best':
         return SESSION_QUIET_FONT
-    if row['Changes'] == 'New completion' and not row['Targets met']:
+    if row['Changes'] == 'New completion' and not row['Targets Met']:
         return None
     return SESSION_BEST_FONT
 
 # Target progress, newly met this session
 def _target_font(rec, _column):
-    moved = rec['This session']
+    moved = rec['This Session']
     return SESSION_BEST_FONT if moved is not None and moved == moved and moved > 0 else None
 
 
@@ -93,7 +93,7 @@ def d_level_section(yd):
             return row + 4
         moved = with_chart(ys.rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Expected', MOVED_D_LEVEL]]
         widen_charts(worksheet, moved['Chart'])
-        g = write_table(worksheet, moved, row + 2, 1, f'Plays that moved {D_LEVEL}', formats=YOUR_D_FORMATS,
+        g = write_table(worksheet, moved, row + 2, 1, f'Plays That Moved {D_LEVEL}', formats=YOUR_D_FORMATS,
                         align={'Chart': 'left'}, default_align='center')
         return g['bottom'] + 3
     return write
@@ -113,10 +113,10 @@ def write_session(worksheet, sess, results=(), goals=None, suffix='', sections=(
     if len(sess.rows):
         rows = sess.rows.rename(columns={'Tier': CALCTIER})
         goals = goals or {}
-        rows['Targets met'] = [goals.get((path, level), '') for path, level in zip(rows['SongPath'], rows['Level'])]
-        rows = rows.assign(_goal=rows['Targets met'].eq('')).sort_values('_goal', kind='stable').drop(columns='_goal')
-        rows = with_chart(rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Changes', CALCTIER, 'Targets met']]
-        g = write_table(worksheet, rows, row, 1, 'Charts played', formats={'D': D_FORMAT},
+        rows['Targets Met'] = [goals.get((path, level), '') for path, level in zip(rows['SongPath'], rows['Level'])]
+        rows = rows.assign(_goal=rows['Targets Met'].eq('')).sort_values('_goal', kind='stable').drop(columns='_goal')
+        rows = with_chart(rows)[['Chart', 'Level', 'D', 'Before', 'After', 'Changes', CALCTIER, 'Targets Met']]
+        g = write_table(worksheet, rows, row, 1, 'Charts Played', formats={'D': D_FORMAT},
                         align={'Chart': 'left'}, default_align='center', font=_session_font)
         row = g['bottom'] + 3
     else:
@@ -129,7 +129,7 @@ def write_session(worksheet, sess, results=(), goals=None, suffix='', sections=(
 
     # then the targets
     if results:
-        table = pd.DataFrame([{'Target': target_label(r), **target_values(r), 'This session': r.since_last}
-                              for r in results])[['Target', 'Complete', 'Of', 'Remaining', 'This session']]
-        write_table(worksheet, table, row, 1, 'Target progress',
-                    formats={'This session': SIGNED_COUNT}, default_align='center', font=_target_font)
+        table = pd.DataFrame([{'Target': target_label(r), **target_values(r), 'This Session': r.since_last}
+                              for r in results])[['Target', 'Complete', 'Of', 'Remaining', 'This Session']]
+        write_table(worksheet, table, row, 1, 'Target Progress',
+                    formats={'This Session': SIGNED_COUNT}, default_align='center', font=_target_font)

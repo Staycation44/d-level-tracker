@@ -34,7 +34,7 @@ ACCURACY_ORDER = [name for name, _, _ in ACCURACY_BUCKETS] + ['FC']
 # don't play these %, too hard
 EXPECTED_FLOOR = 50
 
-CONTRIBUTION = 'D impact'
+CONTRIBUTION = 'D Impact'
 
 
 def accuracy_bucket(pct_floor, fc):
@@ -118,9 +118,9 @@ COLUMNS = [
     Column('Score', width=12, **SCORE), Column('Speed', number_format='0"%"', games=WITH_SPEED),
     Column('Preset', width=12, games=YARG_ONLY),
     Column('Stars', width=8, games=CH_ONLY), Column('Stars', width=8, number_format=GOLD_STARS, games=WITH_GOLD),
-    Column('To next ★', shown='To next', **SCORE),
+    Column('To next ★', shown='To Next', **SCORE),
     Column('Pct', shown='%', width=7, number_format='0"%"'),
-    Column('Pct exact', shown='% exact', width=9, number_format='0.00"%"', games=YARG_ONLY),
+    Column('Pct exact', shown='% Exact', width=9, number_format='0.00"%"', games=YARG_ONLY),
     Column('FC'), Column('Plays', **SCORE),
     Column('Expected'), Column(CONTRIBUTION, width=11, number_format='+0.000;-0.000;0.000'),
     Column('SongPath', width=70, text=True, hidden=True),
@@ -186,7 +186,7 @@ def detail_conditional(worksheet, columns, last_row):
     pct_col = get_column_letter(columns.index('%') + 1)
     worksheet.conditional_formatting.add(span, FormulaRule(
         formula=[f'${pct_col}2=""'], font=Font(color=MUTED), stopIfTrue=False))
-    if 'To next' in columns:
-        col = get_column_letter(columns.index('To next') + 1)
+    if 'To Next' in columns:
+        col = get_column_letter(columns.index('To Next') + 1)
         worksheet.conditional_formatting.add(f"{col}2:{col}{last_row}", FormulaRule(
             formula=[f'{col}2="max"'], font=Font(color=MUTED), stopIfTrue=False))

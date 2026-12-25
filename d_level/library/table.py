@@ -8,18 +8,15 @@ other outputs:
 
 Columns
     identity     song_path, md5, md5_alt, sha1, sha1_alt, level
-    metadata     title, artist, charter, release
-                 rb_song_id: a Rock Band song's numeric song_id (an update's when it has one), the key RB3 saves
-                 scores under - blank for other songs and for a symbol song_id
+    metadata     title, artist, charter, release, rb_song_id
     chart        note_count, duration_s, sp_phrases
     difficulty   D (fretwork formula calc)
     position     song_tier (Expert CalcTier)
     Clone Hero   clonehero_base_score, clonehero_score_3-7, clonehero_fc_no_sp, clonehero_solo_bonus_max
     YARG         yarg_note_count (excl BRE notes), yarg_base_score, yarg_fc_no_sp, yarg_solo_bonus_max,
-                 yarg_sp_presence (unison / sp / none: scales the star cutoffs on builds that do),
+                 yarg_sp_presence (unison / sp / none: scales the star cutoffs),
                  yarg_score_1-5, yarg_score_gold (unscaled cutoffs)
-    Rock Band 3  rb3_base_score, rb3_fc_no_sp, rb3_bonus_max: Rock Band songs (an rb_song_id) only, blank otherwise;
-                 the RB3 report works the star cutoffs out from them (rb3/scoring_rb3.py)
+    Rock Band 3  rb3_base_score, rb3_fc_no_sp, rb3_bonus_max
     provenance   cache_sha256
     games        the games that load the song: 'ch yarg', or 'yarg' (rb3con, extracted packs)
     copies       found_at (where the walk found the song), copy_keys (D5s and SHA-1s)
@@ -152,6 +149,21 @@ def is_sheet_row(df):
         return pd.Series(False, index=df.index, dtype=bool)
     return df["song_path"].fillna("").astype(str).str.startswith(SHEET_PREFIX).astype(bool)
 
+
+def _split_keys(value):
+    return value.split() if isinstance(value, str) else []
+
+# library csv checksums into game view keys
+def keyed(table, key, alt, as_str=True):
+    df = table.copy()
+    for col in (key, alt):
+        if col not in df:
+            df[col] = ""
+    df["key"] = df[key].fillna("").astype(str) if as_str else df[key].fillna("")
+    df["key_alt"] = df[alt].fillna("").astype(str) if as_str else df[alt].fillna("")
+    df["copy_keys"] = [_split_keys(v) for v in df["copy_keys"]] if "copy_keys" in df else [[] for _ in range(len(df))]
+    return df
+
 # why a song has no row
 NO_PART, UNREADABLE, PARSE_FAILED = "No part", "Unreadable file", "Parse failed"
 
@@ -159,7 +171,6 @@ CACHE_PART = "guitar"
 
 def workers():
     return max((os.cpu_count() or 2) - 1, 1)
-
 
 # progress bar
 def _progress(items, total, desc, unit="song"):

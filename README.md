@@ -74,13 +74,13 @@ The spreadsheet produced per game/profile that tracks your progress and D Level 
 
 | Tab | What it shows |
 | --- | --- |
-| Charts | Summary header, with a graph describing D Level and dd over time, plus library coverage by CalcTier/EMHX |
+| Graphs | Summary header, with a graph describing D Level and dd over time, plus library coverage by CalcTier/EMHX |
 | Session | What changed in the most recent snapshot, plays that moved D Level and/or dd, and target progress |
 | Targets | **CH: 5★, 6★, 7★, FC or YARG / RB3: 5★, Gold★, FC**: Progress by CalcTier and the 50 closest songs remaining, using estimated scoring to sort |
 | Climb | The 50 songs nearest your D Level (0.8-1.1x), easiest first, with your best result if you've played it previously. Easy, Medium, and Hard fade out of the list as your D Level increases. |
-| Playlists | **Below expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd gains:** Charts where a good run (the top end of Expected) would add the most dd |
-| Top plays | Your top 100 plays by dd |
-| EMHX Detail | One tab per active level containing the complete library, song rows sorted by D, with each play's current **D impact** and **dd** |
+| Playlists | **Below Expected:** 50 played charts furthest below Expected %, replay targets to improve D Level, **dd Gains:** Charts (played & unplayed) where a good run (the top end of Expected) would add the most dd |
+| Top Plays | Your top 100 plays by dd |
+| EMHX Detail | One tab per active level containing the complete library, song rows sorted by D, with each play's current **D Impact** and **dd** |
 
 ## 4. Settings
 
@@ -95,8 +95,8 @@ Nothing is required on standard CH/YARG installs, just run the updates. If you w
 | `RB3_SAVE_PATH` | Your Rock Band 3 save (required for the RB3 report) |
 | `RB3_SONG_PATHS` | Optional: Rock Band 3 library file path(s) outside your Clone Hero / YARG folders, with their own song cache |
 | `RATING` | What the report rates you by: `"both"` (default), `"d_level"`, or `"dd"` |
-| `MIN_DD_GAIN` | The least dd a chart must add to be listed in dd gains: `1.0` (default), lower for longer lists, `0` for anything that adds dd |
-| `CHART_DISPLAY` | What the lists, Top plays and Session show beside each chart: `"charter"` (default) or `"source"` (the game or setlist it's from, or Custom). Detail tabs always show both |
+| `MIN_DD_GAIN` | The least dd a chart must add to be listed in dd Gains: `1.0` (default), lower for longer lists, `0` for anything that adds dd |
+| `CHART_DISPLAY` | What the lists, Top Plays and Session show beside each chart: `"charter"` (default) or `"source"` (the game or setlist it's from, or Custom). Detail tabs always show both |
 | `SPEEDUPS` | `True` (default) counts results above 100% speed, `False` leaves them out. YARG falls back to your best 100% speed play, a sped up Clone Hero result shows as unplayed. No effect on Rock Band 3, its saves don't store song speed |
 
 Advanced:
@@ -108,7 +108,7 @@ Advanced:
 | `YARG_BUILD` | Which YARG build's scores to read: `"auto"` (whichever you played most recently), `"nightly"`, or `"release"`. |
 | `RB3_VARIANT` | The reference table subset to use: `"rb3dx"` (default) or `"vanilla"` |
 | `FRETWORK_SHEETS` | Optional: fretwork analyze spreadsheet(s) added to the library |
-| `WORKING_LEVEL` | The level the Charts header and Detail tabs cover: `"auto"` or `"easy"`, `"medium"`, `"hard"`, `"expert"`|
+| `WORKING_LEVEL` | The level the Graphs header and Detail tabs cover: `"auto"` or `"easy"`, `"medium"`, `"hard"`, `"expert"`|
 | `DETAIL_LEVELS` | Which levels get a Detail tab: `"auto"` (the working level and the next one up), a level, or a list of levels |
 
 
@@ -128,7 +128,7 @@ Advanced:
 | [RBEnhanced/RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) | GPL-2.0+ | The song id info for customs with a text song id used. Adapted from reading the source |
 | [Rock Band 3 Deluxe](https://github.com/hmxmilohax/rock-band-3-deluxe) by MiloHax | Unk | RB3DX's song updates give the reference table's `rb3dx` ratings and some songs' missing ids. Its source list adds names to the tracker's (`sources/rb3dx.txt`) |
 | [YARC-Official/OpenSource](https://github.com/YARC-Official/OpenSource) | Public domain (Unlicense) | Source ids and names (`sources/opensource.txt`), no icons |
-| The [osu! wiki](https://osu.ppy.sh/wiki/en/Performance_points) | CC BY-NC 4.0 | The 0.95ⁿ⁻¹ top-play weighting `pp.py` |
+| The [osu! wiki](https://osu.ppy.sh/wiki/en/Performance_points) | CC BY-NC 4.0 | The 0.95ⁿ⁻¹ top-play weighting `dd.py` |
 | [ppy/osu](https://github.com/ppy/osu) | MIT | guidance on the rating constants / pp math |
 
 **The RB3 reference table**  holds only numbers worked out from charts: song ids, titles and artists, note counts, durations and fretwork's D and CalcTier - no charts or audio data
@@ -143,7 +143,7 @@ Okaii - for finding the limits of the model with nearly a full library of FCs
 
 Synkoda - for pushing for the pp analog and testing the RB3DX support on console
 
-GibusWearingBrony - For extensively testing the Step Up logic and sharing the idea for the Climb tab
+GibusWearingBrony - For testing the Step Up logic and sharing the idea for the Climb tab
 
 ## 6. License
 

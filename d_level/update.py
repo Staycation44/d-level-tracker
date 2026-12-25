@@ -44,6 +44,10 @@ from d_level.score_model import us_stamp
 LIBRARY = "main"
 
 
+# -----------------------------
+# song cache and library table
+# -----------------------------
+
 def _elapsed(began):
     s = time.time() - began
     return f"{s:.0f}s" if s < 90 else f"{s / 60:.0f} min"
@@ -152,7 +156,12 @@ def _prepare_library(lib, rebuild, paths, verbose, quiet, unreadable):
             + (f" ({unread:,} songs couldn't be read: see working/{paths.table('unanalyzed', library).name})"
                if unread else ""))
 
-# Charts tab caption
+
+# -----------
+# the report
+# -----------
+
+# Graphs tab caption
 def caption_for(game, scores, level, now=None, lock_note=None, sheet_counts=None):
     now = now or datetime.datetime.now()
     from_sheets = f"{sheet_counts[0]:,} from sheet, {sheet_counts[1]:,} from cache" if sheet_counts else None
@@ -262,6 +271,11 @@ def produce(game, score_path, settings, paths, verbose, quiet, level, profile=ga
             print(line)
     return result
 
+
+# ----------
+# an update
+# ----------
+
 # game (CH/YARG) -> pipeline -> report output
 def run_profiles(game, rebuild=False, score_path=None, settings=None, paths=PATHS, verbose=False, quiet=False,
                  level=None):
@@ -285,6 +299,10 @@ def run_profiles(game, rebuild=False, score_path=None, settings=None, paths=PATH
         raise failed[0][1]
     return done, failed
 
+
+# -------------
+# command line
+# -------------
 
 USAGE = """usage: python -m d_level ch | yarg | rb3 [options]
 

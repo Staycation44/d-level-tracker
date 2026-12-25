@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from d_level.columns import LEVEL_AT
-from d_level.progress import d_model, join, targets
+from d_level.progress import d_model, results
 from d_level.progress.chart_list import CHART_COLUMNS, ChartList, chart_row, play_d, without_level
 
 NAME = "Below Expected"
@@ -40,7 +40,7 @@ def _to_expected(yd):
 # 0 = as expected, 1 = twice expected misses, -1 = half - read at the middle of a whole percent's range
 def misses_vs_expected(d, notes, pct, fc, speed, level, exact=None):
     if (fc or pct is None or pct >= 100 or not d or level is None or not level == level or level <= 0
-            or (speed is not None and speed < join.FULL_SPEED)):
+            or (speed is not None and speed < results.FULL_SPEED)):
         return None
     ex = [exact] if exact is not None and exact == exact else None
     low, high = d_model.bounds([pct], [False], [notes if notes else np.nan], ex)
@@ -54,7 +54,7 @@ def below_expected(charts, yd, game):
     if math.isnan(level):
         return without_level(NAME, yd)
     weighted = [(c, _fade_weight(play_d(c), level)) for c in charts
-                if c["current"] is not None and c["D"] and join.is_full_speed(c["current"])]
+                if c["current"] is not None and c["D"] and results.is_full_speed(c["current"])]
     played = [(c, w) for c, w in weighted if w > 0]
     gains = _to_expected(yd)
     rows = []
@@ -66,7 +66,7 @@ def below_expected(charts, yd, game):
         if gap is not None and gap > 0:
             e = d_model.expected(d, level, c.get("notes"))
             rows.append({**chart_row(c), "Expected": d_model.expected_text(e),
-                         "Now": targets.now_text(rec, game),
+                         "Now": results.now_text(rec, game),
                          LEVEL_AT: gains.get((c["level"], c["song_path"])),
                          "_rank": gap * weight})
     rows.sort(key=lambda r: -r["_rank"])

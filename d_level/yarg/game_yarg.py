@@ -44,7 +44,6 @@ from d_level import levels, score_model
 from d_level.config import PATHS
 from d_level.errors import LevelError, MissingInputError, SetupError
 from d_level.library import table
-from d_level.progress import join
 from d_level.values import number_column
 from d_level.yarg import scores_yarg, scoring_yarg
 
@@ -56,7 +55,7 @@ GAME = "yarg"
 def library_view(library, unanalyzed, game_roots=None, info=None):
     library = table.rows_for_game(library, GAME, game_roots)
     unanalyzed = table.rows_for_game(unanalyzed, GAME, game_roots)
-    df = join.keyed(library, "sha1", "sha1_alt")
+    df = table.keyed(library, "sha1", "sha1_alt")
     if (info or {}).get("build") in scoring_yarg.SCALED_BUILDS and "yarg_sp_presence" in df:
         cutoffs = [scoring_yarg.thresholds(int(b), int(s), scoring_yarg.PRESENCE_SCALE.get(p, 1.0))
                    if not (pd.isna(b) or pd.isna(s)) else None
@@ -71,7 +70,7 @@ def library_view(library, unanalyzed, game_roots=None, info=None):
     df["score_7"] = np.nan
     df["fc_no_sp"] = number_column(df, "yarg_fc_no_sp")
     df["solo_bonus_max"] = 0
-    return df, join.keyed(unanalyzed, "sha1", "sha1_alt", as_str=False)
+    return df, table.keyed(unanalyzed, "sha1", "sha1_alt", as_str=False)
 
 
 _TAGS = re.compile(r"<[^>]*>")

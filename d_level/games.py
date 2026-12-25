@@ -19,7 +19,6 @@ import re
 
 from d_level.clonehero import game_ch
 from d_level.errors import SetupError
-from d_level.progress.targets import Target
 from d_level.rb3 import game_rb3
 from d_level.score_model import GOLD
 from d_level.yarg import game_yarg
@@ -105,6 +104,14 @@ class Game:
 
     def read_scores(self, score_path, settings, paths):
         return self.hooks.read_scores(score_path, settings, paths, self.profile)
+
+
+# a star target
+@dataclasses.dataclass(frozen=True)
+class Target:
+    name: str
+    stars: int = None
+    fc: bool = False
 
 
 # the star targets, in tab order

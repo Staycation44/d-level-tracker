@@ -6,11 +6,10 @@ update.py runs the steps and prints their progress lines, the report's result li
 
 import math
 
-from d_level.columns import D_LEVEL
+from d_level.columns import D_LEVEL, DD
 from d_level.config import rb3_song_paths
 from d_level.levels import LEVELS
 from d_level.library import sheets
-from d_level.progress import pp
 
 
 # the summary line, then session
@@ -23,10 +22,10 @@ def summary_lines(result):
     if show_d and not math.isnan(yd.value):
         change = f" ({yd.change:+.3f})" if yd.change else ""
         parts.append(f"{D_LEVEL} {'≥ ' if yd.floor else ''}{yd.value:.3f}{change}")
-    points = result.pp
+    points = result.dd
     if points is not None and points.counted:
         change = f" ({points.change:+,.1f})" if points.change else ""
-        parts.append(f"{points.value:,.0f} {pp.NAME}{change}")
+        parts.append(f"{points.value:,.0f} {DD}{change}")
     lines = ["  " + " | ".join(parts)]
     sess = result.progress.session
     if not sess.note:

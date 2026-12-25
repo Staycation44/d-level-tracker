@@ -20,6 +20,7 @@ import pandas as pd
 from d_level.columns import CALCTIER
 from d_level.levels import LEVELS
 from d_level.progress import join
+from d_level.progress.results import is_full_speed, now_text, rec
 from d_level.score_model import GOLD
 from d_level.values import is_missing
 
@@ -84,10 +85,6 @@ def star_gap(chart, rec, stars, game):
 # charts
 # -------
 
-def rec(entry):
-    if entry is None:
-        return None
-    return {k: entry.get(k) for k in ("score", "stars", "pct", "fc", "speed", "plays", "pct_exact")}
 
 # each chart in this score file as current
 def charts_for(joined, score_file):
@@ -100,14 +97,14 @@ def results_in(charts, score_file):
 
 # exclude <100% plays
 def full_speed_only(c):
-    return c if c["current"] is None or join.is_full_speed(c["current"]) else {**c, "current": None}
+    return c if c["current"] is None or is_full_speed(c["current"]) else {**c, "current": None}
 
 # one chart per song, highest level
 def song_charts(by_level):
     out = []
     for charts in join.by_song(by_level).values():
         top = charts[::-1]
-        pick = next((c for c in top if join.is_full_speed(c["current"])), None)
+        pick = next((c for c in top if is_full_speed(c["current"])), None)
         out.append(pick if pick is not None else {**top[0], "current": None})
     return out
 
@@ -139,20 +136,13 @@ class TargetResult:
 REMAINING_COLUMNS = ["Title", "Artist", "Charter", "Level", "D", CALCTIER, "Now", "Needs"]
 
 
-def now_text(rec, game):
-    if rec is None:
-        return "unplayed"
-    text = f"{game.star_label(rec['stars'])} {rec['pct']}%" + (" FC" if rec["fc"] else "")
-    return text + join.speed_tag(rec["speed"])
-
-
 # one target's progress over these charts
 def evaluate(target, charts, game, before=None):
     scoped = [c for c in charts if c["current"] is not None]
     rows, tally, newly = [], {}, []
     met = 0
     for i, c in enumerate(charts):
-        was = before is not None and join.is_full_speed(before[i]) and meets(target, before[i])
+        was = before is not None and is_full_speed(before[i]) and meets(target, before[i])
         g = tally.setdefault(c["group"], {"Met": 0, "Short": 0, "Unplayed": 0})
         if c["current"] is None:
             g["Unplayed"] += 1
@@ -194,14 +184,3 @@ def evaluate_all(game, by_level, before_file=None):
             newly.setdefault(key, []).append(t.name)
         results.append(result)
     return results, newly
-
-
-# -------------------
-# target definitions
-# -------------------
-
-@dataclasses.dataclass(frozen=True)
-class Target:
-    name: str
-    stars: int = None
-    fc: bool = False
